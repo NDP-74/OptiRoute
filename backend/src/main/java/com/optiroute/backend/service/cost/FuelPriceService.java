@@ -6,7 +6,6 @@ import com.optiroute.backend.dto.response.cost.FuelResponse;
 
 import lombok.extern.slf4j.Slf4j;
 
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.ResponseEntity;
@@ -34,9 +33,7 @@ import java.util.zip.GZIPInputStream;
 @Service
 public class FuelPriceService {
 
-    private static final double VAT_RATE = 0.20;
-    private static final double DEFAULT_DIESEL_PRICE_TTC = 1.8;
-    static final double DEFAULT_DIESEL_PRICE = DEFAULT_DIESEL_PRICE_TTC / (1 + VAT_RATE);
+    static final double DEFAULT_DIESEL_PRICE = 1.8;
     private static final Duration CACHE_DURATION = Duration.ofHours(1);
     private static final Duration RETRY_DELAY = Duration.ofMinutes(10);
     private static final String URL =
@@ -49,14 +46,9 @@ public class FuelPriceService {
     private volatile Double cachedDieselPrice;
     private volatile Instant nextRefresh = Instant.MIN;
 
-    @Autowired
     public FuelPriceService(@Value("${app.fuel-price.connect-timeout:3s}") Duration connectTimeout,
             @Value("${app.fuel-price.read-timeout:5s}") Duration readTimeout) {
-        this(new RestTemplate(HttpClientConfig.requestFactory(connectTimeout, readTimeout)));
-    }
-
-    FuelPriceService(RestTemplate restTemplate) {
-        this.restTemplate = restTemplate;
+        this.restTemplate = new RestTemplate(HttpClientConfig.requestFactory(connectTimeout, readTimeout));
     }
 
     public double getAverageDieselPrice() {
@@ -96,7 +88,7 @@ public class FuelPriceService {
             }
             FuelResponse body = objectMapper.readValue(decode(bodyBytes), FuelResponse.class);
             OptionalDouble average = body.getResults().stream().map(FuelResponse.Result::getGazolePrix).filter(Objects::nonNull)
-                .mapToDouble(price -> price / (1 + VAT_RATE)).average();
+                .mapToDouble(Double::doubleValue).average();
             if (average.isEmpty()) {
                 log.warn("Prix du gazole : aucun prix dans la réponse, dernière valeur connue conservée.");
             }

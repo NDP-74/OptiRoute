@@ -15,7 +15,6 @@ Trois axes : **driver**, **véhicule**, **structure**. Chacun combine des valeur
 - Coût d'entretien par trajet = coût d'entretien (€/km, champ `maintenanceCostPerKm`) × km du trajet
   - appliqué au tracteur et à la semi-remorque (somme des deux)
 - Carburant et péages (HERE) sont aussi ajoutés à la catégorie véhicule (hors périmètre de la formule ci-dessus).
-- Le prix du gazole fourni par data.economie.gouv.fr est converti en hors taxe en retirant la TVA de 20 %.
 
 ## StructureCostService
 - Coût de structure par trajet = frais de structure optionnels
