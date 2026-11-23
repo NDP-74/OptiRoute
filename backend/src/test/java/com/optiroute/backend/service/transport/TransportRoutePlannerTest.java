@@ -334,6 +334,25 @@ class TransportRoutePlannerTest {
         assertEquals(time("2026-11-04T12:00:00+01:00"), arrival(segments.getLast()));
     }
 
+    @ParameterizedTest
+    @EnumSource(value = DriverType.class, names = {"LONG_HAUL", "SHORT_DISTANCE"})
+    void shouldDepartAtFiveOnDeliveryDayRatherThanDrivingTheDayBefore(DriverType type) {
+        driver.setDriverType(type);
+        driver.setLocationLatitude(null);
+        TransportRequest source = request("2026-11-03T15:00:00+01:00", null, 10);
+        source = copy(source, 7L, source.routeTime(), RouteTimeMode.DEPARTURE,
+            new ServiceTiming(null, null, source.routeTime(), null,
+                time("2026-11-05T09:00:00+01:00"), time("2026-11-05T12:00:00+01:00")), List.of());
+
+        var segments = planner.plan(source, selected(10));
+
+        assertEquals(2, segments.size());
+        assertEquals(time("2026-11-03T20:00:00+01:00"), arrival(segments.getFirst()));
+        assertEquals(time("2026-11-05T05:00:00+01:00"), departure(segments.getLast()));
+        assertEquals(time("2026-11-05T10:00:00+01:00"), arrival(segments.getLast()));
+        assertContinuousAndDaytime(segments);
+    }
+
     @Test
     void shouldTargetMinimumArrivalAcrossSeveralNights() {
         TransportRequest source = request("2026-11-03T15:00:00+01:00", null, 40);
@@ -625,6 +644,43 @@ class TransportRoutePlannerTest {
 
         assertThrows(IllegalStateException.class, () -> planner.plan(
             request("2026-11-03T15:00:00+01:00", "2026-11-04T12:00:00+01:00", 10), selected(10)));
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = DriverType.class, names = {"LONG_HAUL", "SHORT_DISTANCE"})
+    void shouldStopTwentyKilometersBeforeDestinationWhenArrivalBeforeTwentyButDeliveryIsTomorrow(DriverType type) {
+        driver.setDriverType(type);
+        driver.setLocationLatitude(null);
+        TransportRequest source = request("2026-11-03T15:00:00+01:00", null, 4);
+        source = copy(source, 7L, source.routeTime(), RouteTimeMode.DEPARTURE,
+            new ServiceTiming(null, 90, source.routeTime(), null,
+                time("2026-11-04T09:00:00+01:00"), time("2026-11-04T12:00:00+01:00")), List.of());
+
+        var segments = planner.plan(source, selected(4));
+
+        assertEquals(2, segments.size());
+        assertEquals("Arrêt à 20 km de la livraison", segments.getFirst().request().destinationName());
+        assertEquals(4 - Math.toDegrees(20_000.0 / 6_371_000), segments.getFirst().request().destinationLng(), 0.001);
+        assertEquals(time("2026-11-03T15:00:00+01:00"), departure(segments.getFirst()));
+        assertEquals(time("2026-11-04T09:00:00+01:00"), arrival(segments.getLast()));
+        assertEquals("Destination", segments.getLast().request().destinationName());
+        assertContinuousAndDaytime(segments);
+    }
+
+    @ParameterizedTest
+    @CsvSource({"15, 10", "8, 0"})
+    void shouldFallBackToTenKilometersAndRejectTooShortTrips(double kilometers, int expectedStop) {
+        double hours = Math.toDegrees(kilometers * 1000 / 6_371_000);
+        TransportRequest source = request("2026-11-03T15:00:00+01:00", "2026-11-04T12:00:00+01:00", hours);
+
+        if (expectedStop == 0) {
+            assertThrows(TransportPlanningException.class, () -> planner.plan(source, selected(hours)));
+            return;
+        }
+        var segments = planner.plan(source, selected(hours));
+        assertEquals(2, segments.size());
+        assertEquals("Arrêt à 10 km de la livraison", segments.getFirst().request().destinationName());
+        assertEquals(time("2026-11-04T12:00:00+01:00"), arrival(segments.getLast()));
     }
 
     private TransportRequest request(String departure, String delivery, double hours) {

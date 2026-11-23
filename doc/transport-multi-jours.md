@@ -14,7 +14,7 @@
 - En création manuelle ou Dashdoc, les bornes minimales de Route représentent la conduite effectivement planifiée, pas la simple copie des créneaux logistiques.
 - Pour un conducteur `REGIONAL`, une mission nécessitant une nuit passe par son stationnement : origine initiale → stationnement (avec les waypoints), puis stationnement → destination (sans waypoints). Le retour peut dépasser 20 h. Une destination inaccessible avant 20 h depuis le stationnement est signalée comme incompatible.
 - Les grands régionaux (`SHORT_DISTANCE`) utilisent leur stationnement s'il est à moins de 50 km du tracé et si la livraison reste réalisable le lendemain en repartant à partir de 5 h. Le trajet vers le stationnement ne doit pas dépasser 10 h de conduite, et une fenêtre de livraison qui ouvre après le lendemain 20 h repousse la décision à la nuit suivante. Sinon, ils appliquent la coupure sur route à 20 h.
-- Les grands routiers, les grands régionaux non éligibles au stationnement et les trajets sans conducteur affecté suivent la coupure sur route à 20 h dès que la conduite doit se poursuivre. Cela s'applique sans fenêtre source et au-delà de J+1, autant de nuits que nécessaire. Les pauses réglementaires restent exclues.
+- Les grands routiers, les grands régionaux non éligibles au stationnement et les trajets sans conducteur affecté suivent la coupure sur route à 20 h dès que la conduite doit se poursuivre. Cela s'applique sans fenêtre source et au-delà de J+1, autant de nuits que nécessaire. Si la destination serait atteinte avant 20 h alors que la livraison est un jour ultérieur, le trajet s'arrête à 20 km (sinon 10 km) de la destination et se termine le jour de la livraison. Les pauses réglementaires restent exclues.
 - Le planning expose les trajets séparément et répartit le CA du service au prorata des distances, avec le reliquat d'arrondi sur le dernier trajet. La fiche détail expose chaque segment.
 - Le schéma est enrichi par Hibernate avec la configuration existante `spring.jpa.hibernate.ddl-auto=update`. Les nouvelles colonnes sont nullables pour les données existantes ; les anciens points utilisateur non enregistrés ne peuvent pas être reconstruits depuis cette évolution.
 
@@ -185,7 +185,7 @@ Départ = date/heure minimale d'arrivée
 
 Cette formule s'applique directement à une portion sans coupure. Pour plusieurs journées, retirer uniquement les temps de conduite dans les créneaux disponibles, en conservant les nuits à l'arrêt ; une simple soustraction de la durée totale ne suffit pas. Le déchargement commence après l'arrivée ; la disponibilité pour une mission suivante est donc `heure d'arrivée effective + durée de déchargement`.
 
-Par défaut, pas de conduite de 20 h à 5 h. Si viser l'arrivée minimale impose un départ avant 5 h, essayer un départ à 5 h et une arrivée plus tardive dans la fenêtre. Si cela dépasse la borne maximale, avancer exceptionnellement le départ pour respecter cette borne, sans supprimer ni retarder la coupure à 20 h. Sans arrivée minimale, viser la borne maximale ; sans échéance de livraison, reprendre à 5 h. Le mode Manuel sans fenêtres sources conserve son horaire de recherche.
+Par défaut, pas de conduite de 20 h à 5 h. Si viser l'arrivée minimale impose un départ avant 5 h, essayer un départ à 5 h **le jour de la livraison** et une arrivée plus tardive dans la fenêtre, même lorsque la livraison a lieu plusieurs jours après la coupure ; on évite ainsi un court trajet la veille. Cette règle s'applique à tous les types de conducteur. Si le trajet restant ne tient pas dans le seul jour de livraison, il est réparti sur les journées précédentes pour arriver à la borne minimale. Si cela dépasse la borne maximale, avancer exceptionnellement le départ pour respecter cette borne, sans supprimer ni retarder la coupure à 20 h. Sans arrivée minimale, viser la borne maximale ; sans échéance de livraison, reprendre à 5 h. Le mode Manuel sans fenêtres sources conserve son horaire de recherche.
 
 Exemple : départ à 15 h, 10 h de conduite, livraison le lendemain à 12 h → première portion 15 h–20 h (5 h), nuit à l'arrêt, seconde portion 7 h–12 h (5 h). Si la livraison est à 9 h, la seconde portion commence exceptionnellement à 4 h.
 
@@ -197,7 +197,7 @@ Le départ obtenu doit être vérifié contre les plages sources, l'enchaînemen
 
 ## 5. Séparation récursive d'une mission sur plusieurs journées
 
-**Le découpage est déclenché à 20 h dès lors que le déplacement doit se poursuivre au-delà**, et non uniquement lorsqu'une livraison porte la date du lendemain. Un déplacement terminé avant 20 h ne nécessite pas de coupure artificielle.
+**Le découpage est déclenché à 20 h dès lors que le déplacement doit se poursuivre au-delà.** Lorsque la livraison est prévue un jour ultérieur, un grand routier ou un grand régional (hors stationnement retenu) qui atteindrait la destination avant 20 h est arrêté avant la destination (section 6.1) : tout service multijours comporte ainsi au moins un trajet le jour du départ et un trajet le jour de la livraison.
 
 Exception : lorsqu'un retour au stationnement est retenu selon les règles du conducteur, il n'y a pas d'heure obligatoire d'arrivée au stationnement ; ce retour peut dépasser 20 h.
 
@@ -232,6 +232,16 @@ Elle tient compte des opérations et attentes déjà effectuées, mais n'ajoute 
 La coupure est une **position théorique estimée**, pas la recherche d'une aire de stationnement réelle. Elle ne doit pas être décalée avant ou après 20 h pour rejoindre une aire.
 
 Il faudra déterminer cette position sur le tracé à partir de la progression temporelle : exploiter les temps cumulés des segments fournis par PTV/HERE lorsqu'ils sont disponibles, puis estimer la position dans le segment contenant 20 h. La disponibilité et la précision de ces informations restent à vérifier techniquement ; ne pas assimiler une fraction de temps total à la même fraction de distance totale.
+
+**Destination atteinte avant 20 h alors que la livraison est un jour ultérieur** :
+
+- le trajet du jour part à l'heure prévue et s'arrête sur le tracé à **20 km de la destination** (distance mesurée le long de la géométrie HERE) ;
+- si le tracé fait 20 km ou moins, l'arrêt est placé à **10 km** de la destination ;
+- si le tracé fait 10 km ou moins, le planning est refusé ;
+- la fin du trajet part le jour de la livraison selon la section 4.5 (arrivée minimale visée, départ à partir de 5 h si possible) ;
+- les waypoints sont répartis selon leur position par rapport au point d'arrêt.
+
+Cette règle s'applique aussi aux grands régionaux dont le stationnement n'est pas retenu et aux trajets sans conducteur. Aucun point d'intérêt (aire, relais routier) n'est recherché pour l'instant.
 
 ### 6.2 Grand régional — `SHORT_DISTANCE`
 
@@ -284,7 +294,7 @@ Si cette obligation rend la mission irréalisable, signaler le conflit. Ne pas a
 
 | Type de conducteur | Point d'arrêt |
 |---|---|
-| Grand routier | Position estimée à 20 h exactement |
+| Grand routier | Position estimée à 20 h exactement ; si la destination est atteinte avant 20 h et la livraison un jour ultérieur, arrêt à 20 km (sinon 10 km) de la destination |
 | Grand régional | Stationnement si distance au tracé < 50 km et livraison réalisable le lendemain avec départ ≥ 5 h, trajet vers le stationnement ≤ 10 h de conduite ; sinon règle grand routier |
 | Régional | Stationnement, sans heure obligatoire de retour |
 

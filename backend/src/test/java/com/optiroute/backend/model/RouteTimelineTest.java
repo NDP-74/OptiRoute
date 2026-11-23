@@ -9,6 +9,24 @@ import org.junit.jupiter.api.Test;
 class RouteTimelineTest {
 
     @Test
+    void shouldFindPositionBeforeEndAlongGeometryAndDistributeWaypoints() {
+        RouteTimeline timeline = new RouteTimeline(List.of(
+            new RouteTimeline.Portion(List.of(new Position(0, 0), new Position(0, 1)), 100, 0),
+            new RouteTimeline.Portion(List.of(new Position(0, 1), new Position(0, 2)), 100, 1)
+        ), 200);
+        double degree = 111_194.93;
+
+        var cut = timeline.positionBeforeEnd(20_000);
+        assertEquals(2 - 20_000 / degree, cut.position().getLng(), 0.00001);
+        assertEquals(1, cut.firstWaypointCount());
+        assertEquals(1, cut.remainingWaypointIndex());
+        var beforeWaypoint = timeline.positionBeforeEnd(150_000);
+        assertEquals(0, beforeWaypoint.firstWaypointCount());
+        assertEquals(0, beforeWaypoint.remainingWaypointIndex());
+        assertNull(timeline.positionBeforeEnd(2 * degree + 1));
+    }
+
+    @Test
     void shouldFindNearestSectionAndKeepEveryWaypointOnOneSideOfTheParkingDetour() {
         RouteTimeline timeline = new RouteTimeline(List.of(
             new RouteTimeline.Portion(List.of(new Position(0, 0), new Position(0, 2)), 100, 0),

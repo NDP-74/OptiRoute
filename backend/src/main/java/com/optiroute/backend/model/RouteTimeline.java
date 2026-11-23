@@ -61,11 +61,47 @@ public record RouteTimeline(List<Portion> portions, long durationSeconds) {
         throw new IllegalStateException("Timed geometry does not cover the requested cut");
     }
 
-    private Position interpolate(List<Position> geometry, double fraction) {
+    /**
+     * Position sur le tracé située à {@code meters} de la destination, ou {@code null} si le tracé est trop court.
+     */
+    public Cut positionBeforeEnd(double meters) {
+        double total = 0;
+        for (Portion portion : portions) {
+            total += length(portion.geometry());
+        }
+        double target = total - meters;
+        if (meters <= 0 || target <= 0) {
+            return null;
+        }
+        double travelled = 0;
+        double sectionStart = 0;
+        int previousSection = -1;
+        for (Portion portion : portions) {
+            if (previousSection != portion.sectionIndex()) {
+                sectionStart = travelled;
+            }
+            double length = length(portion.geometry());
+            if (length > 0 && target + 1e-7 < travelled + length) {
+                boolean atWaypoint = portion.sectionIndex() > 0 && Math.abs(target - sectionStart) < 1e-7;
+                return new Cut(interpolate(portion.geometry(), Math.clamp((target - travelled) / length, 0, 1)),
+                    portion.sectionIndex() - (atWaypoint ? 1 : 0), portion.sectionIndex());
+            }
+            travelled += length;
+            previousSection = portion.sectionIndex();
+        }
+        throw new IllegalStateException("Route geometry does not cover the requested cut");
+    }
+
+    private static double length(List<Position> geometry) {
         double total = 0;
         for (int i = 1; i < geometry.size(); i++) {
             total += RouteGeometry.distance(geometry.get(i - 1), geometry.get(i));
         }
+        return total;
+    }
+
+    private Position interpolate(List<Position> geometry, double fraction) {
+        double total = length(geometry);
         double remaining = total * fraction;
         for (int i = 1; i < geometry.size(); i++) {
             Position from = geometry.get(i - 1);
