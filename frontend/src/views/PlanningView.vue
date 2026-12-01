@@ -50,8 +50,8 @@ import { useNotification } from "@/composables/useNotification";
 import type { PlanningDay, PlanningDriver, PlanningTransport, } from "@/models/planning/planning";
 import type { SavedPlanningView } from "@/models/planning/PlanningView";
 import type { TransportDetail } from "@/models/transport/TransportDetail";
-import type { RouteRequest, RouteResponse } from "@/models/route/Route";
-import type { CreateTransportFromRouteRequest } from "@/models/transport/TransportRequest";
+import type { RouteDto, RouteRequest, RouteResponse } from "@/models/route/Route";
+import type { CreateTransportFromRouteRequest, ServiceTiming } from "@/models/transport/TransportRequest";
 import { formatParisDateKey } from "@/utils/formatters";
 
 
@@ -103,6 +103,78 @@ function transportDetailKey(transport: PlanningTransport): string {
     return `${transport.id}:${transport.routeId}`;
 }
 
+function sortedDayTransports(driver: PlanningDriver, dayKey: string): PlanningTransport[] {
+    return [...(driver.days[dayKey] ?? [])].sort((first, second) => {
+        return (getTimestamp(first.departureStart ?? first.arrivalStart) ?? Number.MAX_SAFE_INTEGER)
+            - (getTimestamp(second.departureStart ?? second.arrivalStart) ?? Number.MAX_SAFE_INTEGER);
+    });
+}
+
+function emptyTripRouteRequest(previousDetail: TransportDetail, nextDetail: TransportDetail, departure: number): RouteRequest {
+    if (previousDetail.driverId === null || previousDetail.tractorId === null) {
+        throw new Error("Le trajet précédent n’a pas de chauffeur ni de tracteur assigné.");
+    }
+
+    return {
+        origin: {
+            name: previousDetail.destinationName,
+            address: previousDetail.destinationAddress ?? "",
+            lat: previousDetail.destinationLat,
+            lng: previousDetail.destinationLng,
+        },
+        destination: {
+            name: nextDetail.originName,
+            address: nextDetail.originAddress ?? "",
+            lat: nextDetail.originLat,
+            lng: nextDetail.originLng,
+        },
+        tractorId: previousDetail.tractorId,
+        semiTrailerId: previousDetail.semiTrailerId ?? undefined,
+        driverId: previousDetail.driverId,
+        mode: "FASTEST",
+        emptyTrip: true,
+        routeTime: new Date(departure).toISOString(),
+        timeMode: "DEPARTURE",
+    };
+}
+
+function emptyTripRequest(routeRequest: RouteRequest, selectedRoute: RouteDto,
+    serviceTiming?: ServiceTiming): CreateTransportFromRouteRequest {
+    return {
+        transport: {
+            name: "Trajet à vide",
+            driverId: routeRequest.driverId!,
+            tractorId: routeRequest.tractorId!,
+            semiTrailerId: routeRequest.semiTrailerId,
+            emptyTrip: true,
+            routeTime: routeRequest.routeTime,
+            timeMode: "DEPARTURE",
+            originName: routeRequest.origin.name,
+            originAddress: routeRequest.origin.address,
+            originLat: routeRequest.origin.lat,
+            originLng: routeRequest.origin.lng,
+            destinationName: routeRequest.destination.name,
+            destinationAddress: routeRequest.destination.address,
+            destinationLat: routeRequest.destination.lat,
+            destinationLng: routeRequest.destination.lng,
+            revenue: null,
+            serviceTiming,
+            waypoints: [],
+        },
+        selectedRoute,
+    };
+}
+
+function unloadingEnd(previousDetail: TransportDetail, fallbackArrival: number): number {
+    const actualPreviousArrival = getTimestamp(previousDetail.arrivalStart) ?? fallbackArrival;
+    const unloadingDurationMinutes = previousDetail.serviceTiming.unloadingDurationMinutes ?? 0;
+    if (!Number.isFinite(unloadingDurationMinutes) || unloadingDurationMinutes < 0) {
+        throw new Error("La durée de déchargement du trajet précédent est invalide.");
+    }
+
+    return actualPreviousArrival + unloadingDurationMinutes * 60_000;
+}
+
 function getErrorMessage(error: unknown): string {
     return error instanceof Error && !("response" in error)
         ? error.message
@@ -119,9 +191,21 @@ async function completeSelectedDays(): Promise<void> {
             .filter((day) => selectedDayKeys.value.has(daySelectionKey(driver.id, day.key)))
             .map((day) => ({ driver, dayKey: day.key }))
     );
+    // Jours consécutifs sélectionnés pour un même conducteur : la nuit entre les deux est aussi complétée
+    const overnightPairs = planningDrivers.value.flatMap((driver) =>
+        days.value.flatMap((day, index) => {
+            const nextDay = days.value[index + 1];
+            return nextDay
+                && selectedDayKeys.value.has(daySelectionKey(driver.id, day.key))
+                && selectedDayKeys.value.has(daySelectionKey(driver.id, nextDay.key))
+                ? [{ driver, dayKey: day.key, nextDayKey: nextDay.key }]
+                : [];
+        })
+    );
     const detailCache = new Map<string, Promise<TransportDetail>>();
     let createdCount = 0;
     let noGapCount = 0;
+    let overnightCount = 0;
     let insufficientTimeCount = 0;
     let unavailableRouteCount = 0;
     const failures: string[] = [];
@@ -143,10 +227,7 @@ async function completeSelectedDays(): Promise<void> {
 
     try {
         for (const { driver, dayKey } of selectedCells) {
-            const transportsForDay = [...(driver.days[dayKey] ?? [])].sort((first, second) => {
-                return (getTimestamp(first.departureStart ?? first.arrivalStart) ?? Number.MAX_SAFE_INTEGER)
-                    - (getTimestamp(second.departureStart ?? second.arrivalStart) ?? Number.MAX_SAFE_INTEGER);
-            });
+            const transportsForDay = sortedDayTransports(driver, dayKey);
             const loadedTransportsForDay = transportsForDay
                 .map((transport, index) => ({ transport, index }))
                 .filter(({ transport }) => !transport.emptyTrip);
@@ -178,17 +259,8 @@ async function completeSelectedDays(): Promise<void> {
                         loadTransportDetail(nextTransport),
                     ]);
 
-                    if (previousDetail.driverId === null || previousDetail.tractorId === null) {
-                        throw new Error("Le trajet précédent n’a pas de chauffeur ni de tracteur assigné.");
-                    }
-
                     const actualPreviousArrival = getTimestamp(previousDetail.arrivalStart) ?? previousArrival;
-                    const unloadingDurationMinutes = previousDetail.serviceTiming.unloadingDurationMinutes ?? 0;
-                    if (!Number.isFinite(unloadingDurationMinutes) || unloadingDurationMinutes < 0) {
-                        throw new Error("La durée de déchargement du trajet précédent est invalide.");
-                    }
-
-                    const emptyTripDeparture = actualPreviousArrival + unloadingDurationMinutes * 60_000;
+                    const emptyTripDeparture = unloadingEnd(previousDetail, previousArrival);
                     if (nextDeparture <= actualPreviousArrival) {
                         continue;
                     }
@@ -199,27 +271,7 @@ async function completeSelectedDays(): Promise<void> {
                         continue;
                     }
 
-                    const routeRequest: RouteRequest = {
-                        origin: {
-                            name: previousDetail.destinationName,
-                            address: previousDetail.destinationAddress ?? "",
-                            lat: previousDetail.destinationLat,
-                            lng: previousDetail.destinationLng,
-                        },
-                        destination: {
-                            name: nextDetail.originName,
-                            address: nextDetail.originAddress ?? "",
-                            lat: nextDetail.originLat,
-                            lng: nextDetail.originLng,
-                        },
-                        tractorId: previousDetail.tractorId,
-                        semiTrailerId: previousDetail.semiTrailerId ?? undefined,
-                        driverId: previousDetail.driverId,
-                        mode: "FASTEST",
-                        emptyTrip: true,
-                        routeTime: new Date(emptyTripDeparture).toISOString(),
-                        timeMode: "DEPARTURE",
-                    };
+                    const routeRequest = emptyTripRouteRequest(previousDetail, nextDetail, emptyTripDeparture);
                     const routeResponse: RouteResponse = await calculateRoute(routeRequest);
                     if (routeResponse.routes.length === 0) {
                         unavailableRouteCount++;
@@ -236,30 +288,7 @@ async function completeSelectedDays(): Promise<void> {
                         continue;
                     }
 
-                    const request: CreateTransportFromRouteRequest = {
-                        transport: {
-                            name: "Trajet à vide",
-                            driverId: previousDetail.driverId,
-                            tractorId: previousDetail.tractorId,
-                            semiTrailerId: previousDetail.semiTrailerId ?? undefined,
-                            emptyTrip: true,
-                            routeTime: new Date(emptyTripDeparture).toISOString(),
-                            timeMode: "DEPARTURE",
-                            originName: routeRequest.origin.name,
-                            originAddress: routeRequest.origin.address,
-                            originLat: routeRequest.origin.lat,
-                            originLng: routeRequest.origin.lng,
-                            destinationName: routeRequest.destination.name,
-                            destinationAddress: routeRequest.destination.address,
-                            destinationLat: routeRequest.destination.lat,
-                            destinationLng: routeRequest.destination.lng,
-                            revenue: null,
-                            waypoints: [],
-                        },
-                        selectedRoute,
-                    };
-
-                    await createTransportFromRoute(request);
+                    await createTransportFromRoute(emptyTripRequest(routeRequest, selectedRoute));
                     createdCount++;
                 } catch (error) {
                     failures.push(`${driver.name} (${dayKey}) : ${getErrorMessage(error)}`);
@@ -268,6 +297,61 @@ async function completeSelectedDays(): Promise<void> {
 
             if (dayGapCount === 0) {
                 noGapCount++;
+            }
+        }
+
+        for (const { driver, dayKey, nextDayKey } of overnightPairs) {
+            const previousDayTransports = sortedDayTransports(driver, dayKey);
+            const previousTransport = previousDayTransports[previousDayTransports.length - 1];
+            const nextTransport = sortedDayTransports(driver, nextDayKey)[0];
+            // Pas de trajet d'un côté, nuit déjà complétée ou service déjà réparti sur les deux jours : rien à créer
+            if (!previousTransport || !nextTransport || previousTransport.emptyTrip || nextTransport.emptyTrip
+                || previousTransport.id === nextTransport.id) {
+                continue;
+            }
+
+            const previousArrival = getTimestamp(previousTransport.arrivalStart);
+            const nextDeparture = getTimestamp(nextTransport.departureStart);
+            if (previousArrival === null || nextDeparture === null) {
+                continue;
+            }
+
+            overnightCount++;
+            try {
+                const [previousDetail, nextDetail] = await Promise.all([
+                    loadTransportDetail(previousTransport),
+                    loadTransportDetail(nextTransport),
+                ]);
+                const emptyTripDeparture = unloadingEnd(previousDetail, previousArrival);
+                const arrivalTarget = getTimestamp(nextDetail.departureStart) ?? nextDeparture;
+                if (arrivalTarget <= emptyTripDeparture) {
+                    insufficientTimeCount++;
+                    continue;
+                }
+
+                const routeRequest = emptyTripRouteRequest(previousDetail, nextDetail, emptyTripDeparture);
+                const routeResponse: RouteResponse = await calculateRoute(routeRequest);
+                const selectedRoute = routeResponse.routes
+                    .filter((candidate) => Number.isFinite(candidate.duration))
+                    .sort((first, second) => first.duration - second.duration)[0];
+                if (!selectedRoute) {
+                    unavailableRouteCount++;
+                    continue;
+                }
+
+                // Le backend découpe ce trajet selon la répartition multi-jours du conducteur :
+                // départ après déchargement de la veille, arrivée visée au départ du premier trajet du lendemain.
+                const arrival = new Date(arrivalTarget).toISOString();
+                await createTransportFromRoute(emptyTripRequest(routeRequest, selectedRoute, {
+                    loadingDurationMinutes: 0,
+                    unloadingDurationMinutes: 0,
+                    departureStart: routeRequest.routeTime,
+                    arrivalStart: arrival,
+                    arrivalEnd: arrival,
+                }));
+                createdCount++;
+            } catch (error) {
+                failures.push(`${driver.name} (${dayKey} → ${nextDayKey}) : ${getErrorMessage(error)}`);
             }
         }
 
@@ -290,7 +374,7 @@ async function completeSelectedDays(): Promise<void> {
         } else {
             notification.warning(
                 "Aucun trajet créé",
-                noGapCount === selectedCells.length && insufficientTimeCount === 0
+                noGapCount === selectedCells.length && overnightCount === 0 && insufficientTimeCount === 0
                     ? "Aucune journée sélectionnée ne contient un créneau entre deux trajets."
                     : `Aucun itinéraire créé : ${insufficientTimeCount} créneau(x) trop court(s), ${unavailableRouteCount} itinéraire(s) indisponible(s).`
             );

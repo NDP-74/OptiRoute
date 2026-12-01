@@ -298,6 +298,16 @@ Si cette obligation rend la mission irréalisable, signaler le conflit. Ne pas a
 | Grand régional | Stationnement si distance au tracé < 50 km et livraison réalisable le lendemain avec départ ≥ 5 h, trajet vers le stationnement ≤ 10 h de conduite ; sinon règle grand routier |
 | Régional | Stationnement, sans heure obligatoire de retour |
 
+### 6.5 Compléter des journées consécutives
+
+Le bouton **Compléter des journées** crée les trajets à vide entre deux trajets chargés d'une même journée. Si deux journées consécutives sont sélectionnées pour un même conducteur, il crée aussi un service à vide entre le dernier trajet de la veille et le premier trajet du lendemain :
+
+- départ : arrivée du dernier trajet de la veille + son temps de déchargement ;
+- arrivée visée : départ du premier trajet du lendemain (bornes minimale et maximale d'arrivée) ;
+- le service est découpé par les règles de répartition multi-jours ci-dessus, selon le type de conducteur.
+
+Rien n'est créé si l'une des deux journées n'a pas de trajet, si le dernier trajet de la veille ou le premier du lendemain est déjà un trajet à vide, ou si ces deux trajets appartiennent au même service.
+
 ### Vues personnelles du planning
 
 Le sélecteur **Vue du planning** propose le planning complet ou les vues enregistrées du compte. Une vue contient des chauffeurs dans l’ordre choisi et, facultativement, la ligne **Véhicules non utilisés**. Le total de la grille porte sur les lignes affichées. La dernière sélection est mémorisée par compte et par navigateur ; la configuration des vues est stockée en base et accessible sur les autres postes.

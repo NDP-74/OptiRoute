@@ -19,3 +19,12 @@ Formulaire dynamique avec verification des données
 Séparation grand routier / grand régionaux:
     Un conducteur ne pas rouler a plus de 9h (légalement max 10h)
     Grand routier / régionaux -> Répartition remplacé "arrivé à 20h" par dernier point relais / "routier" sur le trajet et Arrivé à 20h / ou pause à 10km de l'arrivée si arrivée trop tot
+
+----- DERNIERE MAJ -----
+Répartition complete -> (avec pause à 20 / 10 km, sans point routier)
+Génération des trajets à vides via le bouton compléter
+
+Besoin de connaitre synchro dashdoc pour:
+ - Quand créer trajet à vide ? (éviter calcul inutile)
+ - Quel status / transition accepter / ignorer ?
+ - Garder bouton "compléter des trajets" / "synchronisation" -> si oui quels fonctionnements ?
