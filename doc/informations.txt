@@ -21,10 +21,16 @@ Séparation grand routier / grand régionaux:
     Grand routier / régionaux -> Répartition remplacé "arrivé à 20h" par dernier point relais / "routier" sur le trajet et Arrivé à 20h / ou pause à 10km de l'arrivée si arrivée trop tot
 
 ----- DERNIERE MAJ -----
-Répartition complete -> (avec pause à 20 / 10 km, sans point routier)
-Génération des trajets à vides via le bouton compléter
+Prix:
+Péage et essence HT -> Stocker directement en HT
 
-Besoin de connaitre synchro dashdoc pour:
- - Quand créer trajet à vide ? (éviter calcul inutile)
- - Quel status / transition accepter / ignorer ?
- - Garder bouton "compléter des trajets" / "synchronisation" -> si oui quels fonctionnements ?
+Synchro:
+Webhook: Updated / deleted / assigned
+Penser au trajet à vide multi-jours
+Quand créer trajet à vide -> dés qu'il y a deux trajets recu en assigned -> créer le trajet puis update ce trajet
+Update des trajets: Appel à here / ptv -> uniquement si modification sur lieu de départ / d'arrivée sinon juste mettre à jour la db
+Delete lors de deleted
+
+Supprimer bouton "compléter des trajets" / "synchronisation"
+
+ÉcoNova / planéco /

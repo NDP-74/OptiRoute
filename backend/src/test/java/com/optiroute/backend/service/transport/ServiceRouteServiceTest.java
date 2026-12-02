@@ -48,6 +48,52 @@ class ServiceRouteServiceTest {
     private final JsonMapper mapper = JsonMapper.builder().addModule(new JavaTimeModule()).build();
 
     @Test
+    void dashdocTimeUpdateShiftsExistingRoutesWithoutReplacingGeometry() throws Exception {
+        Service service = new Service();
+        Route route = new Route();
+        route.setId(5L);
+        route.setService(service);
+        route.setDepartureStart(java.time.OffsetDateTime.parse("2026-11-20T08:00:00+01:00"));
+        route.setArrivalStart(java.time.OffsetDateTime.parse("2026-11-20T10:00:00+01:00"));
+        route.setPolyline("original");
+        when(services.findById(3L)).thenReturn(Optional.of(service));
+        when(routes.findByServiceIdOrderByIdAsc(3L)).thenReturn(List.of(route));
+        TransportRequest request = mapper.readValue("""
+            {"name":"Dashdoc","driverId":1,"tractorId":2,"externalSource":"DASHDOC",
+             "routeTime":"2026-11-20T09:00:00+01:00","timeMode":"DEPARTURE",
+             "serviceTiming":{"departureStart":"2026-11-20T09:00:00+01:00",
+                              "arrivalEnd":"2026-11-20T12:00:00+01:00"}}
+            """, TransportRequest.class);
+
+        subject.updateDashdocWithoutRouting(3L, request, true, route.getDepartureStart());
+
+        assertEquals(java.time.OffsetDateTime.parse("2026-11-20T09:00:00+01:00"), route.getDepartureStart());
+        assertEquals(java.time.OffsetDateTime.parse("2026-11-20T11:00:00+01:00"), route.getArrivalStart());
+        assertEquals("original", route.getPolyline());
+        verify(routes, never()).deleteByServiceId(anyLong());
+    }
+
+    @Test
+    void dashdocTimeUpdateRejectsAChangePastTheExistingCutoff() throws Exception {
+        Service service = new Service();
+        Route route = new Route();
+        route.setId(5L);
+        route.setService(service);
+        route.setDepartureStart(java.time.OffsetDateTime.parse("2026-11-20T17:00:00+01:00"));
+        route.setArrivalStart(java.time.OffsetDateTime.parse("2026-11-20T19:00:00+01:00"));
+        when(services.findById(3L)).thenReturn(Optional.of(service));
+        when(routes.findByServiceIdOrderByIdAsc(3L)).thenReturn(List.of(route));
+        TransportRequest request = mapper.readValue("""
+            {"name":"Dashdoc","driverId":1,"tractorId":2,"routeTime":"2026-11-20T19:00:00+01:00",
+             "serviceTiming":{"arrivalEnd":"2026-11-20T23:00:00+01:00"}}
+            """, TransportRequest.class);
+
+        assertThrows(TransportPlanningException.class,
+            () -> subject.updateDashdocWithoutRouting(3L, request, true, route.getDepartureStart()));
+        assertEquals(java.time.OffsetDateTime.parse("2026-11-20T19:00:00+01:00"), route.getArrivalStart());
+    }
+
+    @Test
     void shouldDeleteTheServiceEventsBeforeItsRoutes() {
         when(services.existsById(3L)).thenReturn(true);
 

@@ -1,6 +1,6 @@
 # Synchronisation Dashdoc : services et trajets
 
-> Guide de cadrage et de test. Le bouton **Synchroniser** importe désormais les transports Dashdoc planifiés sur la période choisie (maximum sept jours). Le découpage récurrent à 20 h avec HERE est disponible, même sans fenêtres sources. Pas de conduite jusqu'à 5 h par défaut ; un départ plus tôt est autorisé si nécessaire pour respecter la livraison. Les régionaux passent par leur stationnement et peuvent y arriver après 20 h. Les exemples ci-dessous simulent une entrée Dashdoc avec les API OptiRoute existantes.
+> Le planning est alimenté par les webhooks Dashdoc. Le découpage récurrent à 20 h avec HERE reste disponible. Les exemples ci-dessous simulent une entrée Dashdoc avec les API OptiRoute existantes.
 
 ## 1. Modèle métier
 
@@ -94,7 +94,7 @@ Comportement cible pour chaque message ou import Dashdoc :
 
 L'intégration doit définir explicitement ce qui arrive aux trajets modifiés manuellement, commencés, terminés ou annulés lorsque Dashdoc renvoie une nouvelle version. Une synchronisation ne doit pas effacer silencieusement une modification utilisateur ou un état opérationnel.
 
-**État actuel :** `POST /api/dashdoc/sync?startDate=AAAA-MM-JJ&endDate=AAAA-MM-JJ` synchronise les transports Dashdoc dont un créneau de chargement ou de livraison recoupe la période. Le même `(externalSource, externalId)` est mis à jour au lieu de créer un doublon. Les durées de manutention déjà renseignées sont conservées ; les nouvelles missions reçoivent 45 minutes par défaut.
+**État actuel :** les webhooks `transport.assigned`, `transport.updated` et `transport.deleted` sont traités à partir de leur payload. Le même `(externalSource, externalId)` identifie le service ; les durées de manutention déjà renseignées sont conservées et les nouvelles missions reçoivent 45 minutes par défaut.
 
 ### 3.2 Durées de manutention
 
@@ -446,19 +446,21 @@ Le retour au stationnement retenu peut dépasser 20 h. Les waypoints sont répar
 10. Une mise à jour des fenêtres ou points logistiques recalcule les trajets concernés sans écraser une durée de manutention personnalisée ni les trajets protégés par la politique de synchronisation.
 11. Une erreur de routage/sauvegarde est remontée et n'enregistre pas une synchronisation partielle.
 
-Le POST permet de vérifier les découpages nocturnes, le stationnement des grands régionaux, les coûts et le CA, ainsi que l'absence de sauvegarde partielle en cas de conflit. L'idempotence et les politiques de synchronisation restent à implémenter.
+Le POST permet de vérifier les découpages nocturnes, le stationnement des grands régionaux, les coûts et le CA, ainsi que l'absence de sauvegarde partielle en cas de conflit.
 
 ## 6. Comportement de la synchronisation réelle
 
-- Configurer `DASHDOC_API_TOKEN` dans l'environnement du backend. Le client appelle `https://api.dashdoc.eu/api/v4/transports/` avec l'en-tête `Authorization: <clé API>` (sans préfixe `Bearer` ni `Token`) et suit les URL `next` fournies par Dashdoc (taille de page définie par l'API).
-- Le délai de lecture Dashdoc est indépendant des autres API : 120 secondes par défaut, configurable via `DASHDOC_READ_TIMEOUT` (et `DASHDOC_CONNECT_TIMEOUT` pour la connexion). Un timeout remonte en HTTP 504.
-- Dashdoc filtre les transports en amont avec une requête `status=<valeur>` par statut configuré dans `DashdocClient`. Les résultats de ces requêtes sont dédupliqués par UID. OptiRoute filtre ensuite localement sur les plages `segments[].scheduled_start_range` et `segments[].scheduled_end_range`, interprétées en `Europe/Paris` pour comparer les jours sélectionnés. Les instants ISO UTC restent inchangés et les conversions tiennent compte du changement d'heure.
+- Configurer `DASHDOC_WEBHOOK_AUTHORIZATION` avec la valeur complète du header `Authorization` configurée dans Dashdoc. Exposer `POST /api/dashdoc/webhook` en HTTPS et souscrire à `assigned`, `updated`, `deleted`. Sans cette configuration, l'endpoint répond 503.
+- Appliquer `backend/src/main/resources/db/manual/2026-12-02-add-dashdoc-webhook-events.sql` : la table persistante déduplique `webhook_event_pk`. Une réponse 202 confirme son enregistrement, pas la fin du calcul routier.
+- `assigned` crée ou met à jour un service par transport Dashdoc ; `updated` ne crée jamais de service absent ; `deleted` supprime le service, ses trajets et leurs événements. Le service existant continue à regrouper les segments du transport.
+- Les événements en échec sont conservés avec `last_error` et réessayés toutes les cinq minutes. Ils bloquent les mises à jour suivantes du même transport jusqu'à résolution ; une affectation ou une suppression plus récente peut les remplacer. Les autres transports continuent à être traités.
+- Les changements de coordonnées déclenchent un nouveau calcul routier. Les changements d'horaires décalent les trajets existants sans appel routier, sauf si les limites vérifiées exigent un nouveau découpage ou une nouvelle planification. En cas d'échec du recalcul, l'événement reste en attente.
+- Le planning ouvert ne se rafraîchit pas automatiquement après un webhook.
 - Les bornes OptiRoute d'enlèvement viennent de `scheduled_start_range.start/end` du premier segment (ordre `sort_order`) ; les bornes de livraison viennent de `scheduled_end_range.start/end` du dernier segment. L'heure ponctuelle `scheduled_start`, lorsqu'elle existe, devient l'heure exacte de départ routier ; sinon, le début de la plage planifiée est utilisé. Cette heure exacte ne reçoit pas de durée de chargement supplémentaire.
 - Les adresses et coordonnées d'origine viennent de `segments[].origin.address` du premier segment ; celles de destination viennent de `segments[].destination.address` du dernier segment. Les coordonnées de ces segments sont utilisées pour le calcul de l'itinéraire, plutôt que celles de `deliveries[]`.
 - Le conducteur est associé par `trucker.display_name` comparé au prénom et nom OptiRoute (sans tenir compte de la casse, des accents ni des espaces superflus). Le véhicule est associé par `vehicle.license_plate`, sans tenir compte de la casse ni des séparateurs. Si une remorque est renseignée, sa plaque doit aussi correspondre à une semi-remorque OptiRoute.
-- Un transport avec plusieurs livraisons, plusieurs créneaux pour un même point, une affectation non unique, des coordonnées invalides ou un mapping manquant est ignoré et comptabilisé dans la réponse.
-- Les transports existants sont replannifiés depuis Dashdoc ; les événements associés aux trajets sont réaffectés par les services de planification existants.
-- En cas d'échec de calcul ou d'écriture sur un transport, l'erreur est incluse dans le bilan. Les autres transports de la période continuent d'être traités.
-- Les identifiants externes utilisent `uid`, avec `remote_id` comme repli. Le chiffre d'affaires vient de `pricing_total_price`. Le client reste non associé faute de règle de mapping définie.
+- Le nom du service provient de `deliveries[0].shipper_address.name`, ou à défaut de `shipper_address.company.name`. Sans donneur d'ordre, il est composé des noms des lieux de départ et d'arrivée.
+- Le mapping existant exige une livraison, des plages horaires planifiées et une affectation unique sur les segments. Les données manquantes ou ambiguës restent dans la file en erreur jusqu'à correction. Le payload d'exemple `transport.done` ne permet pas de vérifier une affectation : son conducteur est nul.
+- L'identifiant externe utilisé par les webhooks est `data.uid`. Le chiffre d'affaires vient de `pricing_total_price`. Un client déjà associé dans OptiRoute est conservé.
 
 Les limites métier restantes sont la représentation des transports multi-livraisons (ils sont volontairement ignorés), les créneaux multiples et la politique de protection des trajets déjà commencés, terminés ou modifiés manuellement.

@@ -56,7 +56,7 @@ public class DashdocTransportMapper {
         }
 
         List<ScheduledSegment> scheduledSegments = readScheduledSegments(transport.path("segments"));
-        if (!hasScheduledDateInRange(scheduledSegments, startDate, endDate)) {
+        if (startDate != null && endDate != null && !hasScheduledDateInRange(scheduledSegments, startDate, endDate)) {
             throw new DashdocTransportOutsideRangeException();
         }
         ScheduledSegment firstSegment = scheduledSegments.getFirst();
@@ -67,11 +67,15 @@ public class DashdocTransportMapper {
         Address end = readAddress(lastSegment.source().path("destination").path("address"), "livraison");
         Assignment assignment = readAssignment(transport.path("segments"), drivers, tractors, semiTrailers);
 
-        String reference = text(transport, "carrier_reference");
-        if (reference == null) {
-            reference = text(transport, "sequential_id");
+        JsonNode shipper = deliveries.get(0).path("shipper_address");
+        String name = text(shipper, "name");
+        if (name == null) {
+            name = text(shipper.path("company"), "name");
         }
-        String name = reference == null ? "Transport Dashdoc " + externalId(transport) : "Transport Dashdoc " + reference;
+        if (name == null) {
+            name = (start.name().isBlank() ? "Départ" : start.name())
+                + " - " + (end.name().isBlank() ? "Arrivée" : end.name());
+        }
 
         JsonNode revenueNode = transport.path("pricing_total_price");
         BigDecimal revenue = revenueNode.isNumber()
@@ -108,6 +112,17 @@ public class DashdocTransportMapper {
             revenue,
             timing,
             List.of());
+    }
+
+    public TransportRequest mapWebhook(
+            JsonNode transport,
+            List<Driver> drivers,
+            List<Tractor> tractors,
+            List<SemiTrailer> semiTrailers,
+            Integer loadingDurationMinutes,
+            Integer unloadingDurationMinutes) {
+        return map(transport, null, null, drivers, tractors, semiTrailers,
+            loadingDurationMinutes, unloadingDurationMinutes);
     }
 
     private static List<ScheduledSegment> readScheduledSegments(JsonNode segments) {

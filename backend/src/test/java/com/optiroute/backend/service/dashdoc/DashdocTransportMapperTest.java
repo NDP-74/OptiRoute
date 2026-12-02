@@ -12,7 +12,10 @@ import org.junit.jupiter.api.Test;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.json.JsonMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
+import com.optiroute.backend.dto.request.transport.TransportRequest;
 import com.optiroute.backend.entity.driver.Driver;
+import com.optiroute.backend.entity.vehicle.SemiTrailer;
 import com.optiroute.backend.entity.vehicle.Tractor;
 import com.optiroute.backend.type.RouteTimeMode;
 
@@ -20,6 +23,84 @@ class DashdocTransportMapperTest {
 
     private final DashdocTransportMapper mapper = new DashdocTransportMapper();
     private final JsonMapper jsonMapper = JsonMapper.builder().build();
+
+    @Test
+    void usesShipperNameAndMatchesTrailerByNormalizedPlate() throws Exception {
+        ObjectNode transport = webhookTransport();
+        ((ObjectNode) transport.withArray("deliveries").get(0))
+            .putObject("shipper_address").put("name", "Donneur d'ordre");
+        ((ObjectNode) transport.withArray("segments").get(0))
+            .putArray("trailers").addObject().put("license_plate", " xy 456 zz ");
+        SemiTrailer trailer = trailer(4L, "XY-456-ZZ");
+
+        var request = mapWebhook(transport, List.of(trailer));
+
+        assertEquals("Donneur d'ordre", request.name());
+        assertEquals(4L, request.semiTrailerId());
+    }
+
+    @Test
+    void fallsBackToShipperCompanyOrLocationsForName() throws Exception {
+        ObjectNode transport = webhookTransport();
+        ObjectNode shipper = ((ObjectNode) transport.withArray("deliveries").get(0))
+            .putObject("shipper_address");
+        shipper.put("name", " ");
+        shipper.putObject("company").put("name", "Entreprise");
+        assertEquals("Entreprise", mapWebhook(transport, List.of()).name());
+
+        shipper.remove("company");
+        assertEquals("Dépôt - Client", mapWebhook(transport, List.of()).name());
+    }
+
+    @Test
+    void rejectsUnmatchedOrAmbiguousTrailer() throws Exception {
+        ObjectNode transport = webhookTransport();
+        ((ObjectNode) transport.withArray("segments").get(0))
+            .putArray("trailers").addObject().put("license_plate", "xy456zz");
+
+        var missing = assertThrows(DashdocTransportMappingException.class,
+            () -> mapWebhook(transport, List.of(trailer(1L, "AB-123-CD"))));
+        assertEquals("Correspondance semi-remorque introuvable ou ambiguë", missing.getMessage());
+        assertThrows(DashdocTransportMappingException.class,
+            () -> mapWebhook(transport, List.of(trailer(1L, "XY-456-ZZ"), trailer(2L, "XY456ZZ"))));
+    }
+
+    private ObjectNode webhookTransport() throws Exception {
+        return (ObjectNode) jsonMapper.readTree("""
+            {
+              "uid": "dashdoc-test",
+              "deliveries": [{}],
+              "segments": [{
+                "trucker": {"display_name": "Camille Martin"},
+                "vehicle": {"license_plate": "AB123CD"},
+                "trailers": [],
+                "origin": {"address": {"name": "Dépôt", "latitude": 45, "longitude": 4}},
+                "destination": {"address": {"name": "Client", "latitude": 48, "longitude": 2}},
+                "scheduled_start_range": {"start": "2026-11-20T07:00:00Z", "end": "2026-11-20T08:00:00Z"},
+                "scheduled_end_range": {"start": "2026-11-20T15:00:00Z", "end": "2026-11-20T16:00:00Z"}
+              }]
+            }
+            """);
+    }
+
+    private TransportRequest mapWebhook(
+            JsonNode transport, List<SemiTrailer> trailers) {
+        Driver driver = new Driver();
+        driver.setId(7L);
+        driver.setFirstName("Camille");
+        driver.setLastName("Martin");
+        Tractor tractor = new Tractor();
+        tractor.setId(9L);
+        tractor.setRegistration("AB-123-CD");
+        return mapper.mapWebhook(transport, List.of(driver), List.of(tractor), trailers, 45, 45);
+    }
+
+    private SemiTrailer trailer(Long id, String registration) {
+        SemiTrailer trailer = new SemiTrailer();
+        trailer.setId(id);
+        trailer.setRegistration(registration);
+        return trailer;
+    }
 
     @Test
     void mapsSingleDeliveryUsingNormalizedDriverAndVehicleIdentity() throws Exception {

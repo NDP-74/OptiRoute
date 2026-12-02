@@ -1,7 +1,10 @@
 package com.optiroute.backend.service.transport;
 
 import java.math.BigDecimal;
+import java.time.Duration;
+import java.time.LocalTime;
 import java.time.OffsetDateTime;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -18,6 +21,7 @@ import com.optiroute.backend.dto.response.route.RoutesResponse;
 import com.optiroute.backend.entity.event.Event;
 import com.optiroute.backend.entity.transport.Route;
 import com.optiroute.backend.entity.transport.Service;
+import com.optiroute.backend.exception.DashdocRecalculationRequiredException;
 import com.optiroute.backend.exception.TransportPlanningException;
 import com.optiroute.backend.model.Position;
 import com.optiroute.backend.repository.EventRepository;
@@ -155,6 +159,73 @@ public class ServiceRouteService {
         service.setUnloadingDurationMinutes(req.unloadingDurationMinutes());
 
         return serviceRepository.save(service);
+    }
+
+    @Transactional(noRollbackFor = DashdocRecalculationRequiredException.class)
+    public void updateDashdocWithoutRouting(Long id, TransportRequest req, boolean timesChanged,
+            OffsetDateTime previousScheduledDeparture) {
+        Service service = serviceRepository.findById(id)
+            .orElseThrow(() -> new EntityNotFoundException("Service not found with id " + id));
+        List<Route> routes = routeRepository.findByServiceIdOrderByIdAsc(id);
+        if (routes.isEmpty()) {
+            throw new TransportPlanningException("Le service Dashdoc ne contient aucun trajet.");
+        }
+        Duration shift = Duration.ZERO;
+        if (timesChanged) {
+            if (previousScheduledDeparture == null || req.routeTime() == null) {
+                throw new TransportPlanningException("Impossible de recalculer les horaires sans départ.");
+            }
+            shift = Duration.between(previousScheduledDeparture, req.routeTime());
+            ZoneId zone = ZoneId.of("Europe/Paris");
+            for (Route route : routes) {
+                if (route.getDepartureStart() == null || route.getArrivalStart() == null) {
+                    throw new TransportPlanningException("Impossible de recalculer un trajet sans horaires.");
+                }
+                LocalTime oldArrival = route.getArrivalStart().atZoneSameInstant(zone).toLocalTime();
+                LocalTime newArrival = route.getArrivalStart().plus(shift).atZoneSameInstant(zone).toLocalTime();
+                LocalTime oldDeparture = route.getDepartureStart().atZoneSameInstant(zone).toLocalTime();
+                LocalTime newDeparture = route.getDepartureStart().plus(shift).atZoneSameInstant(zone).toLocalTime();
+                long startDays = java.time.temporal.ChronoUnit.DAYS.between(
+                    route.getDepartureStart().atZoneSameInstant(zone).toLocalDate(),
+                    route.getDepartureStart().plus(shift).atZoneSameInstant(zone).toLocalDate());
+                long endDays = java.time.temporal.ChronoUnit.DAYS.between(
+                    route.getArrivalStart().atZoneSameInstant(zone).toLocalDate(),
+                    route.getArrivalStart().plus(shift).atZoneSameInstant(zone).toLocalDate());
+                if (startDays != endDays) {
+                    throw new DashdocRecalculationRequiredException("Le changement d'horaires modifie le découpage du trajet.");
+                }
+                if (!oldDeparture.isBefore(LocalTime.of(5, 0)) && newDeparture.isBefore(LocalTime.of(5, 0))) {
+                    throw new DashdocRecalculationRequiredException("Le changement d'horaires précède la reprise à 5 h.");
+                }
+                if (!oldArrival.isAfter(LocalTime.of(20, 0)) && newArrival.isAfter(LocalTime.of(20, 0))) {
+                    throw new DashdocRecalculationRequiredException("Le changement d'horaires dépasse la coupure de 20 h.");
+                }
+            }
+            OffsetDateTime deadline = req.serviceTiming() == null ? null : req.serviceTiming().arrivalEnd();
+            if (deadline != null && routes.getLast().getArrivalStart().plus(shift).isAfter(deadline)) {
+                throw new DashdocRecalculationRequiredException("Le changement d'horaires dépasse la fenêtre de livraison.");
+            }
+        }
+        applyService(service, req);
+        routes.getFirst().setOriginName(req.originName());
+        routes.getFirst().setOriginAddress(req.originAddress());
+        routes.getLast().setDestinationName(req.destinationName());
+        routes.getLast().setDestinationAddress(req.destinationAddress());
+        for (Route route : routes) {
+            route.setDriverId(req.driverId());
+            route.setTractorId(req.tractorId());
+            route.setSemiTrailerId(req.semiTrailerId());
+            if (timesChanged) {
+                route.setDepartureStart(route.getDepartureStart().plus(shift));
+                route.setArrivalStart(route.getArrivalStart().plus(shift));
+            }
+        }
+        List<Event> events = eventRepository.findByRouteIdInOrderByRouteIdAscIdAsc(
+            routes.stream().map(Route::getId).toList());
+        for (Event event : events) {
+            attachEvent(event, event.getRoute());
+        }
+        eventRepository.saveAll(events);
     }
 
     @Transactional

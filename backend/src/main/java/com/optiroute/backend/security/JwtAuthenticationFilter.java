@@ -33,7 +33,8 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         final String path = request.getServletPath();
 
         // Ignore les endpoints publics/auth
-        if (path.startsWith("/api/auth")) {
+        if (path.startsWith("/api/auth")
+                || ("/api/dashdoc/webhook".equals(path) && "POST".equals(request.getMethod()))) {
             filterChain.doFilter(request, response);
             return;
         }
