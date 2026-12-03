@@ -48,6 +48,7 @@ const closeDeleteModal = () => {
 
 const handleTransportDeleted = () => {
     showDeleteModal.value = false
+    showEditModal.value = false
 
     emit('deleted')
     emit('close')
@@ -735,7 +736,7 @@ watch(
     </AppDetailDrawer>
 
     <TransportEditModal :show="showEditModal" :transport="transport" :initial-route-id="activeRoute?.routeId ?? null"
-        @close="showEditModal = false" @saved="handleEditSaved" />
+        @close="showEditModal = false" @saved="handleEditSaved" @deleted="handleTransportDeleted" />
 
     <AssignEventModal :show="showEventModal" :transport="activeTransport" :event="eventToEdit"
         @close="closeEventModal" @saved="handleEventsChanged" />

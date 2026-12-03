@@ -29,7 +29,7 @@ const closeModal = () => {
 }
 
 const confirmDelete = async () => {
-    if (!props.transport) {
+    if (!props.transport || deleting.value) {
         return
     }
 
@@ -39,8 +39,8 @@ const confirmDelete = async () => {
         await deleteTransport(props.transport.id)
 
         notification.success(
-            'Transport supprimé',
-            `Le transport « ${props.transport.name} » a bien été supprimé.`
+            'Service supprimé',
+            `Le service « ${props.transport.name} » a bien été supprimé.`
         )
 
         emit('close')
@@ -48,7 +48,7 @@ const confirmDelete = async () => {
     } catch (error) {
         notification.error(
             'Suppression impossible',
-            getApiErrorMessage(error, 'Le transport n’a pas pu être supprimé.')
+            getApiErrorMessage(error, 'Le service n’a pas pu être supprimé.')
         )
     } finally {
         deleting.value = false
@@ -57,7 +57,7 @@ const confirmDelete = async () => {
 </script>
 
 <template>
-    <ConfirmDeleteModal :show="show" :loading="deleting" title="Supprimer le transport "
-        :message="`Voulez-vous vraiment supprimer le transport « ${transport?.name ?? ''} » ? Cette action est irréversible.`"
+    <ConfirmDeleteModal :show="show" :loading="deleting" title="Supprimer le service"
+        :message="`Voulez-vous vraiment supprimer le service « ${transport?.name ?? ''} », tous ses trajets et leurs événements ? Cette action est irréversible.`"
         @close="closeModal" @confirm="confirmDelete" />
 </template>

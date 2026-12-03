@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
-import { Building2, Euro, RefreshCw } from 'lucide-vue-next'
+import { Building2, Euro, RefreshCw, Trash2 } from 'lucide-vue-next'
 import CreateSelect from '@/components/ui/CreateSelect.vue'
 import CustomerModal from '@/components/customers/CustomerModal.vue'
+import DeleteTransportModal from '@/components/transports/DeleteTransportModal.vue'
 
 import { getCustomers } from '@/api/customerApi'
 import { updateServiceInfo } from '@/api/transportApi'
@@ -20,11 +21,13 @@ const emit = defineEmits<{
     cancel: []
     saved: []
     replan: []
+    deleted: []
 }>()
 
 const notification = useNotification()
 const customers = ref<CustomerSummary[]>([])
 const showCreateCustomer = ref(false)
+const showDeleteModal = ref(false)
 const customerOptions = computed(() => customers.value.map(customer => ({
     value: customer.id,
     label: customer.name,
@@ -151,12 +154,20 @@ async function save() {
                     Les modifications faites trajet par trajet seront remplacées, et un service issu de la simulation
                     Dashdoc repassera en mode manuel.
                 </p>
-                <button type="button" :disabled="isSaving"
-                    class="inline-flex items-center gap-2 rounded-xl border border-blue-200 px-4 py-2 text-sm font-medium text-blue-700 transition hover:bg-blue-50 disabled:opacity-50"
-                    @click="emit('replan')">
-                    <RefreshCw class="h-4 w-4" />
-                    Replanifier le service
-                </button>
+                <div class="flex flex-wrap gap-2">
+                    <button type="button" :disabled="isSaving"
+                        class="inline-flex items-center gap-2 rounded-xl border border-blue-200 px-4 py-2 text-sm font-medium text-blue-700 transition hover:bg-blue-50 disabled:opacity-50"
+                        @click="emit('replan')">
+                        <RefreshCw class="h-4 w-4" />
+                        Replanifier le service
+                    </button>
+                    <button type="button" :disabled="isSaving"
+                        class="inline-flex items-center gap-2 rounded-xl border border-red-200 px-4 py-2 text-sm font-medium text-red-700 transition hover:bg-red-50 disabled:opacity-50"
+                        @click="showDeleteModal = true">
+                        <Trash2 class="h-4 w-4" />
+                        Supprimer le service
+                    </button>
+                </div>
             </section>
         </div>
 
@@ -173,4 +184,6 @@ async function save() {
         </div>
     </div>
     <CustomerModal :show="showCreateCustomer" @close="showCreateCustomer = false" @created="onCustomerCreated" />
+    <DeleteTransportModal :show="showDeleteModal" :transport="transport"
+        @close="showDeleteModal = false" @deleted="emit('deleted')" />
 </template>

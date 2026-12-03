@@ -430,6 +430,7 @@ Le modèle permet à plusieurs `Route` de référencer un même `Service`. Le pr
 - la création découpe les missions `REGIONAL` nécessitant une nuit en passant par le stationnement, avec maintien de l'exception de retour après 20 h ;
 - les autres types suivent les coupures HERE à 20 h sur autant de nuits que nécessaire, même sans fenêtres de service ;
 - la mise à jour remplace ou ajuste les trajets du service selon le découpage recalculé ;
+- la suppression d'un service après confirmation supprime tous ses trajets et leurs événements dans la même transaction ;
 - la fiche détail et le planning exposent les segments, avec un identifiant de route distinct ;
 - le planning répartit le CA par distance au lieu de le répéter sur chaque trajet ;
 - le grand régional choisit son stationnement après contrôle géographique local et vérification routière d'une reprise à partir de 5 h ;

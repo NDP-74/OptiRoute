@@ -27,6 +27,7 @@ const props = defineProps<{
 const emit = defineEmits<{
     close: []
     saved: []
+    deleted: []
 }>()
 
 const notification = useNotification()
@@ -151,7 +152,7 @@ function close() {
                         :events="eventsForRoute(activeRoute.routeId)" @cancel="close" @saved="handleSaved" />
                     <ServiceInfoPanel v-else :key="`${SERVICE_TAB}-${revisions[SERVICE_TAB] ?? 0}`"
                         :transport="editingTransport" @cancel="close" @saved="handleSaved"
-                        @replan="replanning = true" />
+                        @replan="replanning = true" @deleted="emit('deleted')" />
                 </KeepAlive>
             </div>
         </div>
