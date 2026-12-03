@@ -16,21 +16,14 @@ Dates → OffsetDateTime
 DB -> créer un systeme de dataset -> répartie par entreprise + admin
 Formulaire dynamique avec verification des données
 
-Séparation grand routier / grand régionaux:
-    Un conducteur ne pas rouler a plus de 9h (légalement max 10h)
-    Grand routier / régionaux -> Répartition remplacé "arrivé à 20h" par dernier point relais / "routier" sur le trajet et Arrivé à 20h / ou pause à 10km de l'arrivée si arrivée trop tot
+Synchro:
+    Penser au trajet à vide multi-jours
+    Quand créer trajet à vide -> dés qu'il y a deux trajets recu en assigned -> créer le trajet puis update ce trajet
 
 ----- DERNIERE MAJ -----
-Prix:
 Péage et essence HT -> Stocker directement en HT
-
-Synchro:
 Webhook: Updated / deleted / assigned
-Penser au trajet à vide multi-jours
-Quand créer trajet à vide -> dés qu'il y a deux trajets recu en assigned -> créer le trajet puis update ce trajet
 Update des trajets: Appel à here / ptv -> uniquement si modification sur lieu de départ / d'arrivée sinon juste mettre à jour la db
-Delete lors de deleted
 
-Supprimer bouton "compléter des trajets" / "synchronisation"
-
+------ Nom -----
 ÉcoNova / planéco /

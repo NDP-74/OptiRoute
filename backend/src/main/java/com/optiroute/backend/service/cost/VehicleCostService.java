@@ -19,8 +19,8 @@ import com.optiroute.backend.utils.MoneyUtils;
 public class VehicleCostService {
 	private static final String DEPRECIATION_LABEL = "Amortissement";
 	private static final String MAINTENANCE_LABEL = "Entretien";
-	private static final String TOLL_LABEL = "Péages";
-	private static final String FUEL_LABEL = "Carburant";
+	private static final String TOLL_LABEL = "Péages (Hors taxes)";
+	private static final String FUEL_LABEL = "Carburant (Hors taxes)";
 
 	private final CostParameterEngine costParameterEngine;
 	private final WorkingDaysService workingDaysService;
@@ -36,7 +36,7 @@ public class VehicleCostService {
 
 	public CostCategoryResponse calculateCosts(Tractor tractor, SemiTrailer semiTrailer, CostCalculationContext context, BigDecimal fuelCost, BigDecimal tollCost,
 		List<CostCalculationContext> dailyContexts) {
-		return calculateCosts(tractor, semiTrailer, context, fuelCost, tollCost, dailyContexts, null);
+		return calculateCosts(tractor,semiTrailer,context,fuelCost,tollCost,dailyContexts,null);
 	}
 
 	public CostCategoryResponse calculateCosts(Tractor tractor, SemiTrailer semiTrailer, CostCalculationContext context, BigDecimal fuelCost, BigDecimal tollCost,
@@ -59,8 +59,7 @@ public class VehicleCostService {
 		costs.add(new AppliedCostResponse(MAINTENANCE_LABEL, maintenanceCost));
 
 		// CostParameters VEHICLE
-		costs.addAll(snapshot == null
-			? costParameterEngine.calculateCosts(CostParameterCategoryType.VEHICLE,context,dailyContexts)
+		costs.addAll(snapshot == null ? costParameterEngine.calculateCosts(CostParameterCategoryType.VEHICLE,context,dailyContexts)
 			: costParameterEngine.calculateCosts(CostParameterCategoryType.VEHICLE,context,dailyContexts,snapshot));
 
 		return CostCategoryResponse.of(costs);
@@ -74,7 +73,7 @@ public class VehicleCostService {
 		if (semiTrailer != null && semiTrailer.getMaintenanceCostPerKm() != null) {
 			costPerKm = costPerKm.add(semiTrailer.getMaintenanceCostPerKm());
 		}
-		return MoneyUtils.multiply(costPerKm, distanceKm);
+		return MoneyUtils.multiply(costPerKm,distanceKm);
 	}
 
 	private BigDecimal calculateDepreciation(Tractor tractor, SemiTrailer semiTrailer, double distanceKm, double dailyVehicleDistanceKm, LocalDate date) {
@@ -84,8 +83,8 @@ public class VehicleCostService {
 
 		BigDecimal depreciationCost = BigDecimal.ZERO;
 		if (tractor != null && isInDepreciationPeriod(tractor.getDepreciationStartDate(),tractor.getDepreciationEndDate(),date)) {
-			depreciationCost = depreciationCost.add(calculateVehicleDepreciation(tractor.getPurchaseCost(),tractor.getDepreciationStartDate(),
-				tractor.getDepreciationEndDate(),distanceKm,dailyVehicleDistanceKm));
+			depreciationCost = depreciationCost
+				.add(calculateVehicleDepreciation(tractor.getPurchaseCost(),tractor.getDepreciationStartDate(),tractor.getDepreciationEndDate(),distanceKm,dailyVehicleDistanceKm));
 		}
 
 		if (semiTrailer != null && isInDepreciationPeriod(semiTrailer.getDepreciationStartDate(),semiTrailer.getDepreciationEndDate(),date)) {
@@ -107,8 +106,8 @@ public class VehicleCostService {
 			return BigDecimal.ZERO;
 		}
 
-		BigDecimal dailyDepreciation = MoneyUtils.divide(purchaseCost, workingDaysInPeriod);
-		return MoneyUtils.multiply(dailyDepreciation, distanceKm / dailyVehicleDistanceKm);
+		BigDecimal dailyDepreciation = MoneyUtils.divide(purchaseCost,workingDaysInPeriod);
+		return MoneyUtils.multiply(dailyDepreciation,distanceKm / dailyVehicleDistanceKm);
 	}
 
 	private boolean isInDepreciationPeriod(LocalDate startDate, LocalDate endDate, LocalDate date) {
@@ -141,8 +140,8 @@ public class VehicleCostService {
 		}
 
 		int workingDaysInOverlap = workingDaysService.getWorkingDaysBetween(overlapStart,overlapEnd);
-		BigDecimal dailyDepreciation = MoneyUtils.divide(purchaseCost, workingDaysInDepreciationPeriod);
+		BigDecimal dailyDepreciation = MoneyUtils.divide(purchaseCost,workingDaysInDepreciationPeriod);
 
-		return MoneyUtils.round(MoneyUtils.multiply(dailyDepreciation, workingDaysInOverlap));
+		return MoneyUtils.round(MoneyUtils.multiply(dailyDepreciation,workingDaysInOverlap));
 	}
 }

@@ -15,6 +15,10 @@ Trois axes : **driver**, **véhicule**, **structure**. Chacun combine des valeur
 - Coût d'entretien par trajet = coût d'entretien (€/km, champ `maintenanceCostPerKm`) × km du trajet
   - appliqué au tracteur et à la semi-remorque (somme des deux)
 - Carburant et péages (HERE) sont aussi ajoutés à la catégorie véhicule (hors périmètre de la formule ci-dessus).
+- Les coûts des nouveaux trajets sont calculés et enregistrés hors taxes : prix du gazole HT par litre =
+  prix TTC / 1,20 − 0,6075 €, puis multiplié par les litres consommés ; péages HT = péages TTC / 1,20.
+  Les montants finaux sont arrondis au centime. Les trajets déjà enregistrés ne sont pas modifiés
+  automatiquement, mais leurs coûts sont mis à jour en HT lors d'un recalcul.
 
 ## StructureCostService
 - Coût de structure par trajet = frais de structure optionnels

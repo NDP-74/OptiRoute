@@ -60,6 +60,7 @@ function selectRoute(index: number) {
                     <!-- RESULTS -->
                     <div v-if="routeResponse?.routes" class="space-y-3">
                         <h2 class="text-xl font-bold text-slate-800">Itinéraire trouvé</h2>
+                        <p class="text-sm text-slate-500">Coûts carburant et péage hors taxes (HT)</p>
 
                         <div class="space-y-3">
                             <div v-for="(route, index) in routeResponse.routes" :key="index"

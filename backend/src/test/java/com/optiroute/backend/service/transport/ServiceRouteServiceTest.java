@@ -33,6 +33,7 @@ import com.optiroute.backend.repository.transport.RouteRepository;
 import com.optiroute.backend.repository.transport.ServiceRepository;
 import com.optiroute.backend.repository.vehicle.SemiTrailerRepository;
 import com.optiroute.backend.repository.vehicle.TractorRepository;
+import com.optiroute.backend.service.route.RouteCostService;
 import com.optiroute.backend.type.GpsModeType;
 import com.optiroute.backend.type.RouteTimeMode;
 
@@ -135,6 +136,7 @@ class ServiceRouteServiceTest {
             """,TransportRequest.class);
         when(services.save(any(Service.class))).thenAnswer(invocation -> invocation.getArgument(0));
         RouteDto estimate = estimate();
+        estimate.setCosts(new RouteCostService().calculateCosts(200, 30, 1.80, 12));
 
         Service saved = subject.create(request,estimate);
 
@@ -146,6 +148,8 @@ class ServiceRouteServiceTest {
         verify(routes).save(capture.capture());
         Route route = capture.getValue();
         assertSame(saved,route.getService());
+        assertEquals(new BigDecimal("53.55"),route.getFuelCost());
+        assertEquals(new BigDecimal("10.00"),route.getTollCost());
         assertEquals(request.routeTime().minusSeconds(900),route.getDepartureStart());
         assertEquals(request.routeTime(),route.getArrivalStart());
         assertEquals(List.of(48.0,47.0),route.getWaypoints().stream().map(Position::getLat).toList());
