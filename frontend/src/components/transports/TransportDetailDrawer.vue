@@ -82,7 +82,7 @@ const confirmDeleteEvent = async () => {
     try {
         await deleteEvent(eventToDelete.value.id)
         eventToDelete.value = null
-        notification.success('Événement supprimé', 'L’événement a bien été supprimé et l’itinéraire recalculé.')
+        notification.success('Événement supprimé', 'L’événement a bien été supprimé.')
         await handleEventsChanged()
     } catch (exception) {
         notification.error(
@@ -741,7 +741,7 @@ watch(
         @close="closeEventModal" @saved="handleEventsChanged" />
 
     <ConfirmDeleteModal :show="eventToDelete !== null" :loading="deletingEvent" title="Supprimer l’événement"
-        :message="`Voulez-vous vraiment supprimer l’événement « ${eventToDelete?.costParameterLabel ?? ''} » ? Cette action est irréversible et l’itinéraire sera recalculé.`"
+        :message="`Voulez-vous vraiment supprimer l’événement « ${eventToDelete?.costParameterLabel ?? ''} » ? Cette action est irréversible. L’itinéraire sera recalculé si l’événement possède un lieu.`"
         @close="closeDeleteEventModal" @confirm="confirmDeleteEvent" />
 
     <DeleteTransportModal :show="showDeleteModal" :transport="transport" @close="closeDeleteModal"

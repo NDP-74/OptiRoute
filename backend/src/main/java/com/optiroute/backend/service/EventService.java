@@ -75,6 +75,7 @@ public class EventService {
     public EventResponse update(Long id, EventRequest request) {
         Event event = eventRepository.findById(id).orElseThrow(() -> new EntityNotFoundException("Event not found with id " + id));
         Route previousRoute = event.getRoute();
+        boolean previouslyLocated = event.getPointOfInterest() != null;
         Route route = applyRequest(event, request);
 
         if (!previousRoute.getId().equals(route.getId())) {
@@ -84,8 +85,14 @@ public class EventService {
         event.setDurationMinutes(request.durationMinutes() == null ? 0 : request.durationMinutes());
         Event saved = eventRepository.save(event);
         eventRepository.flush();
-        recalculateRoute(previousRoute);
+        if (previouslyLocated) {
+            recalculateRoute(previousRoute);
+        }
         if (!previousRoute.getId().equals(route.getId())) {
+            if (event.getPointOfInterest() != null) {
+                recalculateRoute(route);
+            }
+        } else if (!previouslyLocated && event.getPointOfInterest() != null) {
             recalculateRoute(route);
         }
 
@@ -144,7 +151,9 @@ public class EventService {
 
         eventRepository.delete(event);
         eventRepository.flush();
-        recalculateRoute(route);
+        if (event.getPointOfInterest() != null) {
+            recalculateRoute(route);
+        }
     }
 
     @Transactional(readOnly = true)

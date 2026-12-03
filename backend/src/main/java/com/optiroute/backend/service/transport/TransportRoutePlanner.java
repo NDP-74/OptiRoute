@@ -7,6 +7,7 @@ import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 
 import org.springframework.stereotype.Service;
 
@@ -44,6 +45,10 @@ class TransportRoutePlanner {
     private final RouteOptimizationService routeOptimizationService;
 
     List<TransportRouteSegment> plan(TransportRequest transport, RouteDto selectedRoute) {
+        return plan(transport, selectedRoute, null);
+    }
+
+    List<TransportRouteSegment> plan(TransportRequest transport, RouteDto selectedRoute, RouteRequest initialRequest) {
         ServiceTiming timing = transport.serviceTiming();
         OffsetDateTime deadline = deliveryDeadline(transport);
         OffsetDateTime departure;
@@ -78,7 +83,19 @@ class TransportRoutePlanner {
         }
 
         while (true) {
-            RouteDto route = calculate(current, mode);
+            RouteDto route;
+            if (initialRequest != null && Objects.equals(initialRequest.getRouteTime(), current.routeTime())
+                    && initialRequest.getTimeMode() == current.timeMode()
+                    && Double.compare(initialRequest.getOrigin().getLat(), current.originLat()) == 0
+                    && Double.compare(initialRequest.getOrigin().getLng(), current.originLng()) == 0
+                    && Double.compare(initialRequest.getDestination().getLat(), current.destinationLat()) == 0
+                    && Double.compare(initialRequest.getDestination().getLng(), current.destinationLng()) == 0
+                    && segments.isEmpty()) {
+                route = selectedRoute;
+            } else {
+                route = calculate(current, mode);
+            }
+            initialRequest = null;
             OffsetDateTime start = current.timeMode() == RouteTimeMode.ARRIVAL
                 ? current.routeTime().minusSeconds(route.getDuration()) : current.routeTime();
             if (startsTooEarly(start, availableFrom)) {

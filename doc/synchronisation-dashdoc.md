@@ -162,7 +162,7 @@ Dans le modal de création/modification, deux modes sont proposés et affichés 
 - **Manuel** : départ, arrivée, points de passage et choix d'une heure de départ ou d'arrivée.
 - **Simulation Dashdoc** : ses propres lieux et points de passage, plus les quatre fenêtres horaires du service. Le calcul utilise le départ minimal s'il est renseigné, sinon l'arrivée minimale, sinon un départ maintenant. Les fenêtres restent facultatives.
 
-Le changement de mode conserve les saisies et résultats de chacun pendant l'ouverture du modal. L'affectation, les durées de chargement/déchargement et le revenu restent communs. Seul le mode actif est enregistré ; en mode Manuel, les fenêtres de simulation ne sont pas envoyées. Après une modification des lieux ou créneaux, recalculer avant de valider. La simulation utilise les API de création existantes : elle ne lance pas une synchronisation réelle avec Dashdoc.
+Le changement de mode conserve les saisies et résultats de chacun pendant l'ouverture du modal. L'affectation, les durées de chargement/déchargement et le revenu restent communs. Seul le mode actif est enregistré ; en mode Manuel, les fenêtres de simulation ne sont pas envoyées. En modification, seuls les changements de départ ou d'arrivée nécessitent un nouveau calcul. La simulation utilise les API de création existantes : elle ne lance pas une synchronisation réelle avec Dashdoc.
 
 Les API métiers nécessitent un jeton Bearer. Authentification via `POST /api/auth/login`, avec un compte existant. Les identifiants conducteur et tracteur du payload doivent correspondre à des enregistrements existants (`GET /api/drivers` et `GET /api/tractors`).
 
@@ -443,7 +443,7 @@ Le retour au stationnement retenu peut dépasser 20 h. Les waypoints sont répar
 7. La règle du conducteur, la coupure 20 h–05 h avec départ anticipé seulement si nécessaire, et l'exclusion des pauses sont appliquées.
 8. Les coûts sont calculés par trajet et les revenus répartis au prorata des kilomètres ; leur somme est égale au CA source.
 9. Réimporter deux fois le même événement Dashdoc met à jour le même service et ne duplique ni service ni trajets.
-10. Une mise à jour des fenêtres ou points logistiques recalcule les trajets concernés sans écraser une durée de manutention personnalisée ni les trajets protégés par la politique de synchronisation.
+10. Une mise à jour des coordonnées de départ ou d'arrivée recalcule les trajets ; un changement d'horaires décale les trajets existants sans nouveau calcul. Les durées de manutention personnalisées sont conservées.
 11. Une erreur de routage/sauvegarde est remontée et n'enregistre pas une synchronisation partielle.
 
 Le POST permet de vérifier les découpages nocturnes, le stationnement des grands régionaux, les coûts et le CA, ainsi que l'absence de sauvegarde partielle en cas de conflit.
@@ -454,7 +454,9 @@ Le POST permet de vérifier les découpages nocturnes, le stationnement des gran
 - Appliquer `backend/src/main/resources/db/manual/2026-12-02-add-dashdoc-webhook-events.sql` : la table persistante déduplique `webhook_event_pk`. Une réponse 202 confirme son enregistrement, pas la fin du calcul routier.
 - `assigned` crée ou met à jour un service par transport Dashdoc ; `updated` ne crée jamais de service absent ; `deleted` supprime le service, ses trajets et leurs événements. Le service existant continue à regrouper les segments du transport.
 - Les événements en échec sont conservés avec `last_error` et réessayés toutes les cinq minutes. Ils bloquent les mises à jour suivantes du même transport jusqu'à résolution ; une affectation ou une suppression plus récente peut les remplacer. Les autres transports continuent à être traités.
-- Les changements de coordonnées déclenchent un nouveau calcul routier. Les changements d'horaires décalent les trajets existants sans appel routier, sauf si les limites vérifiées exigent un nouveau découpage ou une nouvelle planification. En cas d'échec du recalcul, l'événement reste en attente.
+- Les changements de coordonnées de départ ou d'arrivée déclenchent un nouveau calcul routier. Les autres modifications conservent les trajets et leurs propriétés ; les changements d'horaires décalent les segments existants sans appel routier ni nouveau découpage. Ce décalage peut rendre le planning incompatible avec les coupures ou les fenêtres initiales. En cas d'échec du recalcul, l'événement reste en attente.
+- La création automatique demande uniquement la variante la plus rapide ; les appels nécessaires au découpage multijour restent effectués.
+- Pour modifier les étapes d'un service multijour sans changer son départ ou son arrivée, modifier chaque trajet concerné séparément.
 - Le planning ouvert ne se rafraîchit pas automatiquement après un webhook.
 - Les bornes OptiRoute d'enlèvement viennent de `scheduled_start_range.start/end` du premier segment (ordre `sort_order`) ; les bornes de livraison viennent de `scheduled_end_range.start/end` du dernier segment. L'heure ponctuelle `scheduled_start`, lorsqu'elle existe, devient l'heure exacte de départ routier ; sinon, le début de la plage planifiée est utilisé. Cette heure exacte ne reçoit pas de durée de chargement supplémentaire.
 - Les adresses et coordonnées d'origine viennent de `segments[].origin.address` du premier segment ; celles de destination viennent de `segments[].destination.address` du dernier segment. Les coordonnées de ces segments sont utilisées pour le calcul de l'itinéraire, plutôt que celles de `deliveries[]`.

@@ -19,7 +19,6 @@ import com.optiroute.backend.dto.request.transport.TransportRequest;
 import com.optiroute.backend.dto.request.transport.ServiceTiming;
 import com.optiroute.backend.entity.transport.Route;
 import com.optiroute.backend.entity.transport.Service;
-import com.optiroute.backend.exception.DashdocRecalculationRequiredException;
 import com.optiroute.backend.exception.TransportPlanningException;
 import com.optiroute.backend.repository.driver.DriverRepository;
 import com.optiroute.backend.repository.transport.RouteRepository;
@@ -129,20 +128,6 @@ class DashdocWebhookProcessorTest {
     }
 
     @Test
-    void incompatibleTimeShiftRecalculatesRoutes() throws Exception {
-        var departure = OffsetDateTime.parse("2026-11-20T08:00:00Z");
-        existingTransport(departure, 45.0);
-        when(mapper.mapWebhook(any(), anyList(), anyList(), anyList(), eq(45), eq(45)))
-            .thenReturn(request(departure.plusHours(1), 45.0));
-        doThrow(new DashdocRecalculationRequiredException("Dépassement de la coupure"))
-            .when(serviceRoutes).updateDashdocWithoutRouting(eq(7L), any(), eq(true), eq(departure));
-
-        processor.processNext();
-
-        verify(facade).updateTransport(eq(7L), any());
-    }
-
-    @Test
     void otherPlanningFailuresDoNotTriggerRecalculation() throws Exception {
         var departure = OffsetDateTime.parse("2026-11-20T08:00:00Z");
         existingTransport(departure, 45.0);
@@ -159,7 +144,7 @@ class DashdocWebhookProcessorTest {
 
     @Test
     @SuppressWarnings("unchecked")
-    void removingAnIntermediateSegmentRecalculatesRoutes() throws Exception {
+    void removingAnIntermediateSegmentPreservesRoutes() throws Exception {
         var departure = OffsetDateTime.parse("2026-11-20T08:00:00Z");
         existingTransport(departure, 45.0);
         job("transport.updated", """
@@ -176,7 +161,8 @@ class DashdocWebhookProcessorTest {
 
         processor.processNext();
 
-        verify(facade).updateTransport(eq(7L), any());
+        verify(facade, never()).updateTransport(anyLong(), any());
+        verify(serviceRoutes).updateDashdocWithoutRouting(eq(7L), any(), eq(false), eq(departure));
     }
 
     private void existingTransport(OffsetDateTime departure, double originLat) throws Exception {

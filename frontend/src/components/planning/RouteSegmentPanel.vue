@@ -45,10 +45,12 @@ const notification = useNotification()
 const mapRef = ref<InstanceType<typeof HereMap> | null>(null)
 const formSession = ref(0)
 const initialRequest = ref<RouteRequest | null>(null)
+const calculatedRequest = ref<RouteRequest | null>(null)
 const routeRequest = ref<RouteRequest | null>(null)
 const routeResponse = ref<RouteResponse | null>(null)
 const selectedRouteIndex = ref(0)
 const dirty = ref(false)
+const formChanged = ref(false)
 const isSaving = ref(false)
 const showEventModal = ref(false)
 const eventToDelete = ref<number | null>(null)
@@ -60,7 +62,7 @@ async function confirmDeleteEvent() {
     try {
         await deleteEvent(eventToDelete.value)
         eventToDelete.value = null
-        notification.success('Événement supprimé', 'L’événement a été supprimé et l’itinéraire recalculé.')
+        notification.success('Événement supprimé', 'L’événement a été supprimé.')
         emit('saved')
     } catch (error) {
         notification.error('Suppression impossible', getApiErrorMessage(error, 'L’événement n’a pas pu être supprimé.'))
@@ -135,7 +137,9 @@ const eventTransport = computed<TransportDetail | null>(() => {
     }
 })
 const hasUnsavedChanges = computed(() =>
-    dirty.value || routeResponse.value !== null || driverId.value !== segment.value?.driverId)
+    formChanged.value || dirty.value || routeResponse.value !== null
+    || driverId.value !== segment.value?.driverId || tractorId.value !== segment.value?.tractorId
+    || semiTrailerId.value !== segment.value?.semiTrailerId || emptyTrip.value !== segment.value?.emptyTrip)
 
 function handleEventSaved() {
     showEventModal.value = false
@@ -256,10 +260,12 @@ async function initialize() {
     routeResponse.value = null
     selectedRouteIndex.value = 0
     initialRequest.value = requestFromSegment(route)
+    calculatedRequest.value = initialRequest.value
     routeRequest.value = initialRequest.value
     formSession.value++
     await nextTick()
     dirty.value = false
+    formChanged.value = false
 
     mapRef.value?.setMarkers(initialRequest.value.origin, initialRequest.value.destination, initialRequest.value.waypoints)
     if (route.polyline) {
@@ -278,9 +284,6 @@ onActivated(async () => {
     mapRef.value?.resize()
 })
 
-// Le véhicule influence le calcul HERE (gabarit, péages) : il impose un nouveau calcul
-watch([tractorId, semiTrailerId, emptyTrip], () => { dirty.value = true })
-
 // Appelé uniquement sur un choix utilisateur, pour ne pas écraser le véhicule enregistré à l'ouverture
 async function applyDriverVehicles() {
     const id = driverId.value
@@ -297,6 +300,7 @@ async function applyDriverVehicles() {
 
 function handleRouteCalculated(data: { response: RouteResponse; request: RouteRequest }) {
     routeRequest.value = data.request
+    calculatedRequest.value = data.request
     routeResponse.value = data.response
     const index = data.response.routes.findIndex(route => route.type === segment.value?.routeType)
     selectedRouteIndex.value = index < 0 ? 0 : index
@@ -304,6 +308,19 @@ function handleRouteCalculated(data: { response: RouteResponse; request: RouteRe
     const routes = data.response.routes
     mapRef.value?.displayRoutes(routes, routes[selectedRouteIndex.value])
     mapRef.value?.setMarkers(data.request.origin, data.request.destination, data.request.waypoints)
+}
+
+function handleFormChanged(draft: RouteRequest | null, pendingEndpoint: boolean) {
+    formChanged.value = true
+    if (!draft) {
+        dirty.value = true
+        return
+    }
+    routeRequest.value = draft
+    const reference = calculatedRequest.value
+    dirty.value = pendingEndpoint || !reference
+        || draft.origin.lat !== reference.origin.lat || draft.origin.lng !== reference.origin.lng
+        || draft.destination.lat !== reference.destination.lat || draft.destination.lng !== reference.destination.lng
 }
 
 function selectRoute(index: number) {
@@ -407,7 +424,8 @@ async function save() {
                         <RouteForm :key="formSession" :initial-request="initialRequest" removable-events
                             v-model:tractor-id="tractorId" v-model:semi-trailer-id="semiTrailerId"
                             v-model:driver-id="driverId" v-model:empty-trip="emptyTrip"
-                            @changed="dirty = true" @route-calculated="handleRouteCalculated"
+                            :disable-calculation="!dirty"
+                            @changed="handleFormChanged" @route-calculated="handleRouteCalculated"
                             @remove-event="eventToDelete = $event" />
                         <p v-if="dirty" class="mt-3 text-xs text-amber-700" role="status">
                             Recalculez l’itinéraire pour prendre en compte vos modifications.

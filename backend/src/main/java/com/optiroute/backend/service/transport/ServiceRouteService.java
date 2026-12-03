@@ -21,7 +21,6 @@ import com.optiroute.backend.dto.response.route.RoutesResponse;
 import com.optiroute.backend.entity.event.Event;
 import com.optiroute.backend.entity.transport.Route;
 import com.optiroute.backend.entity.transport.Service;
-import com.optiroute.backend.exception.DashdocRecalculationRequiredException;
 import com.optiroute.backend.exception.TransportPlanningException;
 import com.optiroute.backend.model.Position;
 import com.optiroute.backend.repository.EventRepository;
@@ -33,9 +32,11 @@ import com.optiroute.backend.type.RouteTimeMode;
 
 import jakarta.persistence.EntityNotFoundException;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 
 @org.springframework.stereotype.Service
 @RequiredArgsConstructor
+@Slf4j
 public class ServiceRouteService {
 
     private final ServiceRepository serviceRepository;
@@ -110,6 +111,10 @@ public class ServiceRouteService {
         Route route = routeRepository.findById(routeId).filter(candidate -> candidate.getService().getId().equals(serviceId))
             .orElseThrow(() -> new EntityNotFoundException("Route " + routeId + " not found for service " + serviceId));
         RouteDto routeDto = req.selectedRoute();
+        boolean endpointsChanged = Double.compare(route.getOriginLat(), req.originLat()) != 0
+            || Double.compare(route.getOriginLng(), req.originLng()) != 0
+            || Double.compare(route.getDestinationLat(), req.destinationLat()) != 0
+            || Double.compare(route.getDestinationLng(), req.destinationLng()) != 0;
 
         route.setDriverId(req.driverId());
         route.setTractorId(req.tractorId());
@@ -127,13 +132,16 @@ public class ServiceRouteService {
         route.setDestinationLat(req.destinationLat());
         route.setDestinationLng(req.destinationLng());
 
-        applyRouteDto(route, routeDto);
+        if (endpointsChanged) {
+            applyRouteDto(route, routeDto);
+        }
+        long duration = endpointsChanged ? routeDto.getDuration() : route.getDurationSeconds();
         if (req.timeMode() == RouteTimeMode.ARRIVAL) {
             route.setArrivalStart(req.routeTime());
-            route.setDepartureStart(req.routeTime().minusSeconds(routeDto.getDuration()));
+            route.setDepartureStart(req.routeTime().minusSeconds(duration));
         } else {
             route.setDepartureStart(req.routeTime());
-            route.setArrivalStart(req.routeTime().plusSeconds(routeDto.getDuration()));
+            route.setArrivalStart(req.routeTime().plusSeconds(duration));
         }
         route = routeRepository.save(route);
 
@@ -161,49 +169,94 @@ public class ServiceRouteService {
         return serviceRepository.save(service);
     }
 
-    @Transactional(noRollbackFor = DashdocRecalculationRequiredException.class)
+    @Transactional(readOnly = true)
+    public boolean hasSameEndpoints(Long id, TransportRequest req) {
+        List<Route> routes = routeRepository.findByServiceIdOrderByIdAsc(id);
+        if (routes.isEmpty()) {
+            throw new TransportPlanningException("Le service ne contient aucun trajet.");
+        }
+        Route first = routes.getFirst();
+        Route last = routes.getLast();
+        return Double.compare(first.getOriginLat(), req.originLat()) == 0
+            && Double.compare(first.getOriginLng(), req.originLng()) == 0
+            && Double.compare(last.getDestinationLat(), req.destinationLat()) == 0
+            && Double.compare(last.getDestinationLng(), req.destinationLng()) == 0;
+    }
+
+    @Transactional
+    public Service updateWithoutRouting(Long id, TransportRequest req) {
+        List<Route> routes = routeRepository.findByServiceIdOrderByIdAsc(id);
+        if (routes.isEmpty()) {
+            throw new TransportPlanningException("Le service ne contient aucun trajet.");
+        }
+        OffsetDateTime previousTime = req.timeMode() == RouteTimeMode.ARRIVAL
+            ? routes.getLast().getArrivalStart() : routes.getFirst().getDepartureStart();
+        return updateWithoutRouting(id, req, req.routeTime() != null, previousTime);
+    }
+
+    @Transactional
     public void updateDashdocWithoutRouting(Long id, TransportRequest req, boolean timesChanged,
             OffsetDateTime previousScheduledDeparture) {
+        updateWithoutRouting(id, req, timesChanged, previousScheduledDeparture);
+    }
+
+    private Service updateWithoutRouting(Long id, TransportRequest req, boolean timesChanged,
+            OffsetDateTime previousTime) {
         Service service = serviceRepository.findById(id)
             .orElseThrow(() -> new EntityNotFoundException("Service not found with id " + id));
         List<Route> routes = routeRepository.findByServiceIdOrderByIdAsc(id);
         if (routes.isEmpty()) {
-            throw new TransportPlanningException("Le service Dashdoc ne contient aucun trajet.");
+            throw new TransportPlanningException("Le service ne contient aucun trajet.");
+        }
+        Route first = routes.getFirst();
+        boolean driverChanged = !Objects.equals(first.getDriverId(), req.driverId());
+        boolean tractorChanged = !Objects.equals(first.getTractorId(), req.tractorId());
+        boolean trailerChanged = !Objects.equals(first.getSemiTrailerId(), req.semiTrailerId());
+        boolean emptyTripChanged = first.isEmptyTrip() != req.emptyTrip();
+        if (req.waypoints() != null) {
+            List<Position> requested = userWaypoints(req.waypoints());
+            if (routes.size() == 1) {
+                first.setWaypoints(requested);
+            } else {
+                List<Position> existing = routes.stream()
+                    .flatMap(route -> route.getWaypoints() == null ? java.util.stream.Stream.empty() : route.getWaypoints().stream())
+                    .toList();
+                if (requested.size() != existing.size()
+                        || java.util.stream.IntStream.range(0, requested.size()).anyMatch(index ->
+                            Double.compare(requested.get(index).getLat(), existing.get(index).getLat()) != 0
+                            || Double.compare(requested.get(index).getLng(), existing.get(index).getLng()) != 0)) {
+                    throw new TransportPlanningException("Modifiez les étapes de chaque trajet séparément.");
+                }
+            }
         }
         Duration shift = Duration.ZERO;
         if (timesChanged) {
-            if (previousScheduledDeparture == null || req.routeTime() == null) {
+            if (previousTime == null || req.routeTime() == null) {
                 throw new TransportPlanningException("Impossible de recalculer les horaires sans départ.");
             }
-            shift = Duration.between(previousScheduledDeparture, req.routeTime());
-            ZoneId zone = ZoneId.of("Europe/Paris");
+            shift = Duration.between(previousTime, req.routeTime());
             for (Route route : routes) {
                 if (route.getDepartureStart() == null || route.getArrivalStart() == null) {
                     throw new TransportPlanningException("Impossible de recalculer un trajet sans horaires.");
                 }
-                LocalTime oldArrival = route.getArrivalStart().atZoneSameInstant(zone).toLocalTime();
-                LocalTime newArrival = route.getArrivalStart().plus(shift).atZoneSameInstant(zone).toLocalTime();
-                LocalTime oldDeparture = route.getDepartureStart().atZoneSameInstant(zone).toLocalTime();
-                LocalTime newDeparture = route.getDepartureStart().plus(shift).atZoneSameInstant(zone).toLocalTime();
-                long startDays = java.time.temporal.ChronoUnit.DAYS.between(
-                    route.getDepartureStart().atZoneSameInstant(zone).toLocalDate(),
-                    route.getDepartureStart().plus(shift).atZoneSameInstant(zone).toLocalDate());
-                long endDays = java.time.temporal.ChronoUnit.DAYS.between(
-                    route.getArrivalStart().atZoneSameInstant(zone).toLocalDate(),
-                    route.getArrivalStart().plus(shift).atZoneSameInstant(zone).toLocalDate());
-                if (startDays != endDays) {
-                    throw new DashdocRecalculationRequiredException("Le changement d'horaires modifie le découpage du trajet.");
-                }
-                if (!oldDeparture.isBefore(LocalTime.of(5, 0)) && newDeparture.isBefore(LocalTime.of(5, 0))) {
-                    throw new DashdocRecalculationRequiredException("Le changement d'horaires précède la reprise à 5 h.");
-                }
-                if (!oldArrival.isAfter(LocalTime.of(20, 0)) && newArrival.isAfter(LocalTime.of(20, 0))) {
-                    throw new DashdocRecalculationRequiredException("Le changement d'horaires dépasse la coupure de 20 h.");
-                }
             }
+            ZoneId zone = ZoneId.of("Europe/Paris");
+            Duration timeShift = shift;
+            boolean crossesCutoff = routes.stream().anyMatch(route -> {
+                var oldStart = route.getDepartureStart().atZoneSameInstant(zone);
+                var newStart = route.getDepartureStart().plus(timeShift).atZoneSameInstant(zone);
+                var oldEnd = route.getArrivalStart().atZoneSameInstant(zone);
+                var newEnd = route.getArrivalStart().plus(timeShift).atZoneSameInstant(zone);
+                return (!oldStart.toLocalTime().isBefore(LocalTime.of(5, 0))
+                        && newStart.toLocalTime().isBefore(LocalTime.of(5, 0)))
+                    || (!oldEnd.toLocalTime().isAfter(LocalTime.of(20, 0))
+                        && newEnd.toLocalTime().isAfter(LocalTime.of(20, 0)))
+                    || (java.time.temporal.ChronoUnit.DAYS.between(oldStart.toLocalDate(), newStart.toLocalDate())
+                        != java.time.temporal.ChronoUnit.DAYS.between(oldEnd.toLocalDate(), newEnd.toLocalDate()));
+            });
             OffsetDateTime deadline = req.serviceTiming() == null ? null : req.serviceTiming().arrivalEnd();
-            if (deadline != null && routes.getLast().getArrivalStart().plus(shift).isAfter(deadline)) {
-                throw new DashdocRecalculationRequiredException("Le changement d'horaires dépasse la fenêtre de livraison.");
+            if (crossesCutoff || (deadline != null && routes.getLast().getArrivalStart().plus(shift).isAfter(deadline))) {
+                log.warn("Le décalage du service {} conserve les trajets mais peut dépasser une coupure ou une fenêtre de livraison.", id);
             }
         }
         applyService(service, req);
@@ -212,9 +265,10 @@ public class ServiceRouteService {
         routes.getLast().setDestinationName(req.destinationName());
         routes.getLast().setDestinationAddress(req.destinationAddress());
         for (Route route : routes) {
-            route.setDriverId(req.driverId());
-            route.setTractorId(req.tractorId());
-            route.setSemiTrailerId(req.semiTrailerId());
+            if (driverChanged) route.setDriverId(req.driverId());
+            if (tractorChanged) route.setTractorId(req.tractorId());
+            if (trailerChanged) route.setSemiTrailerId(req.semiTrailerId());
+            if (emptyTripChanged) route.setEmptyTrip(req.emptyTrip());
             if (timesChanged) {
                 route.setDepartureStart(route.getDepartureStart().plus(shift));
                 route.setArrivalStart(route.getArrivalStart().plus(shift));
@@ -226,6 +280,7 @@ public class ServiceRouteService {
             attachEvent(event, event.getRoute());
         }
         eventRepository.saveAll(events);
+        return service;
     }
 
     @Transactional

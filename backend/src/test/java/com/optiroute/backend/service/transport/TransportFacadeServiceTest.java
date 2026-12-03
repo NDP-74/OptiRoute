@@ -10,6 +10,7 @@ import java.util.Optional;
 
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 
 import com.optiroute.backend.dto.request.route.RouteRequest;
@@ -30,9 +31,55 @@ import com.optiroute.backend.repository.transport.ServiceRepository;
 import com.optiroute.backend.service.driver.DriverService;
 import com.optiroute.backend.service.route.RouteOptimizationService;
 import com.optiroute.backend.type.RouteTimeMode;
+import com.optiroute.backend.type.GpsModeType;
 import com.optiroute.backend.type.driver.DriverType;
 
 class TransportFacadeServiceTest {
+
+    @ParameterizedTest
+    @CsvSource({"DASHDOC,0", "MANUAL,45"})
+    void automaticSingleDayCreationUsesOneFastestRequest(String source, int loadingMinutes) {
+        RouteOptimizationService routing = mock(RouteOptimizationService.class);
+        RoutesResponse response = new RoutesResponse();
+        RouteDto fastest = route(3600);
+        fastest.setType(GpsModeType.FASTEST);
+        response.setRoutes(List.of(fastest));
+        when(routing.calculateRoute(any(), eq(GpsModeType.FASTEST))).thenReturn(response);
+        ServiceRouteService services = mock(ServiceRouteService.class);
+        RouteRequestFactory factory = new RouteRequestFactory();
+        TransportFacadeService facade = new TransportFacadeService(services, factory, routing,
+            new TransportRoutePlanner(mock(DriverService.class), factory, routing));
+        OffsetDateTime departure = OffsetDateTime.parse("2026-10-29T08:00:00+01:00");
+        TransportRequest request = new TransportRequest("Mission", null, null, null, null, false, "uid", source,
+            departure, RouteTimeMode.DEPARTURE, "Origine", null, 48, 2, "Livraison", null, 46, 4,
+            null, new ServiceTiming(loadingMinutes, null, departure, null, null, null), List.of());
+
+        facade.createTransport(request);
+
+        var calculation = ArgumentCaptor.forClass(RouteRequest.class);
+        verify(routing, times(1)).calculateRoute(calculation.capture(), eq(GpsModeType.FASTEST));
+        assertEquals(departure.plusMinutes(loadingMinutes), calculation.getValue().getRouteTime());
+        verifyNoMoreInteractions(routing);
+        verify(services).create(eq(request), anyList());
+    }
+
+    @Test
+    void unchangedEndpointsUpdateWithoutPlanningOrRouting() {
+        RouteOptimizationService routing = mock(RouteOptimizationService.class);
+        ServiceRouteService services = mock(ServiceRouteService.class);
+        TransportRoutePlanner planner = mock(TransportRoutePlanner.class);
+        TransportFacadeService facade = new TransportFacadeService(services, new RouteRequestFactory(), routing, planner);
+        TransportRequest request = new TransportRequest("Mission", 7L, null, null, null, false, null, "MANUAL",
+            OffsetDateTime.parse("2026-10-29T09:00:00+01:00"), RouteTimeMode.DEPARTURE,
+            "Origine", null, 48, 2, "Livraison", null, 46, 4, null, null, List.of());
+        when(services.hasSameEndpoints(1L, request)).thenReturn(true);
+
+        facade.updateTransport(1L, request);
+        facade.updateFromRoute(1L, new TransportFromRouteRequest(request, route(3600)));
+
+        verify(services, times(2)).updateWithoutRouting(1L, request);
+        verifyNoInteractions(routing, planner);
+    }
 
     @ParameterizedTest
     @CsvSource({"automatic,LONG_HAUL", "from-route,LONG_HAUL", "update,LONG_HAUL",
@@ -52,7 +99,6 @@ class TransportFacadeServiceTest {
         ), 28800));
         RoutesResponse fullResponse = new RoutesResponse();
         fullResponse.setRoutes(List.of(route(28800)));
-        when(routing.calculateRoute(any(RouteRequest.class))).thenReturn(fullResponse);
         RoutesResponse first = new RoutesResponse();
         first.setRoutes(List.of(route(7200)));
         RoutesResponse second = new RoutesResponse();
@@ -66,7 +112,7 @@ class TransportFacadeServiceTest {
         RouteRepository routes = mock(RouteRepository.class);
         when(services.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
         when(services.findById(1L)).thenReturn(Optional.of(new Service()));
-        when(routes.findByServiceIdOrderByIdAsc(1L)).thenReturn(List.of());
+        when(routes.findByServiceIdOrderByIdAsc(1L)).thenReturn(List.of(new Route()));
         RouteRequestFactory factory = new RouteRequestFactory();
         TransportFacadeService facade = new TransportFacadeService(new ServiceRouteService(services, routes, mock(com.optiroute.backend.repository.EventRepository.class),
             mock(com.optiroute.backend.repository.vehicle.TractorRepository.class), mock(com.optiroute.backend.repository.vehicle.SemiTrailerRepository.class)),
@@ -99,9 +145,9 @@ class TransportFacadeServiceTest {
             secondSaved.getDepartureStart());
         if (entry.equals("automatic")) {
             var initialCalculation = ArgumentCaptor.forClass(RouteRequest.class);
-            verify(routing).calculateRoute(initialCalculation.capture());
-            assertEquals(departure, initialCalculation.getValue().getRouteTime());
-            assertEquals(RouteTimeMode.DEPARTURE, initialCalculation.getValue().getTimeMode());
+            verify(routing, atLeastOnce()).calculateRoute(initialCalculation.capture(), eq(GpsModeType.FASTEST));
+            assertEquals(departure, initialCalculation.getAllValues().getFirst().getRouteTime());
+            assertEquals(RouteTimeMode.DEPARTURE, initialCalculation.getAllValues().getFirst().getTimeMode());
         }
         if (driverType != DriverType.LONG_HAUL) {
             assertEquals("Depot", firstSaved.getDestinationName());

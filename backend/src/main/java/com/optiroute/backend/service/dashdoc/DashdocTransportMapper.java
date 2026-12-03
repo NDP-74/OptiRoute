@@ -2,9 +2,7 @@ package com.optiroute.backend.service.dashdoc;
 
 import java.math.BigDecimal;
 import java.text.Normalizer;
-import java.time.LocalDate;
 import java.time.OffsetDateTime;
-import java.time.ZoneId;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -25,7 +23,6 @@ import com.optiroute.backend.type.RouteTimeMode;
 @Component
 public class DashdocTransportMapper {
 
-    private static final ZoneId PLANNING_ZONE = ZoneId.of("Europe/Paris");
     private static final Pattern DIACRITICS = Pattern.compile("\\p{M}+");
     private static final Pattern NON_ALPHANUMERIC = Pattern.compile("[^\\p{Alnum}]");
 
@@ -39,10 +36,8 @@ public class DashdocTransportMapper {
         return externalId;
     }
 
-    public TransportRequest map(
+    public TransportRequest mapWebhook(
             JsonNode transport,
-            LocalDate startDate,
-            LocalDate endDate,
             List<Driver> drivers,
             List<Tractor> tractors,
             List<SemiTrailer> semiTrailers,
@@ -56,9 +51,6 @@ public class DashdocTransportMapper {
         }
 
         List<ScheduledSegment> scheduledSegments = readScheduledSegments(transport.path("segments"));
-        if (startDate != null && endDate != null && !hasScheduledDateInRange(scheduledSegments, startDate, endDate)) {
-            throw new DashdocTransportOutsideRangeException();
-        }
         ScheduledSegment firstSegment = scheduledSegments.getFirst();
         ScheduledSegment lastSegment = scheduledSegments.getLast();
         OffsetDateTime scheduledDeparture = readScheduledDeparture(firstSegment);
@@ -112,17 +104,6 @@ public class DashdocTransportMapper {
             revenue,
             timing,
             List.of());
-    }
-
-    public TransportRequest mapWebhook(
-            JsonNode transport,
-            List<Driver> drivers,
-            List<Tractor> tractors,
-            List<SemiTrailer> semiTrailers,
-            Integer loadingDurationMinutes,
-            Integer unloadingDurationMinutes) {
-        return map(transport, null, null, drivers, tractors, semiTrailers,
-            loadingDurationMinutes, unloadingDurationMinutes);
     }
 
     private static List<ScheduledSegment> readScheduledSegments(JsonNode segments) {
@@ -225,15 +206,6 @@ public class DashdocTransportMapper {
             assignment = current;
         }
         return Objects.requireNonNull(assignment);
-    }
-
-    private static boolean hasScheduledDateInRange(
-            List<ScheduledSegment> segments,
-            LocalDate startDate,
-            LocalDate endDate) {
-        return segments.stream().anyMatch(segment ->
-            segment.startRange().intersects(startDate, endDate)
-                || segment.endRange().intersects(startDate, endDate));
     }
 
     private static Driver findDriver(String displayName, List<Driver> drivers) {
@@ -341,10 +313,5 @@ public class DashdocTransportMapper {
     }
 
     private record TimeWindow(OffsetDateTime start, OffsetDateTime end) {
-        boolean intersects(LocalDate startDate, LocalDate endDate) {
-            LocalDate localStart = start.atZoneSameInstant(PLANNING_ZONE).toLocalDate();
-            LocalDate localEnd = end.atZoneSameInstant(PLANNING_ZONE).toLocalDate();
-            return !localStart.isAfter(endDate) && !localEnd.isBefore(startDate);
-        }
     }
 }

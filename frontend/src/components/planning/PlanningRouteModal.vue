@@ -77,7 +77,7 @@ async function confirmDeleteEvent() {
     try {
         await deleteEvent(eventToDelete.value)
         eventToDelete.value = null
-        notification.success('Événement supprimé', 'L’événement a été supprimé et l’itinéraire recalculé.')
+        notification.success('Événement supprimé', 'L’événement a été supprimé.')
         emit('saved')
     } catch (error) {
         notification.error('Suppression impossible', getApiErrorMessage(error, 'L’événement n’a pas pu être supprimé.'))
@@ -109,6 +109,7 @@ const selectedRouteIndex = computed({
     set: value => { activeState.value.selectedIndex = value },
 })
 const initialFormRequest = ref<RouteRequest | null>(null)
+const calculatedRequests = reactive<Record<EntryMode, RouteRequest | null>>({ manual: null, dashdoc: null })
 const driverId = ref<number>()
 const customerId = ref<number>()
 const selectedDriverId = computed({
@@ -278,9 +279,20 @@ const storedSchedule = computed(() => {
     if (!props.editingTransport || !effectiveRoute.value || effectiveRoute.value !== fallbackRoute.value) return null
 
     const routes = editingRoutes.value
+    const start = routes[0]?.departureStart ?? props.editingTransport.departureStart ?? null
+    const end = routes[routes.length - 1]?.arrivalStart ?? props.editingTransport.arrivalStart ?? null
+    const request = routeRequest.value
+    if (start && end && request?.routeTime) {
+        const anchor = request.timeMode === 'ARRIVAL' ? end : start
+        const shift = new Date(request.routeTime).getTime() - new Date(anchor).getTime()
+        if (Number.isFinite(shift)) {
+            return { start: new Date(new Date(start).getTime() + shift).toISOString(),
+                end: new Date(new Date(end).getTime() + shift).toISOString() }
+        }
+    }
     return {
-        start: routes[0]?.departureStart ?? props.editingTransport.departureStart ?? null,
-        end: routes[routes.length - 1]?.arrivalStart ?? props.editingTransport.arrivalStart ?? null,
+        start,
+        end,
     }
 })
 
@@ -316,6 +328,7 @@ function handleRouteCalculated(data: { response: RouteResponse; request: RouteRe
     state.response = data.response
     state.selectedIndex = 0
     state.dirty = false
+    calculatedRequests[mode] = structuredCloneRoute(data.request)
     if (mode !== activeMode.value) return
 
     const routes = data.response.routes ?? []
@@ -323,6 +336,19 @@ function handleRouteCalculated(data: { response: RouteResponse; request: RouteRe
         mapRef.value?.displayRoutes(routes, routes[0])
         mapRef.value?.setMarkers(data.request.origin, data.request.destination, data.request.waypoints)
     }
+}
+
+function handleFormChanged(draft: RouteRequest | null, pendingEndpoint: boolean, mode: EntryMode) {
+    const state = modeStates[mode]
+    if (!props.editingTransport || !draft) {
+        state.dirty = true
+        return
+    }
+    const reference = calculatedRequests[mode] ?? initialFormRequest.value
+    state.request = draft
+    state.dirty = pendingEndpoint || !reference
+        || draft.origin.lat !== reference.origin.lat || draft.origin.lng !== reference.origin.lng
+        || draft.destination.lat !== reference.destination.lat || draft.destination.lng !== reference.destination.lng
 }
 
 function selectRoute(index: number) {
@@ -430,6 +456,8 @@ async function initializeFromProps() {
     }
 
     initialFormRequest.value = routeRequest.value
+    calculatedRequests.manual = initialFormRequest.value ? structuredCloneRoute(initialFormRequest.value) : null
+    calculatedRequests.dashdoc = initialFormRequest.value ? structuredCloneRoute(initialFormRequest.value) : null
     const otherMode = activeMode.value === 'manual' ? 'dashdoc' : 'manual'
     modeStates[otherMode].request = routeRequest.value ? structuredCloneRoute(routeRequest.value) : null
     formSession.value++
@@ -471,7 +499,9 @@ watch(isDashdocSimulationEnabled, async () => {
     }
 })
 
-watch(serviceWindows, () => { modeStates.dashdoc.dirty = true }, { flush: 'sync' })
+watch(serviceWindows, () => {
+    if (!props.editingTransport) modeStates.dashdoc.dirty = true
+}, { flush: 'sync' })
 
 async function saveRoute() {
     if (!routeRequest.value || !effectiveRoute.value || driverId.value === undefined || tractorId.value === null || isSaving.value) {
@@ -504,11 +534,15 @@ async function saveRoute() {
                 driverId: driverId.value,
                 emptyTrip: emptyTrip.value,
             }
-            const response: RouteResponse = await calculateRoute(updatedRequest)
-            const index = response.routes.findIndex(route => route.type === effectiveRoute.value?.type)
-            if (!response.routes.length) throw new Error('Aucun itinéraire disponible.')
-            handleRouteCalculated({ response, request: updatedRequest })
-            selectedRouteIndex.value = index < 0 ? 0 : index
+            if (props.editingTransport) {
+                routeRequest.value = updatedRequest
+            } else {
+                const response: RouteResponse = await calculateRoute(updatedRequest)
+                const index = response.routes.findIndex(route => route.type === effectiveRoute.value?.type)
+                if (!response.routes.length) throw new Error('Aucun itinéraire disponible.')
+                handleRouteCalculated({ response, request: updatedRequest })
+                selectedRouteIndex.value = index < 0 ? 0 : index
+            }
         }
         const savedRoute = effectiveRoute.value
         if (!savedRoute) throw new Error('Aucun itinéraire disponible.')
@@ -749,8 +783,9 @@ onMounted(async () => {
                                         v-model:tractor-id="tractorId" v-model:semi-trailer-id="semiTrailerId"
                                         v-model:driver-id="driverId" v-model:empty-trip="emptyTrip"
                                         :removable-events="!!editingTransport"
+                                        :disable-calculation="!!editingTransport && !modeStates[mode].dirty"
                                         @remove-event="eventToDelete = $event"
-                                        @changed="modeStates[mode].dirty = true"
+                                        @changed="(draft, pending) => handleFormChanged(draft, pending, mode)"
                                         @route-calculated="handleRouteCalculated($event, mode)">
                                         <fieldset v-if="mode === 'dashdoc'" class="space-y-3">
                                             <legend

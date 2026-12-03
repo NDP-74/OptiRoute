@@ -93,7 +93,7 @@ const submit = async () => {
 
         if (props.event) {
             await updateEvent(props.event.id, request)
-            notification.success('Événement modifié', 'L’événement a bien été modifié et l’itinéraire recalculé.')
+            notification.success('Événement modifié', 'L’événement a bien été modifié.')
         } else {
             await createEvent(request)
             notification.success('Événement créé', 'L’événement a bien été assigné.')

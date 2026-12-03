@@ -22,6 +22,7 @@ const props = defineProps<{
     initialRequest?: RouteRequest | null
     serviceTiming?: { routeTime?: string; timeMode: 'DEPARTURE' | 'ARRIVAL' }
     removableEvents?: boolean
+    disableCalculation?: boolean
 }>()
 
 const tractorId = defineModel<number | null>('tractorId', { default: null })
@@ -37,7 +38,7 @@ const notification = useNotification()
 
 const emit = defineEmits<{
     'route-calculated': [data: { response: RouteResponse; request: RouteRequest }]
-    changed: []
+    changed: [draft: RouteRequest | null, pendingEndpoint: boolean]
     'remove-event': [eventId: number]
 }>()
 
@@ -85,9 +86,10 @@ function applyInitialRequest(request: RouteRequest | null | undefined) {
 
 watch(() => props.initialRequest, applyInitialRequest, { immediate: true })
 let formRevision = 0
+const pendingEndpoints = reactive({ origin: false, destination: false })
 function markChanged() {
     formRevision++
-    emit('changed')
+    emit('changed', draftRequest(), pendingEndpoints.origin || pendingEndpoints.destination)
 }
 watch(form, markChanged, { flush: 'sync' })
 watch(departureMode, markChanged, { flush: 'sync' })
@@ -137,7 +139,15 @@ function isEventRow(index: number) {
 
 function updateRowValue(index: number, value: RoutePlace | null) {
     if (isEventRow(index)) return
+    if (index === 0) pendingEndpoints.origin = false
+    if (index === lastRowIndex.value) pendingEndpoints.destination = false
     setRowValue(index, value)
+}
+
+function markLocationInput(index: number) {
+    if (index === 0) pendingEndpoints.origin = true
+    if (index === lastRowIndex.value) pendingEndpoints.destination = true
+    markChanged()
 }
 
 function setRowValue(index: number, value: RoutePlace | null | undefined) {
@@ -179,42 +189,40 @@ function addWaypoint() {
     form.waypoints.push(null)
 }
 
+function draftRequest(): RouteRequest | null {
+    if (!form.origin || !form.destination) return null
+    const effectiveRouteTime = props.serviceTiming
+        ? props.serviceTiming.routeTime ?? new Date().toISOString()
+        : toOffsetDateTime(form.routeTime) ?? new Date().toISOString()
+    const waypoints = form.waypoints
+        .filter((place): place is RoutePlace => place !== null)
+        .map(place => ({ ...toPosition(place), eventId: place.eventId }))
+    return {
+            origin: toPosition(form.origin),
+            destination: toPosition(form.destination),
+            waypoints,
+            routeTime: effectiveRouteTime,
+            timeMode: props.serviceTiming?.timeMode ?? (departureMode.value === 'ARRIVALTIME' ? 'ARRIVAL' : 'DEPARTURE'),
+            mode: form.mode,
+            tractorId: tractorId.value ?? undefined,
+            semiTrailerId: semiTrailerId.value ?? undefined,
+            driverId: driverId.value ?? undefined,
+            emptyTrip: emptyTrip.value,
+    }
+}
+
 async function submit() {
-
-    if (!form.origin || !form.destination || isSubmitting.value) {
-        return
-    }
-
-    if (form.waypoints.filter(Boolean).length > MAX_WAYPOINTS) {
-        return
-    }
+    const draft = draftRequest()
+    if (!draft || isSubmitting.value || props.disableCalculation || pendingEndpoints.origin || pendingEndpoints.destination) return
+    if (form.waypoints.filter(Boolean).length > MAX_WAYPOINTS) return
 
     isSubmitting.value = true
     const revision = formRevision
 
     try {
-        const effectiveRouteTime = props.serviceTiming
-            ? props.serviceTiming.routeTime ?? new Date().toISOString()
-            : toOffsetDateTime(form.routeTime) ?? new Date().toISOString()
-
-        const waypoints = form.waypoints
-            .filter((place): place is RoutePlace => place !== null)
-            .map(place => ({ ...toPosition(place), eventId: place.eventId }))
-
         const payload: RouteRequest = {
-            origin: toPosition(form.origin),
-            destination: toPosition(form.destination),
-            waypoints: waypoints.map(({ name, address, lat, lng }) => ({ name, address, lat, lng })),
-
-            routeTime: effectiveRouteTime,
-            timeMode: props.serviceTiming?.timeMode ?? (departureMode.value === 'ARRIVALTIME' ? 'ARRIVAL' : 'DEPARTURE'),
-
-            mode: form.mode,
-
-            tractorId: tractorId.value ?? undefined,
-            semiTrailerId: semiTrailerId.value ?? undefined,
-            driverId: driverId.value ?? undefined,
-            emptyTrip: emptyTrip.value,
+            ...draft,
+            waypoints: draft.waypoints?.map(({ name, address, lat, lng }) => ({ name, address, lat, lng })),
         }
 
         const response = await calculateRoute(payload)
@@ -223,7 +231,7 @@ async function submit() {
         emit('route-calculated',
             {
                 response,
-                request: { ...payload, waypoints }
+                request: draft
             }
         )
     } catch (e) {
@@ -252,7 +260,7 @@ function toOffsetDateTime(value: string | null) {
                 <div class="min-w-0 flex-1" :class="isEventRow(index - 1) ? 'rounded-xl border-l-4 border-violet-300 bg-violet-50 p-1' : ''">
                     <span v-if="isEventRow(index - 1)" class="px-2 text-xs font-medium text-violet-700">Événement</span>
                     <HereAutocompleteInput :model-value="getRowValue(index - 1)" :disabled="isEventRow(index - 1)"
-                        @update:model-value="updateRowValue(index - 1, $event)" @input="markChanged"
+                        @update:model-value="updateRowValue(index - 1, $event)" @input="markLocationInput(index - 1)"
                         :label="rowLabel(index - 1)" />
                 </div>
 
@@ -318,7 +326,7 @@ function toOffsetDateTime(value: string | null) {
         <slot />
 
         <!-- BUTTON -->
-        <button @click="submit" :disabled="isSubmitting"
+        <button @click="submit" :disabled="isSubmitting || disableCalculation"
             class="w-full rounded-xl p-3 text-white transition disabled:cursor-not-allowed disabled:opacity-80"
             :class="isSubmitting ? 'bg-slate-700' : 'bg-slate-900 hover:bg-slate-800'">
             <span class="flex items-center justify-center gap-2">

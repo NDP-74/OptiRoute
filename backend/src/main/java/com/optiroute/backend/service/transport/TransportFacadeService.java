@@ -1,5 +1,8 @@
 package com.optiroute.backend.service.transport;
 
+import java.time.LocalTime;
+import java.time.ZoneId;
+
 import com.optiroute.backend.dto.request.route.RouteRequest;
 import com.optiroute.backend.dto.request.transport.RouteSegmentRequest;
 import com.optiroute.backend.dto.request.transport.ServiceInfoRequest;
@@ -11,6 +14,7 @@ import com.optiroute.backend.entity.transport.Service;
 import com.optiroute.backend.exception.TransportPlanningException;
 import com.optiroute.backend.mapper.RouteRequestFactory;
 import com.optiroute.backend.service.route.RouteOptimizationService;
+import com.optiroute.backend.type.GpsModeType;
 
 import org.springframework.transaction.annotation.Transactional;
 
@@ -29,19 +33,38 @@ public class TransportFacadeService {
     // Les appels HERE (calcul et planification) sont faits hors transaction ; seule l'écriture du service
     // et de ses trajets est transactionnelle (ServiceRouteService), sans sauvegarde partielle en cas d'échec.
     public Service createTransport(TransportRequest request) {
-        RouteDto selectedRoute = calculateRoute(request);
-        return serviceRouteService.create(request, transportRoutePlanner.plan(request, selectedRoute));
+        RouteRequest routeRequest = initialRouteRequest(request);
+        RouteDto selectedRoute = calculateRoute(routeRequest);
+        return serviceRouteService.create(request, transportRoutePlanner.plan(request, selectedRoute, routeRequest));
     }
 
     public Service updateTransport(Long id, TransportRequest request) {
-        RouteDto selectedRoute = calculateRoute(request);
-        return serviceRouteService.update(id, request, transportRoutePlanner.plan(request, selectedRoute));
+        if (serviceRouteService.hasSameEndpoints(id, request)) {
+            return serviceRouteService.updateWithoutRouting(id, request);
+        }
+        RouteRequest routeRequest = initialRouteRequest(request);
+        RouteDto selectedRoute = calculateRoute(routeRequest);
+        return serviceRouteService.update(id, request, transportRoutePlanner.plan(request, selectedRoute, routeRequest));
     }
 
-    private RouteDto calculateRoute(TransportRequest request) {
+    private RouteRequest initialRouteRequest(TransportRequest request) {
         RouteRequest routeRequest = routeRequestFactory.fromTransport(request);
         routeRequest.setDriverId(request.driverId());
-        RoutesResponse routeResponse = routeOptimizationService.calculateRoute(routeRequest);
+        if (!"DASHDOC".equalsIgnoreCase(request.externalSource()) && request.serviceTiming() != null
+                && request.serviceTiming().departureStart() != null) {
+            int loading = request.serviceTiming().loadingDurationMinutes() == null
+                ? 0 : request.serviceTiming().loadingDurationMinutes();
+            var departure = request.serviceTiming().departureStart().plusMinutes(loading);
+            LocalTime localTime = departure.atZoneSameInstant(ZoneId.of("Europe/Paris")).toLocalTime();
+            if (!localTime.isBefore(LocalTime.of(5, 0)) && localTime.isBefore(LocalTime.of(20, 0))) {
+                routeRequest.setRouteTime(departure);
+            }
+        }
+        return routeRequest;
+    }
+
+    private RouteDto calculateRoute(RouteRequest routeRequest) {
+        RoutesResponse routeResponse = routeOptimizationService.calculateRoute(routeRequest, GpsModeType.FASTEST);
 
         return routeResponse.getRoutes().stream()
             .min((first, second) -> Long.compare(first.getDuration(), second.getDuration()))
@@ -54,6 +77,9 @@ public class TransportFacadeService {
     }
 
     public Service updateFromRoute(Long id, TransportFromRouteRequest request) {
+        if (serviceRouteService.hasSameEndpoints(id, request.transport())) {
+            return serviceRouteService.updateWithoutRouting(id, request.transport());
+        }
         return serviceRouteService.update(id, request.transport(),
             transportRoutePlanner.plan(request.transport(), request.selectedRoute()));
     }

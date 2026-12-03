@@ -1,7 +1,6 @@
 package com.optiroute.backend.service.dashdoc;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
@@ -26,7 +25,6 @@ import com.optiroute.backend.dto.request.transport.TransportRequest;
 import com.optiroute.backend.dto.request.transport.ServiceTiming;
 import com.optiroute.backend.entity.transport.Route;
 import com.optiroute.backend.entity.transport.Service;
-import com.optiroute.backend.exception.DashdocRecalculationRequiredException;
 import com.optiroute.backend.repository.EventRepository;
 import com.optiroute.backend.repository.driver.DriverRepository;
 import com.optiroute.backend.repository.transport.RouteRepository;
@@ -41,7 +39,7 @@ import com.optiroute.backend.type.RouteTimeMode;
     matches = "jdbc:postgresql://127\\.0\\.0\\.1:[0-9]+/dashdoc_webhook_test")
 class DashdocWebhookPostgresTest {
     @Test
-    void fallbackCanCommitInTheSameTransactionAfterAnIncompatibleTimeShift() {
+    void timeShiftCanCommitInTheWebhookTransaction() {
         var dataSource = new DriverManagerDataSource(System.getenv("DASHDOC_WEBHOOK_TEST_URL"),
             System.getenv("DASHDOC_WEBHOOK_TEST_USER"), System.getenv("DASHDOC_WEBHOOK_TEST_PASSWORD"));
         var jdbc = new JdbcTemplate(dataSource);
@@ -69,8 +67,7 @@ class DashdocWebhookPostgresTest {
         long id = Math.abs(UUID.randomUUID().getMostSignificantBits() / 2);
         try {
             new TransactionTemplate(manager).executeWithoutResult(status -> {
-                assertThrows(DashdocRecalculationRequiredException.class,
-                    () -> proxy.updateDashdocWithoutRouting(7L, request, true, departure));
+                proxy.updateDashdocWithoutRouting(7L, request, true, departure);
                 jdbc.update("""
                     insert into dashdoc_webhook_event
                       (id, transport_uid, event_created, payload, status, attempts, next_attempt)

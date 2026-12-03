@@ -17,7 +17,6 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.optiroute.backend.dto.request.transport.TransportRequest;
 import com.optiroute.backend.entity.transport.Route;
 import com.optiroute.backend.entity.transport.Service;
-import com.optiroute.backend.exception.DashdocRecalculationRequiredException;
 import com.optiroute.backend.model.Position;
 import com.optiroute.backend.repository.driver.DriverRepository;
 import com.optiroute.backend.repository.transport.RouteRepository;
@@ -153,8 +152,7 @@ public class DashdocWebhookProcessor {
         boolean locationChanged = Double.compare(first.getOriginLat(), mapped.originLat()) != 0
             || Double.compare(first.getOriginLng(), mapped.originLng()) != 0
             || Double.compare(last.getDestinationLat(), mapped.destinationLat()) != 0
-            || Double.compare(last.getDestinationLng(), mapped.destinationLng()) != 0
-            || segmentsChanged(previous == null ? null : previous.path("data").path("segments"), data.path("segments"));
+            || Double.compare(last.getDestinationLng(), mapped.destinationLng()) != 0;
         OffsetDateTime previousDeparture = previousScheduledDeparture(previous, first.getDepartureStart());
         boolean timesChanged = !Objects.equals(service.getDepartureStart(), mapped.serviceTiming().departureStart())
             || !Objects.equals(service.getDepartureEnd(), mapped.serviceTiming().departureEnd())
@@ -175,12 +173,7 @@ public class DashdocWebhookProcessor {
         if (locationChanged) {
             transportFacade.updateTransport(service.getId(), request);
         } else {
-            try {
-                serviceRoutes.updateDashdocWithoutRouting(service.getId(), request, timesChanged, previousDeparture);
-            } catch (DashdocRecalculationRequiredException ex) {
-                log.info("Recalcul routier du transport Dashdoc {} : {}", job.uid(), ex.getMessage());
-                transportFacade.updateTransport(service.getId(), request);
-            }
+            serviceRoutes.updateDashdocWithoutRouting(service.getId(), request, timesChanged, previousDeparture);
         }
     }
 
@@ -222,32 +215,6 @@ public class DashdocWebhookProcessor {
         } catch (java.time.format.DateTimeParseException ex) {
             throw new IllegalStateException("Impossible de lire le départ du précédent webhook Dashdoc", ex);
         }
-    }
-
-    private boolean segmentsChanged(JsonNode previous, JsonNode current) {
-        if (previous == null || !previous.isArray() || !current.isArray()) {
-            return false;
-        }
-        if (previous.size() != current.size()) {
-            return true;
-        }
-        for (int i = 0; i < previous.size(); i++) {
-            JsonNode oldSegment = previous.get(i);
-            JsonNode newSegment = current.get(i);
-            if (!oldSegment.path("uid").equals(newSegment.path("uid"))
-                    || !oldSegment.path("sort_order").equals(newSegment.path("sort_order"))) {
-                return true;
-            }
-            for (String endpoint : List.of("origin", "destination")) {
-                JsonNode oldAddress = oldSegment.path(endpoint).path("address");
-                JsonNode newAddress = newSegment.path(endpoint).path("address");
-                if (!oldAddress.path("latitude").equals(newAddress.path("latitude"))
-                        || !oldAddress.path("longitude").equals(newAddress.path("longitude"))) {
-                    return true;
-                }
-            }
-        }
-        return false;
     }
 
     private record Job(long id, String uid, OffsetDateTime created, String payload, String type) {

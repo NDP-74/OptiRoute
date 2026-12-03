@@ -6,6 +6,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
@@ -192,6 +193,83 @@ class EventServiceTest {
     }
 
     @Test
+    void shouldDeleteEventWithoutLocationWithoutRecalculating() {
+        Route route = prepareRoute(List.of());
+        when(eventRepository.findById(1L)).thenReturn(Optional.of(Event.builder().id(1L).route(route).build()));
+
+        service.delete(1L);
+
+        verifyNoInteractions(optimizationService, routeRepository);
+    }
+
+    @Test
+    void shouldUpdateEventWithoutOldOrNewLocationWithoutRecalculating() {
+        Route route = prepareRoute(List.of());
+        route.getService().setId(7L);
+        when(routeRepository.findById(10L)).thenReturn(Optional.of(route));
+        CostParameter cost = new CostParameter();
+        cost.setAssignmentType(CostParameterAssignmentType.MANUAL);
+        when(costParameterRepository.findById(3L)).thenReturn(Optional.of(cost));
+        Tractor tractor = new Tractor();
+        tractor.setId(20L);
+        when(tractorRepository.findById(20L)).thenReturn(Optional.of(tractor));
+        Event event = Event.builder().id(1L).route(route).build();
+        when(eventRepository.findById(1L)).thenReturn(Optional.of(event));
+        when(eventRepository.save(any(Event.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        service.update(1L, new EventRequest(7L, 10L, 3L, null, 20L, null, 15));
+
+        verifyNoInteractions(optimizationService);
+    }
+
+    @Test
+    void shouldRecalculateWhenRemovingAnEventsLocation() {
+        Route route = prepareRoute(List.of());
+        route.getService().setId(7L);
+        when(routeRepository.findById(10L)).thenReturn(Optional.of(route));
+        CostParameter cost = new CostParameter();
+        cost.setAssignmentType(CostParameterAssignmentType.MANUAL);
+        when(costParameterRepository.findById(3L)).thenReturn(Optional.of(cost));
+        Tractor tractor = new Tractor();
+        tractor.setId(20L);
+        when(tractorRepository.findById(20L)).thenReturn(Optional.of(tractor));
+        Event event = locatedEvent();
+        event.setRoute(route);
+        when(eventRepository.findById(1L)).thenReturn(Optional.of(event));
+        when(eventRepository.save(any(Event.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        service.update(1L, new EventRequest(7L, 10L, 3L, null, 20L, null, 15));
+
+        verify(optimizationService).calculateRoute(any(RouteRequest.class), eq(GpsModeType.CHEAPEST));
+    }
+
+    @Test
+    void shouldOnlyRecalculatePreviousRouteWhenMovingAndRemovingLocation() {
+        Route previous = prepareRoute(List.of());
+        previous.getService().setId(7L);
+        Route next = new Route();
+        next.setId(11L);
+        next.setService(previous.getService());
+        next.setTractorId(20L);
+        when(routeRepository.findById(11L)).thenReturn(Optional.of(next));
+        CostParameter cost = new CostParameter();
+        cost.setAssignmentType(CostParameterAssignmentType.MANUAL);
+        when(costParameterRepository.findById(3L)).thenReturn(Optional.of(cost));
+        Tractor tractor = new Tractor();
+        tractor.setId(20L);
+        when(tractorRepository.findById(20L)).thenReturn(Optional.of(tractor));
+        Event event = locatedEvent();
+        event.setRoute(previous);
+        when(eventRepository.findById(1L)).thenReturn(Optional.of(event));
+        when(eventRepository.save(any(Event.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        service.update(1L, new EventRequest(7L, 11L, 3L, null, 20L, null, 15));
+
+        verify(optimizationService).calculateRoute(any(RouteRequest.class), eq(GpsModeType.CHEAPEST));
+        verify(eventRepository, never()).findByRouteIdOrderByIdAsc(11L);
+    }
+
+    @Test
     void shouldPropagateRecalculationFailureWithoutSavingRoute() {
         prepareRoute(List.of());
         when(optimizationService.calculateRoute(any(RouteRequest.class), eq(GpsModeType.CHEAPEST)))
@@ -249,7 +327,7 @@ class EventServiceTest {
         route.setService(new Service());
         route.setDepartureStart(OffsetDateTime.parse("2026-10-12T08:00:00+02:00"));
         route.setTractorId(20L);
-        Event event = Event.builder().id(1L).route(route).build();
+        Event event = Event.builder().id(1L).route(route).pointOfInterest(locatedEvent().getPointOfInterest()).build();
         when(eventRepository.findById(1L)).thenReturn(Optional.of(event));
         when(eventRepository.findByRouteIdOrderByIdAsc(10L)).thenReturn(remainingEvents);
 

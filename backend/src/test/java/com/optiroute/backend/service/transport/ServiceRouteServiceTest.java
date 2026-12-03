@@ -49,6 +49,55 @@ class ServiceRouteServiceTest {
     private final JsonMapper mapper = JsonMapper.builder().addModule(new JavaTimeModule()).build();
 
     @Test
+    void manualUpdateShiftsAllSegmentsAndPreservesGeometryAndCosts() throws Exception {
+        Service service = new Service();
+        Route first = new Route();
+        first.setId(1L);
+        first.setService(service);
+        first.setDepartureStart(java.time.OffsetDateTime.parse("2026-11-20T08:00:00+01:00"));
+        first.setArrivalStart(first.getDepartureStart().plusHours(2));
+        first.setPolyline("first");
+        first.setFuelCost(new BigDecimal("12.50"));
+        Route second = new Route();
+        second.setId(2L);
+        second.setService(service);
+        second.setDepartureStart(first.getDepartureStart().plusDays(1));
+        second.setArrivalStart(second.getDepartureStart().plusHours(3));
+        second.setPolyline("second");
+        when(services.findById(3L)).thenReturn(Optional.of(service));
+        when(routes.findByServiceIdOrderByIdAsc(3L)).thenReturn(List.of(first, second));
+        TransportRequest request = mapper.readValue("""
+            {"name":"Mission","driverId":1,"tractorId":2,"routeTime":"2026-11-20T09:00:00+01:00",
+             "timeMode":"DEPARTURE"}
+            """, TransportRequest.class);
+
+        subject.updateWithoutRouting(3L, request);
+
+        assertEquals(java.time.OffsetDateTime.parse("2026-11-20T09:00:00+01:00"), first.getDepartureStart());
+        assertEquals(java.time.OffsetDateTime.parse("2026-11-21T09:00:00+01:00"), second.getDepartureStart());
+        assertEquals("first", first.getPolyline());
+        assertEquals("second", second.getPolyline());
+        assertEquals(new BigDecimal("12.50"), first.getFuelCost());
+        verify(routes, never()).deleteByServiceId(anyLong());
+    }
+
+    @Test
+    void multidayWaypointChangesMustBeEditedOnTheirSegment() throws Exception {
+        Service service = new Service();
+        Route first = new Route();
+        Route second = new Route();
+        first.setWaypoints(List.of(new Position(48, 2)));
+        when(services.findById(3L)).thenReturn(Optional.of(service));
+        when(routes.findByServiceIdOrderByIdAsc(3L)).thenReturn(List.of(first, second));
+        TransportRequest request = mapper.readValue("""
+            {"driverId":1,"waypoints":[{"lat":47,"lng":3}]}
+            """, TransportRequest.class);
+
+        assertThrows(TransportPlanningException.class, () -> subject.updateWithoutRouting(3L, request));
+        assertEquals(48, first.getWaypoints().getFirst().getLat());
+    }
+
+    @Test
     void dashdocTimeUpdateShiftsExistingRoutesWithoutReplacingGeometry() throws Exception {
         Service service = new Service();
         Route route = new Route();
@@ -75,7 +124,7 @@ class ServiceRouteServiceTest {
     }
 
     @Test
-    void dashdocTimeUpdateRejectsAChangePastTheExistingCutoff() throws Exception {
+    void dashdocTimeUpdateShiftsRoutesPastTheExistingCutoff() throws Exception {
         Service service = new Service();
         Route route = new Route();
         route.setId(5L);
@@ -89,9 +138,8 @@ class ServiceRouteServiceTest {
              "serviceTiming":{"arrivalEnd":"2026-11-20T23:00:00+01:00"}}
             """, TransportRequest.class);
 
-        assertThrows(TransportPlanningException.class,
-            () -> subject.updateDashdocWithoutRouting(3L, request, true, route.getDepartureStart()));
-        assertEquals(java.time.OffsetDateTime.parse("2026-11-20T19:00:00+01:00"), route.getArrivalStart());
+        subject.updateDashdocWithoutRouting(3L, request, true, route.getDepartureStart());
+        assertEquals(java.time.OffsetDateTime.parse("2026-11-20T21:00:00+01:00"), route.getArrivalStart());
     }
 
     @Test
@@ -441,6 +489,35 @@ class ServiceRouteServiceTest {
         verify(routes,times(1)).save(any());
         verify(services,never()).save(any());
         assertThrows(jakarta.persistence.EntityNotFoundException.class,() -> subject.updateRoute(2L,12L,request));
+    }
+
+    @Test
+    void shouldPreserveStoredRouteWhenOnlySegmentTimeChanges() {
+        Service service = new Service();
+        service.setId(1L);
+        Route route = new Route();
+        route.setId(12L);
+        route.setService(service);
+        route.setOriginLat(48);
+        route.setOriginLng(2);
+        route.setDestinationLat(46);
+        route.setDestinationLng(4);
+        route.setDurationSeconds(3600L);
+        route.setPolyline("original");
+        route.setFuelCost(new BigDecimal("12.50"));
+        RouteDto staleSelection = estimate();
+        RouteSegmentRequest request = new RouteSegmentRequest(4L, 7L, null, false,
+            java.time.OffsetDateTime.parse("2026-10-30T10:00:00+01:00"), RouteTimeMode.ARRIVAL,
+            "Départ", null, 48, 2, "Arrivée", null, 46, 4, List.of(), staleSelection);
+        when(routes.findById(12L)).thenReturn(Optional.of(route));
+        when(routes.save(route)).thenReturn(route);
+
+        subject.updateRoute(1L, 12L, request);
+
+        assertEquals("original", route.getPolyline());
+        assertEquals(3600L, route.getDurationSeconds());
+        assertEquals(new BigDecimal("12.50"), route.getFuelCost());
+        assertEquals(request.routeTime().minusHours(1), route.getDepartureStart());
     }
 
     @Test

@@ -4,7 +4,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
-import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.List;
 
@@ -145,10 +144,8 @@ class DashdocTransportMapperTest {
         tractor.setId(9L);
         tractor.setRegistration("AB-123-CD");
 
-        var request = mapper.map(
+        var request = mapper.mapWebhook(
             transport,
-            LocalDate.parse("2026-11-20"),
-            LocalDate.parse("2026-11-26"),
             List.of(driver),
             List.of(tractor),
             List.of(),
@@ -202,7 +199,7 @@ class DashdocTransportMapperTest {
 
         DashdocTransportMappingException exception = assertThrows(
             DashdocTransportMappingException.class,
-            () -> mapper.map(transport, LocalDate.parse("2026-11-20"), LocalDate.parse("2026-11-20"),
+            () -> mapper.mapWebhook(transport,
                 List.of(), List.of(tractor), List.of(), 45, 45));
 
         assertEquals("Correspondance conducteur introuvable ou ambiguë", exception.getMessage());
@@ -216,33 +213,14 @@ class DashdocTransportMapperTest {
 
         DashdocTransportMappingException exception = assertThrows(
             DashdocTransportMappingException.class,
-            () -> mapper.map(transport, LocalDate.parse("2026-11-20"), LocalDate.parse("2026-11-20"),
+            () -> mapper.mapWebhook(transport,
                 List.of(), List.of(), List.of(), 45, 45));
 
         assertEquals("Le transport ne contient pas exactement une livraison", exception.getMessage());
     }
 
     @Test
-    void filtersOutTransportsWhoseDeliveryWindowsAreOutsideTheSelectedRange() throws Exception {
-        JsonNode transport = jsonMapper.readTree("""
-            {
-              "uid": "dashdoc-uid-4",
-              "deliveries": [{"origin": {}, "destination": {}}],
-              "segments": [{
-                "scheduled_start_range": {"start": "2026-11-20T07:00:00Z", "end": "2026-11-20T08:00:00Z"},
-                "scheduled_end_range": {"start": "2026-11-20T15:00:00Z", "end": "2026-11-20T16:00:00Z"}
-              }]
-            }
-            """);
-
-        assertThrows(
-            DashdocTransportOutsideRangeException.class,
-            () -> mapper.map(transport, LocalDate.parse("2026-11-21"), LocalDate.parse("2026-11-21"),
-                List.of(), List.of(), List.of(), 45, 45));
-    }
-
-    @Test
-    void filtersByScheduledRangesUsingParisDatesAcrossDaylightSavingChanges() throws Exception {
+    void preservesScheduledDepartureAcrossDaylightSavingChanges() throws Exception {
         JsonNode transport = jsonMapper.readTree("""
             {
               "uid": "dashdoc-dst",
@@ -271,10 +249,8 @@ class DashdocTransportMapperTest {
         tractor.setId(9L);
         tractor.setRegistration("AB123CD");
 
-        var request = mapper.map(
+        var request = mapper.mapWebhook(
             transport,
-            LocalDate.parse("2026-03-29"),
-            LocalDate.parse("2026-03-29"),
             List.of(driver),
             List.of(tractor),
             List.of(),
@@ -284,9 +260,5 @@ class DashdocTransportMapperTest {
         assertEquals(OffsetDateTime.parse("2026-03-29T01:15:00Z"), request.routeTime());
         assertEquals(OffsetDateTime.parse("2026-03-29T03:15+02:00"), request.routeTime().atZoneSameInstant(
             java.time.ZoneId.of("Europe/Paris")).toOffsetDateTime());
-        assertThrows(
-            DashdocTransportOutsideRangeException.class,
-            () -> mapper.map(transport, LocalDate.parse("2026-03-28"), LocalDate.parse("2026-03-28"),
-                List.of(driver), List.of(tractor), List.of(), 45, 45));
     }
 }
