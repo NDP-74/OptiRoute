@@ -18,11 +18,29 @@ const id = useId()
 const root = ref<HTMLElement | null>(null)
 const trigger = ref<HTMLButtonElement | null>(null)
 const menu = ref<HTMLElement | null>(null)
+const searchInput = ref<HTMLInputElement | null>(null)
 const open = ref(false)
+const search = ref("")
 const selectedLabel = computed(() => props.options.find((option) => option.value === selected.value)?.label)
+const normalize = (value: string) => value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase()
+const filteredOptions = computed(() => {
+    const query = normalize(search.value.trim())
+    return props.options.filter((option) => normalize(option.label).includes(query))
+})
 
 const close = () => {
     open.value = false
+    search.value = ""
+}
+
+const toggle = async () => {
+    if (open.value) {
+        close()
+        return
+    }
+    open.value = true
+    await nextTick()
+    searchInput.value?.focus()
 }
 
 const closeAndFocus = () => {
@@ -79,7 +97,7 @@ onBeforeUnmount(() => document.removeEventListener("mousedown", onOutsideClick))
         <button ref="trigger" type="button" :disabled="disabled" :aria-label="label" :aria-expanded="open"
             :aria-controls="id"
             class="flex w-full items-center justify-between rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-left text-sm outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100 disabled:cursor-not-allowed disabled:bg-slate-100"
-            @click="open = !open">
+            @click="toggle">
             <span class="truncate" :class="selectedLabel ? 'text-slate-900' : 'text-slate-400'">
                 {{ selectedLabel ?? placeholder }}
             </span>
@@ -88,15 +106,13 @@ onBeforeUnmount(() => document.removeEventListener("mousedown", onOutsideClick))
 
         <div v-if="open" :id="id" ref="menu"
             class="absolute z-30 mt-1 w-full min-w-64 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-lg">
+            <div class="border-b border-slate-100 p-2">
+                <input ref="searchInput" v-model="search" type="search" :aria-label="`Rechercher : ${label}`"
+                    @keydown.enter.prevent placeholder="Rechercher..."
+                    class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100" />
+            </div>
             <ul class="max-h-60 overflow-y-auto py-1">
-                <li>
-                    <button type="button" :aria-pressed="selected === null"
-                        class="w-full px-4 py-2 text-left text-sm text-slate-400 hover:bg-slate-50 focus:bg-slate-50"
-                        @click="choose(null)">
-                        {{ placeholder }}
-                    </button>
-                </li>
-                <li v-for="option in options" :key="option.value" class="flex items-center"
+                <li v-for="option in filteredOptions" :key="option.value" class="flex items-center"
                     :class="{ 'bg-blue-50': editable && selected === option.value }">
                     <button type="button" :aria-pressed="selected === option.value"
                         class="min-w-0 flex-1 truncate px-4 py-2 text-left text-sm hover:bg-slate-50 focus:bg-slate-50"
@@ -110,6 +126,10 @@ onBeforeUnmount(() => document.removeEventListener("mousedown", onOutsideClick))
                         @click="edit(option.value)">
                         <Pencil :size="14" aria-hidden="true" />
                     </button>
+                </li>
+                <li v-if="search.trim() && filteredOptions.length === 0" class="px-4 py-2 text-sm text-slate-500"
+                    role="status">
+                    Aucun résultat.
                 </li>
             </ul>
             <div class="border-t border-slate-100 p-2">
