@@ -106,7 +106,7 @@ function close() {
         <PlanningRouteModal v-if="editingTransport && replanning" embedded :show="true"
             :editing-transport="editingTransport" :events="events" @close="replanning = false" @saved="handleSaved" />
 
-        <div v-if="editingTransport" v-show="!replanning" class="flex h-[82vh] max-h-[720px] flex-col">
+        <div v-if="editingTransport" v-show="!replanning" class="flex h-[86vh] max-h-[780px] flex-col">
             <div class="flex shrink-0 items-start justify-between gap-4">
                 <div class="min-w-0">
                     <h2 class="truncate text-xl font-bold text-slate-900">Modifier « {{ editingTransport.name }} »</h2>
@@ -135,7 +135,7 @@ function close() {
                     @click="activeTab = route.routeId">
                     <span class="block text-sm font-semibold">Trajet {{ index + 1 }}</span>
                     <span class="block max-w-56 truncate text-xs">{{ route.originName }} → {{ route.destinationName
-                    }}</span>
+                        }}</span>
                 </button>
             </div>
 
@@ -151,8 +151,8 @@ function close() {
                         :transport="editingTransport" :route-id="activeRoute.routeId"
                         :events="eventsForRoute(activeRoute.routeId)" @cancel="close" @saved="handleSaved" />
                     <ServiceInfoPanel v-else :key="`${SERVICE_TAB}-${revisions[SERVICE_TAB] ?? 0}`"
-                        :transport="editingTransport" @cancel="close" @saved="handleSaved"
-                        @replan="replanning = true" @deleted="emit('deleted')" />
+                        :transport="editingTransport" @cancel="close" @saved="handleSaved" @replan="replanning = true"
+                        @deleted="emit('deleted')" />
                 </KeepAlive>
             </div>
         </div>

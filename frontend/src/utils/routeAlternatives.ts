@@ -1,11 +1,12 @@
-import type { RouteDto, RouteRequest } from '@/models/route/Route'
+import type { RouteDto, RouteRequest, RouteWaypoint } from '@/models/route/Route'
 
 export function routingPointsChanged(request: RouteRequest, reference: RouteRequest): boolean {
-    const points = [request.origin, ...(request.waypoints ?? []), request.destination]
-    const referencePoints = [reference.origin, ...(reference.waypoints ?? []), reference.destination]
+    const points: RouteWaypoint[] = [request.origin, ...(request.waypoints ?? []), request.destination]
+    const referencePoints: RouteWaypoint[] = [reference.origin, ...(reference.waypoints ?? []), reference.destination]
     return points.length !== referencePoints.length
         || points.some((point, index) =>
-            point.lat !== referencePoints[index]?.lat || point.lng !== referencePoints[index]?.lng)
+            point.lat !== referencePoints[index]?.lat || point.lng !== referencePoints[index]?.lng
+            || point.eventId !== referencePoints[index]?.eventId)
 }
 
 export function missingRouteMode(routes: RouteDto[]): RouteRequest['mode'] | null {

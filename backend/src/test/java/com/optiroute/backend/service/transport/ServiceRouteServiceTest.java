@@ -10,6 +10,11 @@ import java.util.Optional;
 
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import org.springframework.aop.framework.ProxyFactory;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionStatus;
+import org.springframework.transaction.annotation.AnnotationTransactionAttributeSource;
+import org.springframework.transaction.interceptor.TransactionInterceptor;
 
 import com.fasterxml.jackson.databind.json.JsonMapper;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
@@ -21,6 +26,7 @@ import com.optiroute.backend.dto.response.cost.TransportCostDetailsResponse;
 import com.optiroute.backend.dto.response.route.RouteCostDetailsDto;
 import com.optiroute.backend.dto.response.route.RouteDto;
 import com.optiroute.backend.entity.event.Event;
+import com.optiroute.backend.entity.event.PointOfInterest;
 import com.optiroute.backend.entity.transport.Route;
 import com.optiroute.backend.entity.transport.Service;
 import com.optiroute.backend.entity.vehicle.SemiTrailer;
@@ -509,7 +515,7 @@ class ServiceRouteServiceTest {
         RouteDto selected = estimate();
         selected.setType(GpsModeType.CHEAPEST);
         RouteSegmentRequest request = new RouteSegmentRequest(4L, 7L, null, true, java.time.OffsetDateTime.parse("2026-10-30T10:00:00+01:00"), RouteTimeMode.ARRIVAL, "Départ",
-            "Adresse départ", 48, 2, "Arrivée", "Adresse arrivée", 46, 4, List.of(position(47,3,null),position(46.5,3.5,101L)), selected, false);
+            "Adresse départ", 48, 2, "Arrivée", "Adresse arrivée", 46, 4, List.of(position(47,3,null),position(46.5,3.5,101L)), selected, false, null, null);
         when(routes.findById(12L)).thenReturn(Optional.of(route));
         when(routes.save(route)).thenReturn(route);
         when(events.findByRouteIdOrderByIdAsc(12L)).thenReturn(List.of(event));
@@ -546,7 +552,7 @@ class ServiceRouteServiceTest {
         RouteDto staleSelection = estimate();
         RouteSegmentRequest request = new RouteSegmentRequest(4L, 7L, null, false,
             java.time.OffsetDateTime.parse("2026-10-30T10:00:00+01:00"), RouteTimeMode.ARRIVAL,
-            "Départ", null, 48, 2, "Arrivée", null, 46, 4, List.of(), staleSelection, false);
+            "Départ", null, 48, 2, "Arrivée", null, 46, 4, List.of(), staleSelection, false, null, null);
         when(routes.findById(12L)).thenReturn(Optional.of(route));
         when(routes.save(route)).thenReturn(route);
 
@@ -575,7 +581,7 @@ class ServiceRouteServiceTest {
         selected.setType(GpsModeType.CHEAPEST);
         RouteSegmentRequest request = new RouteSegmentRequest(4L, 7L, null, false,
             java.time.OffsetDateTime.parse("2026-10-30T10:00:00+01:00"), RouteTimeMode.ARRIVAL,
-            "Départ", null, 48, 2, "Arrivée", null, 46, 4, List.of(), selected, true);
+            "Départ", null, 48, 2, "Arrivée", null, 46, 4, List.of(), selected, true, null, null);
         when(routes.findById(12L)).thenReturn(Optional.of(route));
         when(routes.save(route)).thenReturn(route);
 
@@ -585,6 +591,126 @@ class ServiceRouteServiceTest {
         assertEquals(selected.getPolyline(), route.getPolyline());
         assertEquals(selected.getDuration(), route.getDurationSeconds());
         assertEquals(request.routeTime().minusSeconds(selected.getDuration()), route.getDepartureStart());
+    }
+
+    @Test
+    void segmentUpdateDeletesUnlocatedEventsWithoutReplacingTheRoute() {
+        Service service = new Service();
+        service.setId(1L);
+        Route route = new Route();
+        route.setId(12L);
+        route.setService(service);
+        route.setOriginLat(48);
+        route.setOriginLng(2);
+        route.setDestinationLat(46);
+        route.setDestinationLng(4);
+        route.setDurationSeconds(3600L);
+        route.setPolyline("original");
+        Event deleted = Event.builder().id(101L).route(route).build();
+        RouteSegmentRequest request = new RouteSegmentRequest(4L, 7L, null, false,
+            java.time.OffsetDateTime.parse("2026-10-30T10:00:00+01:00"), RouteTimeMode.ARRIVAL,
+            "Départ", null, 48, 2, "Arrivée", null, 46, 4, List.of(), estimate(), false, List.of(101L), null);
+        when(routes.findById(12L)).thenReturn(Optional.of(route));
+        when(routes.save(route)).thenReturn(route);
+        when(events.findAllById(List.of(101L))).thenReturn(List.of(deleted));
+
+        subject.updateRoute(1L, 12L, request);
+
+        assertEquals("original", route.getPolyline());
+        var order = inOrder(events, routes);
+        order.verify(events).deleteAll(List.of(deleted));
+        order.verify(events).flush();
+        order.verify(routes).save(route);
+    }
+
+    @Test
+    void segmentDeletionRequiresRecalculationAndRejectsEventsFromAnotherSegment() {
+        Service service = new Service();
+        service.setId(1L);
+        Route route = new Route();
+        route.setId(12L);
+        route.setService(service);
+        route.setOriginLat(48);
+        route.setOriginLng(2);
+        route.setDestinationLat(46);
+        route.setDestinationLng(4);
+        PointOfInterest point = new PointOfInterest();
+        point.setLatitude(BigDecimal.ONE);
+        point.setLongitude(BigDecimal.ONE);
+        Event deleted = Event.builder().id(101L).route(route).pointOfInterest(point).build();
+        RouteSegmentRequest request = new RouteSegmentRequest(4L, 7L, null, false,
+            java.time.OffsetDateTime.parse("2026-10-30T10:00:00+01:00"), RouteTimeMode.ARRIVAL,
+            "Départ", null, 48, 2, "Arrivée", null, 46, 4, List.of(), estimate(), false, List.of(101L), null);
+        when(routes.findById(12L)).thenReturn(Optional.of(route));
+        when(events.findAllById(List.of(101L))).thenReturn(List.of(deleted));
+
+        assertThrows(TransportPlanningException.class, () -> subject.updateRoute(1L, 12L, request));
+        Route otherRoute = new Route();
+        otherRoute.setId(13L);
+        otherRoute.setService(service);
+        deleted.setRoute(otherRoute);
+        assertThrows(TransportPlanningException.class, () -> subject.updateRoute(1L, 12L, request));
+        verify(events, never()).deleteAll(anyList());
+        verify(routes, never()).save(any());
+
+        deleted.setRoute(route);
+        when(routes.save(route)).thenReturn(route);
+        RouteSegmentRequest recalculated = new RouteSegmentRequest(4L, 7L, null, false,
+            request.routeTime(), request.timeMode(), "Départ", null, 48, 2, "Arrivée", null, 46, 4,
+            List.of(), estimate(), true, List.of(101L), null);
+        subject.updateRoute(1L, 12L, recalculated);
+        verify(events).deleteAll(List.of(deleted));
+        assertEquals(recalculated.selectedRoute().getDuration(), route.getDurationSeconds());
+    }
+
+    @Test
+    void serviceUpdateDeletesEventsBeforeReassigningTheRemainingEvents() throws Exception {
+        Service service = new Service();
+        service.setId(1L);
+        Route route = new Route();
+        route.setId(12L);
+        route.setService(service);
+        Event deleted = Event.builder().id(101L).route(route).build();
+        TransportRequest request = mapper.readValue("{\"tractorId\":7}", TransportRequest.class);
+        when(events.findAllById(List.of(101L))).thenReturn(List.of(deleted));
+        when(services.findById(1L)).thenReturn(Optional.of(service));
+        when(routes.findByServiceIdOrderByIdAsc(1L)).thenReturn(List.of(route));
+
+        subject.updateWithEventDeletions(1L, request, null, List.of(101L));
+
+        var order = inOrder(events);
+        order.verify(events).deleteAll(List.of(deleted));
+        order.verify(events).flush();
+        order.verify(events).findByRouteIdInOrderByRouteIdAscIdAsc(List.of(12L));
+    }
+
+    @Test
+    void serviceUpdateRollsBackEventDeletionWhenTheUpdateFails() throws Exception {
+        Service service = new Service();
+        service.setId(1L);
+        Route route = new Route();
+        route.setId(12L);
+        route.setService(service);
+        Event deleted = Event.builder().id(101L).route(route).build();
+        TransportRequest request = mapper.readValue("{\"tractorId\":7}", TransportRequest.class);
+        when(events.findAllById(List.of(101L))).thenReturn(List.of(deleted));
+        when(services.findById(1L)).thenReturn(Optional.of(service));
+        when(routes.findByServiceIdOrderByIdAsc(1L)).thenReturn(List.of(route));
+        when(events.findByRouteIdInOrderByRouteIdAscIdAsc(List.of(12L)))
+            .thenThrow(new TransportPlanningException("Update failed"));
+        PlatformTransactionManager transactions = mock(PlatformTransactionManager.class);
+        TransactionStatus status = mock(TransactionStatus.class);
+        when(transactions.getTransaction(any())).thenReturn(status);
+        ProxyFactory proxy = new ProxyFactory(subject);
+        proxy.addAdvice(new TransactionInterceptor(transactions, new AnnotationTransactionAttributeSource()));
+        ServiceRouteService transactional = (ServiceRouteService) proxy.getProxy();
+
+        assertThrows(TransportPlanningException.class,
+            () -> transactional.updateWithEventDeletions(1L, request, null, List.of(101L)));
+
+        verify(events).deleteAll(List.of(deleted));
+        verify(transactions).rollback(status);
+        verify(transactions, never()).commit(status);
     }
 
     @Test

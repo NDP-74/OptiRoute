@@ -105,6 +105,17 @@ public class ServiceRouteService {
         return service;
     }
 
+    @Transactional
+    public Service updateWithEventDeletions(Long id, TransportRequest req, List<TransportRouteSegment> segments,
+            List<Long> deletedEventIds) {
+        if (deletedEventIds != null && req.waypoints() != null && req.waypoints().stream()
+                .anyMatch(point -> point.getEventId() != null && deletedEventIds.contains(point.getEventId()))) {
+            throw new TransportPlanningException("Un événement supprimé figure encore dans l'itinéraire.");
+        }
+        deletePendingEvents(id, null, deletedEventIds, segments != null);
+        return segments == null ? updateWithoutRouting(id, req) : update(id, req, segments);
+    }
+
     // Modification isolée d'un segment : les autres segments du service ne sont pas modifiés
     @Transactional
     public Route updateRoute(Long serviceId, Long routeId, RouteSegmentRequest req) {
@@ -115,6 +126,7 @@ public class ServiceRouteService {
             || Double.compare(route.getOriginLng(), req.originLng()) != 0
             || Double.compare(route.getDestinationLat(), req.destinationLat()) != 0
             || Double.compare(route.getDestinationLng(), req.destinationLng()) != 0;
+        deletePendingEvents(serviceId, routeId, req.deletedEventIds(), endpointsChanged || req.replaceRoute());
 
         route.setDriverId(req.driverId());
         route.setTractorId(req.tractorId());
@@ -152,6 +164,25 @@ public class ServiceRouteService {
         eventRepository.saveAll(events);
 
         return route;
+    }
+
+    private void deletePendingEvents(Long serviceId, Long routeId, List<Long> ids, boolean routeReplaced) {
+        if (ids == null || ids.isEmpty()) return;
+        if (new java.util.HashSet<>(ids).size() != ids.size()) {
+            throw new TransportPlanningException("Identifiants d'événements dupliqués.");
+        }
+        List<Event> events = eventRepository.findAllById(ids);
+        if (events.size() != ids.size() || events.stream().anyMatch(event ->
+                !Objects.equals(event.getRoute().getService().getId(), serviceId)
+                || (routeId != null && !Objects.equals(event.getRoute().getId(), routeId)))) {
+            throw new TransportPlanningException("Un événement à supprimer n'appartient pas au trajet ou service.");
+        }
+        if (!routeReplaced && events.stream().anyMatch(event -> event.getPointOfInterest() != null
+                && event.getPointOfInterest().getLatitude() != null && event.getPointOfInterest().getLongitude() != null)) {
+            throw new TransportPlanningException("Recalculez l'itinéraire avant de supprimer cet événement.");
+        }
+        eventRepository.deleteAll(events);
+        eventRepository.flush();
     }
 
     // Mise à jour des informations du service sans toucher aux itinéraires ni aux horaires

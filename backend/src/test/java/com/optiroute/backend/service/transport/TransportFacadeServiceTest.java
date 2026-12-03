@@ -17,6 +17,8 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.optiroute.backend.dto.request.route.RouteRequest;
 import com.optiroute.backend.dto.request.transport.ServiceTiming;
 import com.optiroute.backend.dto.request.transport.TransportFromRouteRequest;
+import com.optiroute.backend.dto.request.transport.PendingEventRequest;
+import com.optiroute.backend.dto.request.transport.RouteSegmentRequest;
 import com.optiroute.backend.dto.request.transport.TransportRequest;
 import com.optiroute.backend.dto.response.route.RouteCostDetailsDto;
 import com.optiroute.backend.dto.response.route.RouteDto;
@@ -97,7 +99,7 @@ class TransportFacadeServiceTest {
         var segments = List.of(new TransportRouteSegment(request, selectedRoute, false));
         when(planner.plan(request, selectedRoute)).thenReturn(segments);
 
-        facade.updateFromRoute(1L, new TransportFromRouteRequest(request, selectedRoute, null, true));
+        facade.updateFromRoute(1L, new TransportFromRouteRequest(request, selectedRoute, null, true, null));
 
         verify(services).update(1L, request, segments);
         verify(services, never()).updateWithoutRouting(anyLong(), any());
@@ -112,6 +114,56 @@ class TransportFacadeServiceTest {
 
         assertFalse(mapper.readValue(oldRequest, TransportFromRouteRequest.class).replan());
         assertTrue(mapper.readValue(replanningRequest, TransportFromRouteRequest.class).replan());
+    }
+
+    @Test
+    void updateRoutesEventDeletionsThroughTheTransactionalService() {
+        ServiceRouteService services = mock(ServiceRouteService.class);
+        TransportRoutePlanner planner = mock(TransportRoutePlanner.class);
+        TransportFacadeService facade = new TransportFacadeService(services, new RouteRequestFactory(),
+            mock(RouteOptimizationService.class), planner, mock(TransportCreationService.class));
+        TransportRequest request = new TransportRequest("Mission", 7L, null, null, null, false, null, "MANUAL",
+            OffsetDateTime.parse("2026-10-29T09:00:00+01:00"), RouteTimeMode.DEPARTURE,
+            "Origine", null, 48, 2, "Livraison", null, 46, 4, null, null, List.of());
+        RouteDto selected = route(3600);
+        when(services.hasSameEndpoints(1L, request)).thenReturn(true);
+
+        facade.updateFromRoute(1L, new TransportFromRouteRequest(request, selected, null, false, List.of(101L)));
+        verify(services).updateWithEventDeletions(1L, request, null, List.of(101L));
+        verifyNoInteractions(planner);
+
+        var segments = List.of(new TransportRouteSegment(request, selected, false));
+        when(planner.plan(request, selected)).thenReturn(segments);
+        facade.updateFromRoute(1L, new TransportFromRouteRequest(request, selected, null, true, List.of(101L)));
+        verify(services).updateWithEventDeletions(1L, request, segments, List.of(101L));
+    }
+
+    @Test
+    void updateRoutesDraftEventsThroughTheTransactionalService() {
+        ServiceRouteService services = mock(ServiceRouteService.class);
+        TransportCreationService drafts = mock(TransportCreationService.class);
+        TransportRoutePlanner planner = mock(TransportRoutePlanner.class);
+        TransportFacadeService facade = new TransportFacadeService(services, new RouteRequestFactory(),
+            mock(RouteOptimizationService.class), planner, drafts);
+        var pending = List.of(new PendingEventRequest(-1L, 3L, null, 20L, null, 0));
+        TransportRequest request = new TransportRequest("Mission", 7L, 20L, null, null, false, null, "MANUAL",
+            OffsetDateTime.parse("2026-10-29T09:00:00+01:00"), RouteTimeMode.DEPARTURE,
+            "Origine", null, 48, 2, "Livraison", null, 46, 4, null, null, List.of());
+        RouteDto selected = route(3600);
+        when(services.hasSameEndpoints(1L, request)).thenReturn(true);
+        facade.updateFromRoute(1L, new TransportFromRouteRequest(request, selected, pending, false, List.of(101L)));
+        verify(drafts).update(1L, request, null, pending, List.of(101L));
+        verifyNoInteractions(planner);
+
+        var segments = List.of(new TransportRouteSegment(request, selected, false));
+        when(planner.plan(request, selected)).thenReturn(segments);
+        facade.updateFromRoute(1L, new TransportFromRouteRequest(request, selected, pending, true, List.of(101L)));
+        verify(drafts).update(1L, request, segments, pending, List.of(101L));
+
+        var segment = new RouteSegmentRequest(7L, 20L, null, false, request.routeTime(), request.timeMode(),
+            "Origine", null, 48, 2, "Livraison", null, 46, 4, List.of(), selected, false, List.of(), pending);
+        facade.updateRoute(1L, 12L, segment);
+        verify(drafts).updateRoute(1L, 12L, segment);
     }
 
     @ParameterizedTest

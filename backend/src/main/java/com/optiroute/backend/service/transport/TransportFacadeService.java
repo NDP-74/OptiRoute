@@ -73,6 +73,9 @@ public class TransportFacadeService {
     }
 
     public Service createFromRoute(TransportFromRouteRequest request) {
+        if (request.deletedEventIds() != null && !request.deletedEventIds().isEmpty()) {
+            throw new TransportPlanningException("La suppression d'événements est réservée à la modification.");
+        }
         var segments = transportRoutePlanner.plan(request.transport(), request.selectedRoute());
         if (request.events() == null || request.events().isEmpty()) {
             return serviceRouteService.create(request.transport(), segments);
@@ -81,11 +84,23 @@ public class TransportFacadeService {
     }
 
     public Service updateFromRoute(Long id, TransportFromRouteRequest request) {
-        if (request.events() != null && !request.events().isEmpty()) {
-            throw new TransportPlanningException("Les événements provisoires sont réservés à la création.");
-        }
+        boolean hasDraftEvents = request.events() != null && !request.events().isEmpty();
         if (!request.replan() && serviceRouteService.hasSameEndpoints(id, request.transport())) {
+            if (hasDraftEvents) {
+                return transportCreationService.update(id, request.transport(), null, request.events(), request.deletedEventIds());
+            }
+            if (request.deletedEventIds() != null && !request.deletedEventIds().isEmpty()) {
+                return serviceRouteService.updateWithEventDeletions(id, request.transport(), null, request.deletedEventIds());
+            }
             return serviceRouteService.updateWithoutRouting(id, request.transport());
+        }
+        if (hasDraftEvents) {
+            return transportCreationService.update(id, request.transport(),
+                transportRoutePlanner.plan(request.transport(), request.selectedRoute()), request.events(), request.deletedEventIds());
+        }
+        if (request.deletedEventIds() != null && !request.deletedEventIds().isEmpty()) {
+            return serviceRouteService.updateWithEventDeletions(id, request.transport(),
+                transportRoutePlanner.plan(request.transport(), request.selectedRoute()), request.deletedEventIds());
         }
         return serviceRouteService.update(id, request.transport(),
             transportRoutePlanner.plan(request.transport(), request.selectedRoute()));
@@ -93,7 +108,11 @@ public class TransportFacadeService {
 
     @Transactional
     public void updateRoute(Long serviceId, Long routeId, RouteSegmentRequest request) {
-        serviceRouteService.updateRoute(serviceId, routeId, request);
+        if (request.events() != null && !request.events().isEmpty()) {
+            transportCreationService.updateRoute(serviceId, routeId, request);
+        } else {
+            serviceRouteService.updateRoute(serviceId, routeId, request);
+        }
     }
 
     @Transactional

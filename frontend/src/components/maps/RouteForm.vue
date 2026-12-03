@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, reactive, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, ref, reactive, watch } from 'vue'
 import { ArrowUpDown, Clock, LockKeyhole, Pencil, Plus, X } from 'lucide-vue-next'
 import HereAutocompleteInput from './HereAutocompleteInput.vue'
 
@@ -26,6 +26,9 @@ const props = defineProps<{
     disableCalculation?: boolean
     onlyMode?: RouteRequest['mode']
     editMode?: boolean
+    recalculationRequired?: boolean
+    autoCalculateEvents?: boolean
+    eventCalculationMode?: RouteRequest['mode']
     events?: EventResponse[]
 }>()
 
@@ -42,7 +45,7 @@ const notification = useNotification()
 
 const emit = defineEmits<{
     'route-calculated': [data: { response: RouteResponse; request: RouteRequest }]
-    changed: [draft: RouteRequest | null, pendingEndpoint: boolean]
+    changed: [draft: RouteRequest | null, pendingEndpoint: boolean, timeChanged: boolean]
     'remove-event': [eventId: number]
     'edit-event': [eventId: number]
 }>()
@@ -91,16 +94,28 @@ function applyInitialRequest(request: RouteRequest | null | undefined) {
 
 let formRevision = 0
 let suppressChanges = false
+let calculatedTimeSelection: string | null = null
+let eventRecalculationPending = false
+let unmounted = false
+onBeforeUnmount(() => {
+    unmounted = true
+    eventRecalculationPending = false
+    formRevision++
+})
 const pendingEndpoints = reactive({ origin: false, destination: false })
+function timeSelection() {
+    return departureMode.value === 'NOW' ? 'NOW' : `${departureMode.value}:${form.routeTime ?? ''}`
+}
 function markChanged() {
     if (suppressChanges) return
     formRevision++
-    emit('changed', draftRequest(), pendingEndpoints.origin || pendingEndpoints.destination)
+    emit('changed', draftRequest(), pendingEndpoints.origin || pendingEndpoints.destination,
+        calculatedTimeSelection !== timeSelection())
 }
 watch(form, markChanged, { flush: 'sync' })
 watch(departureMode, markChanged, { flush: 'sync' })
 watch(emptyTrip, () => { formRevision++ }, { flush: 'sync' })
-function syncEvents(events: EventResponse[] | undefined) {
+function syncEvents(events: EventResponse[] | undefined, recalculate = true) {
     if (!events) return
     const routingPoints = () => JSON.stringify(form.waypoints
         .filter(place => place?.eventId != null && place.position != null)
@@ -120,13 +135,21 @@ function syncEvents(events: EventResponse[] | undefined) {
         if (!represented.has(event.id)) form.waypoints.push(eventPlace(event))
     }
     suppressChanges = false
-    if (routingPoints() !== previous) markChanged()
+    if (routingPoints() !== previous) {
+        markChanged()
+        if (recalculate && props.autoCalculateEvents) {
+            eventRecalculationPending = true
+            void calculateForEvents()
+        }
+    }
 }
 watch(() => props.initialRequest, request => {
     applyInitialRequest(request)
-    syncEvents(props.events)
+    syncEvents(props.events, false)
+    calculatedTimeSelection = request ? timeSelection() : null
 }, { immediate: true })
-watch(() => props.events, syncEvents, { immediate: true, deep: true })
+watch(() => props.events, (events, previous) => syncEvents(events, previous !== undefined),
+    { immediate: true, deep: true })
 
 // Functions
 
@@ -241,20 +264,27 @@ function draftRequest(): RouteRequest | null {
         .filter((place): place is RoutePlace & { position: { lat: number; lng: number } } => place?.position != null)
         .map(place => ({ ...toPosition(place), eventId: place.eventId }))
     return {
-            origin: toPosition({ ...form.origin, position: form.origin.position }),
-            destination: toPosition({ ...form.destination, position: form.destination.position }),
-            waypoints,
-            routeTime: effectiveRouteTime,
-            timeMode: departureMode.value === 'ARRIVALTIME' ? 'ARRIVAL' : 'DEPARTURE',
-            mode: form.mode,
-            tractorId: tractorId.value ?? undefined,
-            semiTrailerId: semiTrailerId.value ?? undefined,
-            driverId: driverId.value ?? undefined,
-            emptyTrip: emptyTrip.value,
+        origin: toPosition({ ...form.origin, position: form.origin.position }),
+        destination: toPosition({ ...form.destination, position: form.destination.position }),
+        waypoints,
+        routeTime: effectiveRouteTime,
+        timeMode: departureMode.value === 'ARRIVALTIME' ? 'ARRIVAL' : 'DEPARTURE',
+        mode: form.mode,
+        tractorId: tractorId.value ?? undefined,
+        semiTrailerId: semiTrailerId.value ?? undefined,
+        driverId: driverId.value ?? undefined,
+        emptyTrip: emptyTrip.value,
     }
 }
 
-async function submit() {
+async function calculateForEvents() {
+    await nextTick()
+    if (unmounted || !eventRecalculationPending || isSubmitting.value) return
+    eventRecalculationPending = false
+    await submit(props.eventCalculationMode ?? props.onlyMode)
+}
+
+async function submit(onlyMode = props.onlyMode) {
     const draft = draftRequest()
     if (!draft || isSubmitting.value || props.disableCalculation || pendingEndpoints.origin || pendingEndpoints.destination) return
     if (form.waypoints.filter(place => place?.position).length > MAX_WAYPOINTS) {
@@ -268,16 +298,21 @@ async function submit() {
     try {
         const payload: RouteRequest = {
             ...draft,
-            mode: props.onlyMode ?? draft.mode,
+            mode: onlyMode ?? draft.mode,
             waypoints: draft.waypoints?.map(({ name, address, lat, lng }) => ({ name, address, lat, lng })),
         }
 
-        const response = await calculateRoute(payload, props.onlyMode)
+        const response = await calculateRoute(payload, onlyMode)
         if (revision !== formRevision) return
         if (!response.routes.length) throw new Error('Aucun itinéraire disponible.')
-        if (props.onlyMode && !response.routes.some(route => route.type === props.onlyMode)) {
+        if (onlyMode && !response.routes.some(route => route.type === onlyMode)) {
             throw new Error('La variante demandée est indisponible.')
         }
+        if (!props.editMode && (['FASTEST', 'CHEAPEST'] as const)
+            .some(mode => !response.routes.some(route => route.type === mode))) {
+            throw new Error('Les deux variantes d’itinéraire ne sont pas disponibles.')
+        }
+        calculatedTimeSelection = timeSelection()
         emit('route-calculated',
             {
                 response,
@@ -289,6 +324,7 @@ async function submit() {
             ? e.message : getApiErrorMessage(e, 'L’itinéraire n’a pas pu être calculé.'))
     } finally {
         isSubmitting.value = false
+        if (eventRecalculationPending) void calculateForEvents()
     }
 }
 
@@ -307,7 +343,8 @@ function toOffsetDateTime(value: string | null) {
         <!-- LOCATIONS -->
         <div class="relative grid gap-2" :style="{ gridTemplateRows: `repeat(${rowCount}, auto)` }">
             <div v-for="index in rowCount" :key="index - 1" class="flex items-center gap-2" :style="{ gridRow: index }">
-                <div class="min-w-0 flex-1" :class="isEventRow(index - 1) ? 'rounded-xl border-l-4 border-violet-300 bg-violet-50 p-1' : ''">
+                <div class="min-w-0 flex-1"
+                    :class="isEventRow(index - 1) ? 'rounded-xl border-l-4 border-violet-300 bg-violet-50 p-1' : ''">
                     <span v-if="isEventRow(index - 1)" class="px-2 text-xs font-medium text-violet-700">
                         Événement : {{ getRowValue(index - 1)?.eventLabel ?? getRowValue(index - 1)?.name }}
                     </span>
@@ -344,8 +381,8 @@ function toOffsetDateTime(value: string | null) {
             </div>
 
             <template v-for="index in rowCount - 1" :key="`swap-${index}`">
-                <button v-if="!isEventRow(index) && !isEventRow(index - 1)" type="button" @click="swapWithPrevious(index)"
-                    :style="{ gridRow: `${index} / span 2`, top: '50%' }"
+                <button v-if="!isEventRow(index) && !isEventRow(index - 1)" type="button"
+                    @click="swapWithPrevious(index)" :style="{ gridRow: `${index} / span 2`, top: '50%' }"
                     class="absolute right-11 z-10 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full border border-slate-300 bg-white text-slate-600 shadow-sm transition hover:border-slate-400 hover:bg-slate-50 hover:text-slate-900"
                     aria-label="Inverser avec le champ précédent" title="Inverser avec le champ précédent">
                     <ArrowUpDown :size="16" :stroke-width="2" aria-hidden="true" />
@@ -383,7 +420,8 @@ function toOffsetDateTime(value: string | null) {
         </div>
 
         <!-- BUTTON -->
-        <button @click="submit" :disabled="isSubmitting || disableCalculation || pendingEndpoints.origin || pendingEndpoints.destination"
+        <button v-if="!disableCalculation" @click="submit()"
+            :disabled="isSubmitting || pendingEndpoints.origin || pendingEndpoints.destination"
             class="w-full rounded-xl p-3 text-white transition disabled:cursor-not-allowed disabled:opacity-80"
             :class="isSubmitting ? 'bg-slate-700' : 'bg-slate-900 hover:bg-slate-800'">
             <span class="flex items-center justify-center gap-2">
@@ -396,9 +434,9 @@ function toOffsetDateTime(value: string | null) {
                 </svg>
 
                 <span>
-                    {{ isSubmitting ? 'Calcul en cours...' : editMode
+                    {{ isSubmitting ? 'Calcul en cours...' : editMode && !recalculationRequired
                         ? `Rechercher l’itinéraire le plus ${onlyMode === 'CHEAPEST' ? 'économique' : 'rapide'}`
-                        : "Calculer l'itinéraire" }}
+                        : "Calculer les itinéraires" }}
                 </span>
             </span>
         </button>

@@ -15,6 +15,7 @@ import PlanningRouteModal from '@/components/planning/PlanningRouteModal.vue'
 import type { RouteRequest, RouteResponse } from '@/models/route/Route'
 
 import { formatDurationSeconds } from "@/utils/formatters"
+import { routingPointsChanged } from '@/utils/routeAlternatives'
 
 
 const props = defineProps<{
@@ -31,14 +32,22 @@ const open = ref(true)
 const showAssignModal = ref(false)
 
 const routeRequest = ref<RouteRequest>()
+const routeDirty = ref(false)
+const disableCalculation = computed(() => !!routeRequest.value && !!props.routeResponse?.routes.length && !routeDirty.value)
 
 function getRouteSpecificities(type?: string): string {
     return type === "CHEAPEST" ? "Route la plus économique" : "Route la plus rapide"
 }
 const onRouteCalculated = (data: { response: RouteResponse, request: RouteRequest }) => {
     routeRequest.value = data.request
+    routeDirty.value = false
 
     emit('route-calculated', data)
+}
+
+function onFormChanged(draft: RouteRequest | null, pendingEndpoint: boolean, timeChanged: boolean) {
+    routeDirty.value = !draft || pendingEndpoint || !routeRequest.value
+        || routingPointsChanged(draft, routeRequest.value) || timeChanged
 }
 
 function selectRoute(index: number) {
@@ -55,11 +64,12 @@ function selectRoute(index: number) {
             <div class="h-full flex flex-col">
                 <div class="flex-1 overflow-y-auto p-4 space-y-6 custom-scrollbar">
                     <!-- FORM -->
-                    <RouteForm @route-calculated="onRouteCalculated" />
+                    <RouteForm :disable-calculation="disableCalculation" @changed="onFormChanged"
+                        @route-calculated="onRouteCalculated" />
 
                     <!-- RESULTS -->
                     <div v-if="routeResponse?.routes" class="space-y-3">
-                        <h2 class="text-xl font-bold text-slate-800">Itinéraire trouvé</h2>
+                        <h2 class="text-xl font-bold text-slate-800">Itinéraires trouvés</h2>
                         <p class="text-sm text-slate-500">Coûts carburant et péage hors taxes (HT)</p>
 
                         <div class="space-y-3">

@@ -77,13 +77,23 @@ pour autoriser cette unité en base. Aucune donnée existante n'est modifiée.
 - Supprimer un transport supprime aussi ses événements. Un tracteur, une semi-remorque, un paramètre de coût
   ou un point d’intérêt utilisé par au moins un événement ne peut pas être supprimé : l’API répond HTTP 409
   en indiquant le nombre d’événements concernés.
-- En création, les événements sont provisoires jusqu'à la validation du service. Le service et ses
-  événements sont enregistrés dans une même transaction. Un événement géolocalisé est rattaché au
+- En création et en modification, les nouveaux événements sont provisoires jusqu'à la validation.
+  Le service ou le trajet et ses événements sont enregistrés dans une même transaction.
+  Un événement géolocalisé est rattaché au
   trajet passant par son lieu ; un événement sans lieu est rattaché au premier trajet.
 - Dans le formulaire d'itinéraire, tous les événements sont affichés, y compris ceux sans lieu.
   Leur point de passage est verrouillé et inclus dans le calcul uniquement s'il est géolocalisé.
-  Les boutons permettent de modifier ou de supprimer l'événement ; pour un service existant,
-  les modifications du formulaire doivent être enregistrées avant de modifier un événement.
+  En création, l'ajout, la modification du lieu ou la suppression d'un événement géolocalisé
+  recalcule automatiquement les deux variantes si les lieux du trajet sont valides. En modification,
+  le recalcul automatique utilise uniquement le mode de l'itinéraire sélectionné ; l'autre variante
+  peut ensuite être recherchée manuellement. Sans lieu géolocalisé, aucun recalcul n'est déclenché.
+  Le bouton reste disponible si le calcul échoue. Les boutons permettent de modifier ou de supprimer
+  l'événement ; pour modifier un événement déjà enregistré, les autres modifications du formulaire
+  doivent d'abord être enregistrées.
+  Dans les formulaires de modification, une suppression confirmée reste provisoire jusqu'à
+  l'enregistrement du trajet ou du service, dans la même transaction ; annuler la modification
+  conserve l'événement. Un lieu supprimé nécessite un itinéraire recalculé avant l'enregistrement.
+  La suppression depuis le tiroir de détail reste immédiate.
   Les étapes ajoutées manuellement restent modifiables et supprimables.
 - Les tiroirs de détail du tracteur et de la semi-remorque affichent en lecture seule les
   événements qui leur sont assignés (`GET /api/events/tractors/{id}` et

@@ -13,7 +13,6 @@ import RouteForm from '@/components/maps/RouteForm.vue'
 import AssignEventModal from '@/components/transports/AssignEventModal.vue'
 
 import { createTransportFromRoute, updateTransportFromRoute } from '@/api/transportApi'
-import { deleteEvent } from '@/api/eventApi'
 import { getCustomers } from '@/api/customerApi'
 import { getDriver, getDrivers } from '@/api/driver/driverApi'
 import { getTractors } from '@/api/vehicle/tractorApi'
@@ -33,6 +32,7 @@ import type { EventResponse } from '@/models/Event'
 import { formatCurrency, formatDateTime, formatDistance, formatDurationSeconds } from '@/utils/formatters'
 import { formatVehicleRegistration } from '@/utils/vehicleUtils'
 import { missingRouteMode, routingPointsChanged } from '@/utils/routeAlternatives'
+import { toPendingEvents } from '@/utils/eventUtils'
 
 import {
     Building2,
@@ -69,32 +69,21 @@ const emit = defineEmits<{
 
 const notification = useNotification()
 const eventToDelete = ref<number | null>(null)
-const deletingEvent = ref(false)
 const showEventModal = ref(false)
 const eventToEdit = ref<EventResponse | null>(null)
 const draftEvents = ref<EventResponse[]>([])
+const deletedEventIds = ref<number[]>([])
 const hasOtherUnsavedChanges = ref(false)
 let nextDraftId = -1
-const formEvents = computed(() => props.editingTransport ? (props.events ?? []) : draftEvents.value)
+const formEvents = computed(() => props.editingTransport
+    ? [...(props.events ?? []).filter(event => !deletedEventIds.value.includes(event.id)), ...draftEvents.value]
+    : draftEvents.value)
 
-async function confirmDeleteEvent() {
-    if (eventToDelete.value == null || deletingEvent.value) return
-    if (!props.editingTransport) {
-        draftEvents.value = draftEvents.value.filter(event => event.id !== eventToDelete.value)
-        eventToDelete.value = null
-        return
-    }
-    deletingEvent.value = true
-    try {
-        await deleteEvent(eventToDelete.value)
-        eventToDelete.value = null
-        notification.success('Événement supprimé', 'L’événement a été supprimé.')
-        emit('saved')
-    } catch (error) {
-        notification.error('Suppression impossible', getApiErrorMessage(error, 'L’événement n’a pas pu être supprimé.'))
-    } finally {
-        deletingEvent.value = false
-    }
+function confirmDeleteEvent() {
+    if (eventToDelete.value == null) return
+    if (eventToDelete.value > 0) deletedEventIds.value.push(eventToDelete.value)
+    else draftEvents.value = draftEvents.value.filter(event => event.id !== eventToDelete.value)
+    eventToDelete.value = null
 }
 const mapRef = ref<InstanceType<typeof HereMap> | null>(null)
 const formSession = ref(0)
@@ -118,7 +107,8 @@ const selectedCustomerId = computed({
 const tractorId = ref<number | null>(null)
 const semiTrailerId = ref<number | null>(null)
 const emptyTrip = ref(false)
-const hasUnsavedChanges = computed(() => hasOtherUnsavedChanges.value
+const hasUnsavedChanges = computed(() => hasOtherUnsavedChanges.value || deletedEventIds.value.length > 0
+    || (!!props.editingTransport && draftEvents.value.length > 0)
     || (!!props.editingTransport && emptyTrip.value !== props.editingTransport.emptyTrip))
 const requiresRecalculation = computed(() => routeDirty.value || emptyTrip.value !== calculatedEmptyTrip.value)
 const revenue = ref<number | null>(null)
@@ -227,6 +217,8 @@ const fallbackRoute = computed<RouteDto | null>(() => {
 const displayedRoutes = computed(() => routeResponse.value?.routes.length
     ? routeResponse.value.routes : fallbackRoute.value ? [fallbackRoute.value] : [])
 const calculationMode = computed(() => missingRouteMode(requiresRecalculation.value ? [] : displayedRoutes.value))
+const disableCalculation = computed(() => props.editingTransport ? !calculationMode.value
+    : !requiresRecalculation.value && !!routeResponse.value?.routes.length)
 const effectiveRoute = computed<RouteDto | null>(() => requiresRecalculation.value ? null
     : displayedRoutes.value[selectedRouteIndex.value] ?? null)
 function isStoredRoute(route: RouteDto | null): boolean {
@@ -317,16 +309,18 @@ function handleRouteCalculated(data: { response: RouteResponse; request: RouteRe
     }
 }
 
-function handleFormChanged(draft: RouteRequest | null, pendingEndpoint: boolean) {
+function handleFormChanged(draft: RouteRequest | null, pendingEndpoint: boolean, timeChanged: boolean) {
     if (props.editingTransport) hasOtherUnsavedChanges.value = true
-    if (!props.editingTransport || !draft) {
-        if (draft) routeRequest.value = draft
+    if (!draft) {
         routeDirty.value = true
         return
     }
     const reference = calculatedRequest.value ?? initialFormRequest.value
-    routeRequest.value = draft
+    routeRequest.value = !props.editingTransport && reference && !timeChanged
+        ? { ...draft, routeTime: reference.routeTime, timeMode: reference.timeMode }
+        : draft
     routeDirty.value = pendingEndpoint || !reference || routingPointsChanged(draft, reference)
+        || (!props.editingTransport && timeChanged)
 }
 
 function selectRoute(index: number) {
@@ -505,22 +499,11 @@ async function saveRoute() {
         if (props.editingTransport && !isStoredRoute(savedRoute)) {
             request.replan = true
         }
-        if (!props.editingTransport && draftEvents.value.length) {
-            request.events = draftEvents.value.map(event => {
-                const assignedTractor = event.tractorId != null
-                const assignedVehicle = assignedTractor ? tractorId.value : semiTrailerId.value
-                if (assignedVehicle == null) {
-                    throw new Error('Un événement est associé à un véhicule qui n’est plus sélectionné.')
-                }
-                return {
-                    clientId: event.id,
-                    costParameterId: event.costParameterId,
-                    pointOfInterestId: event.pointOfInterestId,
-                    tractorId: assignedTractor ? assignedVehicle : null,
-                    semiTrailerId: assignedTractor ? null : assignedVehicle,
-                    durationMinutes: event.durationMinutes,
-                }
-            })
+        if (props.editingTransport && deletedEventIds.value.length) {
+            request.deletedEventIds = [...deletedEventIds.value]
+        }
+        if (draftEvents.value.length) {
+            request.events = toPendingEvents(draftEvents.value, tractorId.value, semiTrailerId.value)
         }
 
         if (props.editingTransport) {
@@ -542,6 +525,7 @@ async function saveRoute() {
 
 function openForm() {
     draftEvents.value = []
+    deletedEventIds.value = []
     nextDraftId = -1
     eventToEdit.value = null
     showEventModal.value = false
@@ -552,7 +536,7 @@ function openForm() {
 }
 
 const eventTransport = computed(() => {
-    if (props.editingTransport) {
+    if (props.editingTransport && eventToEdit.value && eventToEdit.value.id > 0) {
         const transport = props.editingTransport
         const route = transport.routes.find(item => item.routeId === eventToEdit.value?.routeId) ?? transport.routes[0]
         if (!route) return null
@@ -571,7 +555,7 @@ const eventTransport = computed(() => {
 })
 
 function openEvent(id?: number) {
-    if (props.editingTransport && hasUnsavedChanges.value) {
+    if (props.editingTransport && id != null && id > 0 && hasUnsavedChanges.value) {
         notification.error('Modification impossible', 'Enregistrez les modifications du service avant de modifier un événement.')
         return
     }
@@ -767,8 +751,11 @@ onMounted(async () => {
                                     v-model:tractor-id="tractorId" v-model:semi-trailer-id="semiTrailerId"
                                     v-model:driver-id="driverId" v-model:empty-trip="emptyTrip" removable-events
                                     :edit-mode="!!editingTransport"
+                                    :recalculation-required="requiresRecalculation"
+                                    auto-calculate-events
+                                    :event-calculation-mode="editingTransport ? displayedRoutes[selectedRouteIndex]?.type ?? initialFormRequest?.mode : undefined"
                                     :only-mode="editingTransport ? calculationMode ?? undefined : undefined"
-                                    :disable-calculation="!!editingTransport && !calculationMode"
+                                    :disable-calculation="disableCalculation"
                                     @remove-event="eventToDelete = $event" @edit-event="openEvent($event)"
                                     @changed="handleFormChanged" @route-calculated="handleRouteCalculated" />
                                 <p v-if="requiresRecalculation" class="mt-3 text-xs text-amber-700" role="status">
@@ -895,9 +882,7 @@ onMounted(async () => {
 
                     <button type="button"
                         class="inline-flex items-center gap-2 rounded-xl border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
-                        :disabled="isSaving || !eventTransport || (tractorId === null && semiTrailerId === null)
-                            || (!!editingTransport && hasUnsavedChanges)"
-                        :title="editingTransport && hasUnsavedChanges ? 'Enregistrez les modifications du service avant d’assigner un événement.' : undefined"
+                        :disabled="isSaving || !eventTransport || (tractorId === null && semiTrailerId === null)"
                         @click="openEvent()">
                         <CalendarPlus class="h-4 w-4" /> Assigner un événement
                     </button>
@@ -914,11 +899,11 @@ onMounted(async () => {
 
         </div>
     </component>
-    <ConfirmDeleteModal :show="eventToDelete !== null" :loading="deletingEvent" title="Supprimer l’événement" :message="editingTransport
-        ? 'Supprimer cet événement ? Si un lieu est associé, le trajet sera recalculé. Les modifications non enregistrées seront remplacées.'
-        : 'Supprimer cet événement provisoire ?'" @close="!deletingEvent && (eventToDelete = null)"
+    <ConfirmDeleteModal :show="eventToDelete !== null" title="Supprimer l’événement" :message="editingTransport
+        ? 'Supprimer cet événement ? La suppression sera enregistrée avec les modifications du service.'
+        : 'Supprimer cet événement provisoire ?'" @close="eventToDelete = null"
         @confirm="confirmDeleteEvent" />
-    <AssignEventModal :show="showEventModal" :transport="eventTransport" :event="eventToEdit" :draft="!editingTransport"
+    <AssignEventModal :show="showEventModal" :transport="eventTransport" :event="eventToEdit" :draft="!editingTransport || !eventToEdit || eventToEdit.id < 0"
         @draft-saved="saveDraftEvent" @saved="emit('saved')" @close="showEventModal = false; eventToEdit = null" />
     <TractorModal :show="showCreateTractor" @close="showCreateTractor = false" @created="onTractorCreated" />
     <SemiTrailerModal :show="showCreateSemiTrailer" @close="showCreateSemiTrailer = false"

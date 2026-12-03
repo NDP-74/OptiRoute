@@ -1,5 +1,4 @@
 import type { RouteDto, RouteWaypoint } from '@/models/route/Route'
-import type { Position } from '@/models/route/Position'
 import type { PendingEventRequest } from '@/models/Event'
 
 export interface TimeWindows {
@@ -48,6 +47,7 @@ export interface CreateTransportFromRouteRequest {
     selectedRoute: RouteDto
     events?: PendingEventRequest[]
     replan?: boolean
+    deletedEventIds?: number[]
 }
 
 export interface RouteSegmentRequest {
@@ -69,9 +69,11 @@ export interface RouteSegmentRequest {
     destinationLat: number
     destinationLng: number
 
-    waypoints: Position[]
+    waypoints: RouteWaypoint[]
     selectedRoute: RouteDto
     replaceRoute?: boolean
+    deletedEventIds?: number[]
+    events?: PendingEventRequest[]
 }
 
 export interface ServiceInfoRequest {
