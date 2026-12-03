@@ -5,6 +5,7 @@ import { createCostParameter, updateCostParameter } from "@/api/cost/costParamet
 import { getApiErrorMessage } from "@/api/utils"
 
 import type { CostParameter, CostParameterFormData, CreateCostParameterRequest } from "@/models/cost/CostParameter"
+import type { CostParameterAssignmentType } from "@/types/CostParameterType"
 import { createEmptyCostParameterForm } from "@/utils/costParameterUtils"
 
 import AppModal from "@/components/ui/AppModal.vue"
@@ -18,11 +19,12 @@ const loading = ref(false)
 const props = defineProps<{
     show: boolean
     costParameter?: CostParameter | null
+    initialAssignmentType?: CostParameterAssignmentType
 }>()
 
 const emit = defineEmits<{
     close: []
-    created: []
+    created: [costParameter: CostParameter]
     updated: []
 }>()
 
@@ -41,6 +43,7 @@ const syncForm = () => {
         } satisfies CostParameterFormData)
     } else {
         Object.assign(form, createEmptyCostParameterForm())
+        if (props.initialAssignmentType) form.assignmentType = props.initialAssignmentType
     }
 }
 
@@ -73,13 +76,13 @@ const submitCostParameter = async () => {
             )
             emit("updated")
         } else {
-            await createCostParameter(payload)
+            const { data: costParameter } = await createCostParameter(payload)
 
             notification.success(
                 "Coût créé",
                 `Le coût « ${payload.label} » a bien été ajouté.`,
             )
-            emit("created")
+            emit("created", costParameter)
         }
     } catch (error: unknown) {
         const action = props.costParameter ? "Modification" : "Création"

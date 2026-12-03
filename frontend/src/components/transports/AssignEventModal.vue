@@ -2,6 +2,8 @@
 import { computed, ref, watch } from 'vue'
 
 import AppModal from '@/components/ui/AppModal.vue'
+import CreateSelect from '@/components/ui/CreateSelect.vue'
+import CostParameterModal from '@/components/cost/CostParameterModal.vue'
 
 import { getCostParameters } from '@/api/cost/costParameterApi'
 import { getPointsOfInterest } from '@/api/pointOfInterestApi'
@@ -9,7 +11,7 @@ import { createEvent, updateEvent } from '@/api/eventApi'
 import { getApiErrorMessage } from '@/api/utils'
 import { useNotification } from '@/composables/useNotification'
 
-import type { CostParameterLight } from '@/models/cost/CostParameter'
+import type { CostParameter, CostParameterLight } from '@/models/cost/CostParameter'
 import type { EventResponse } from '@/models/Event'
 import type { PointOfInterest } from '@/models/PointOfInterest'
 import type { TransportDetail } from '@/models/transport/TransportDetail'
@@ -40,9 +42,13 @@ const target = ref<'tractor' | 'semiTrailer'>('tractor')
 
 const loading = ref(false)
 const saving = ref(false)
+const showCreateCostParameter = ref(false)
 
 const hasTractor = computed(() => props.transport?.tractorId != null)
 const hasSemiTrailer = computed(() => props.transport?.semiTrailerId != null)
+const costParameterOptions = computed(() =>
+    costParameters.value.map(parameter => ({ value: parameter.id, label: parameter.label }))
+)
 
 const canSubmit = computed(() =>
     costParameterId.value !== null
@@ -50,7 +56,10 @@ const canSubmit = computed(() =>
 )
 
 watch(() => [props.show, props.event] as const, async ([visible, event]) => {
-    if (!visible) return
+    if (!visible) {
+        showCreateCostParameter.value = false
+        return
+    }
 
     costParameterId.value = event?.costParameterId ?? null
     pointOfInterestId.value = event?.pointOfInterestId ?? null
@@ -76,6 +85,19 @@ watch(() => [props.show, props.event] as const, async ([visible, event]) => {
         loading.value = false
     }
 }, { immediate: true })
+
+const onCostParameterCreated = (parameter: CostParameter) => {
+    showCreateCostParameter.value = false
+    if (parameter.assignmentType !== 'MANUAL' || !parameter.active) {
+        notification.warning(
+            'Coût non sélectionné',
+            'Seuls les coûts actifs rattachés à un événement peuvent être sélectionnés.'
+        )
+        return
+    }
+    costParameters.value.push(parameter)
+    costParameterId.value = parameter.id
+}
 
 const submit = async () => {
     if (!props.transport || !canSubmit.value || costParameterId.value === null) return
@@ -138,12 +160,9 @@ const selectClass = 'w-full rounded-xl border border-slate-200 bg-white px-3 py-
         <form class="space-y-4" @submit.prevent="submit">
             <div>
                 <label class="mb-1 block text-sm font-medium text-slate-700">Paramètre de coût</label>
-                <select v-model="costParameterId" :disabled="loading || saving" :class="selectClass" required>
-                    <option :value="null" disabled>Sélectionner un paramètre</option>
-                    <option v-for="parameter in costParameters" :key="parameter.id" :value="parameter.id">
-                        {{ parameter.label }}
-                    </option>
-                </select>
+                <CreateSelect v-model="costParameterId" :options="costParameterOptions" :disabled="loading || saving"
+                    label="Paramètre de coût" placeholder="Sélectionner un paramètre" create-label="Nouveau coût"
+                    @create="showCreateCostParameter = true" />
                 <p v-if="!loading && costParameters.length === 0" class="mt-1 text-xs text-slate-500">
                     Aucun paramètre d’assignation manuelle disponible.
                 </p>
@@ -208,4 +227,6 @@ const selectClass = 'w-full rounded-xl border border-slate-200 bg-white px-3 py-
             </div>
         </form>
     </AppModal>
+    <CostParameterModal :show="showCreateCostParameter" initial-assignment-type="MANUAL"
+        @close="showCreateCostParameter = false" @created="onCostParameterCreated" />
 </template>

@@ -65,6 +65,9 @@ pour autoriser cette unité en base. Aucune donnée existante n'est modifiée.
 - Il n'est compté que si un **événement** (`Event`) l'utilise, et uniquement sur **le trajet de cet événement**.
 - Un événement exige obligatoirement : un paramètre `MANUAL`, un trajet (via le transport), et un seul véhicule
   (tracteur **ou** semi-remorque) appartenant à ce trajet. Un point d'intérêt est optionnel.
+- Dans la modale d'assignation, un coût peut être créé depuis le sélecteur avec le mode `MANUAL`
+  présélectionné. S'il est actif et reste en mode `MANUAL`, il est automatiquement sélectionné.
+  Le coût est enregistré immédiatement, même si l'événement est ensuite annulé.
 - Sans événement rattaché à un trajet, un paramètre `MANUAL` ne doit avoir aucun impact sur ce trajet.
 - Un événement peut être supprimé depuis le détail du transport, après confirmation.
   `DELETE /api/events/{id}` supprime l'événement et recalcule l'itinéraire si l'événement
