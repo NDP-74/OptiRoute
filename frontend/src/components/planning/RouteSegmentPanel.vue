@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, onActivated, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onActivated, onMounted, ref, toRaw, watch } from 'vue'
 import { AlertTriangle, CalendarPlus, Clock, Fuel, MapPinned, PackageX, Receipt, Truck, User } from 'lucide-vue-next'
 
 import HereMap from '@/components/maps/HereMap.vue'
@@ -29,6 +29,7 @@ import type { EventResponse } from '@/models/Event'
 import { formatCurrency, formatDateTime, formatDistance, formatDurationSeconds } from '@/utils/formatters'
 import { segmentWarnings } from '@/utils/segmentConsistency'
 import { formatVehicleRegistration } from '@/utils/vehicleUtils'
+import { missingRouteMode, routingPointsChanged } from '@/utils/routeAlternatives'
 
 const props = defineProps<{
     transport: TransportDetail
@@ -162,30 +163,32 @@ function editEvent(id: number) {
     showEventModal.value = true
 }
 
-function findRouteCost(route: TransportRouteDetail, label: string): number {
-    return route.costs.vehicle.costs.find(cost => cost.label === label)?.amount ?? 0
-}
-
 // Itinéraire enregistré, réutilisé tant que rien n'impose un nouveau calcul (ex. simple changement de chauffeur)
 const storedRoute = computed<RouteDto | null>(() => {
     const route = segment.value
     if (!route || route.distanceMeters == null || route.durationSeconds == null) return null
 
-    const fuelCost = findRouteCost(route, 'Carburant')
-    const tollCost = findRouteCost(route, 'Péages')
     return {
         type: route.routeType ?? undefined,
         duration: route.durationSeconds,
         baseDuration: route.durationSeconds,
         distanceMeters: route.distanceMeters,
         polyline: route.polyline ?? undefined,
-        costs: { fuelCost, tollCost, totalCost: fuelCost + tollCost },
+        costs: route.routingCosts,
     }
 })
 
+const displayedRoutes = computed(() => {
+    if (routeResponse.value?.routes.length) return routeResponse.value.routes
+    return storedRoute.value ? [storedRoute.value] : []
+})
+const requiresRecalculation = computed(() => dirty.value
+    || (calculatedRequest.value != null && emptyTrip.value !== calculatedRequest.value.emptyTrip))
+const calculationMode = computed(() => missingRouteMode(requiresRecalculation.value ? [] : displayedRoutes.value))
+
 const effectiveRoute = computed<RouteDto | null>(() => {
-    if (dirty.value) return null
-    return routeResponse.value?.routes[selectedRouteIndex.value] ?? storedRoute.value
+    if (requiresRecalculation.value) return null
+    return displayedRoutes.value[selectedRouteIndex.value] ?? null
 })
 
 const plannedTimes = computed(() => {
@@ -315,13 +318,14 @@ async function applyDriverVehicles() {
 }
 
 function handleRouteCalculated(data: { response: RouteResponse; request: RouteRequest }) {
+    const previousRoutes = requiresRecalculation.value ? [] : displayedRoutes.value
+    const previousIndex = selectedRouteIndex.value
+    const routes = [...previousRoutes, ...data.response.routes]
     routeRequest.value = data.request
     calculatedRequest.value = data.request
-    routeResponse.value = data.response
-    const index = data.response.routes.findIndex(route => route.type === segment.value?.routeType)
-    selectedRouteIndex.value = index < 0 ? 0 : index
+    routeResponse.value = { routes }
+    selectedRouteIndex.value = previousRoutes.length ? previousIndex : 0
     dirty.value = false
-    const routes = data.response.routes
     mapRef.value?.displayRoutes(routes, routes[selectedRouteIndex.value])
     mapRef.value?.setMarkers(data.request.origin, data.request.destination, data.request.waypoints)
 }
@@ -334,13 +338,11 @@ function handleFormChanged(draft: RouteRequest | null, pendingEndpoint: boolean)
     }
     routeRequest.value = draft
     const reference = calculatedRequest.value
-    dirty.value = pendingEndpoint || !reference
-        || draft.origin.lat !== reference.origin.lat || draft.origin.lng !== reference.origin.lng
-        || draft.destination.lat !== reference.destination.lat || draft.destination.lng !== reference.destination.lng
+    dirty.value = pendingEndpoint || !reference || routingPointsChanged(draft, reference)
 }
 
 function selectRoute(index: number) {
-    const routes = routeResponse.value?.routes
+    const routes = displayedRoutes.value
     if (!routes?.[index]) return
     selectedRouteIndex.value = index
     mapRef.value?.displayRoutes(routes, routes[index])
@@ -380,6 +382,7 @@ async function save() {
                 .filter(point => point.eventId == null)
                 .map(({ lat, lng, name, address }) => ({ lat, lng, name, address })),
             selectedRoute: route,
+            replaceRoute: !storedRoute.value || toRaw(route) !== toRaw(storedRoute.value),
         })
         notification.success('Trajet mis à jour', 'Seul ce trajet a été modifié.')
         emit('saved')
@@ -441,21 +444,23 @@ async function save() {
                             :events="events"
                             v-model:tractor-id="tractorId" v-model:semi-trailer-id="semiTrailerId"
                             v-model:driver-id="driverId" v-model:empty-trip="emptyTrip"
-                            :disable-calculation="!dirty"
+                            edit-mode :only-mode="calculationMode ?? undefined"
+                            :disable-calculation="!calculationMode"
                             @changed="handleFormChanged" @route-calculated="handleRouteCalculated"
                             @edit-event="editEvent"
                             @remove-event="eventToDelete = $event" />
-                        <p v-if="dirty" class="mt-3 text-xs text-amber-700" role="status">
+                        <p v-if="requiresRecalculation" class="mt-3 text-xs text-amber-700" role="status">
                             Recalculez l’itinéraire pour prendre en compte vos modifications.
                         </p>
                     </div>
-                    <div v-if="!dirty && routeResponse?.routes?.length" class="mt-4 space-y-2">
-                        <button v-for="(route, index) in routeResponse.routes" :key="index" type="button"
+                    <div v-if="!requiresRecalculation && displayedRoutes.length" class="mt-4 space-y-2">
+                        <button v-for="(route, index) in displayedRoutes" :key="index" type="button"
                             class="w-full rounded-xl border p-3 text-left transition"
                             :class="index === selectedRouteIndex ? 'border-blue-500 bg-blue-50' : 'border-slate-200 hover:bg-slate-50'"
                             @click="selectRoute(index)">
                             <span class="rounded-md bg-emerald-100 px-2 py-1 text-xs font-semibold text-emerald-700">
-                                {{ route.type === 'CHEAPEST' ? 'Route la plus économique' : 'Route la plus rapide' }}
+                                {{ route.type === 'CHEAPEST' ? 'Route la plus économique'
+                                    : route.type === 'FASTEST' ? 'Route la plus rapide' : 'Itinéraire enregistré' }}
                             </span>
                             <div class="mt-2 flex items-center justify-between gap-3">
                                 <span class="font-semibold">{{ formatCurrency(route.costs.totalCost) }}</span>

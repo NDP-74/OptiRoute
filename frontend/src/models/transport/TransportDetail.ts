@@ -1,6 +1,7 @@
 import type { TransportStatus } from "@/types/planningType"
 import type { ServiceTiming } from "./TransportRequest"
 import type { Position } from "@/models/route/Position"
+import type { RouteCostDetailsDto } from "@/models/route/Route"
 
 export interface TransportCostItem {
     label: string;
@@ -43,6 +44,7 @@ export interface TransportRouteDetail {
     arrivalStart: string | null;
     waypoints: Position[];
     costs: TransportCosts;
+    routingCosts: RouteCostDetailsDto;
     revenue: number;
 }
 
@@ -88,6 +90,7 @@ export interface TransportDetail {
     arrivalStart: string | null;
 
     costs: TransportCosts;
+    routingCosts: RouteCostDetailsDto;
     revenue: number;
     serviceTiming: ServiceTiming;
     waypoints: Position[];

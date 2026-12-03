@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, ref, toRaw, watch } from 'vue'
 
 import AppModal from '@/components/ui/AppModal.vue'
 import ConfirmDeleteModal from '@/components/ui/ConfirmDeleteModal.vue'
@@ -13,7 +13,6 @@ import RouteForm from '@/components/maps/RouteForm.vue'
 import AssignEventModal from '@/components/transports/AssignEventModal.vue'
 
 import { createTransportFromRoute, updateTransportFromRoute } from '@/api/transportApi'
-import { calculateRoute } from '@/api/here/mapsApi'
 import { deleteEvent } from '@/api/eventApi'
 import { getCustomers } from '@/api/customerApi'
 import { getDriver, getDrivers } from '@/api/driver/driverApi'
@@ -27,23 +26,22 @@ import type { DriverSummary } from '@/models/driver/Driver'
 import type { TractorSummary } from '@/models/vehicle/Tractor'
 import type { SemiTrailerSummary } from '@/models/vehicle/SemiTrailer'
 import type { RouteDto, RouteRequest, RouteResponse, RouteWaypoint } from '@/models/route/Route'
-import type { CreateTransportFromRouteRequest, TimeWindows } from '@/models/transport/TransportRequest'
+import type { CreateTransportFromRouteRequest } from '@/models/transport/TransportRequest'
 import type { TransportDetail } from '@/models/transport/TransportDetail'
 import type { EventResponse } from '@/models/Event'
 
-import { formatCurrency, formatDateTime, formatDistance, formatDurationSeconds, formatParisDateTimeLocal, parisDateTimeLocalToIso } from '@/utils/formatters'
+import { formatCurrency, formatDateTime, formatDistance, formatDurationSeconds } from '@/utils/formatters'
 import { formatVehicleRegistration } from '@/utils/vehicleUtils'
+import { missingRouteMode, routingPointsChanged } from '@/utils/routeAlternatives'
 
 import {
     Building2,
-    CalendarClock,
     CalendarPlus,
     Clock,
     Fuel,
     ListChecks,
     MapPinned,
     PackageX,
-    Route as RouteIcon,
     Truck,
     User,
     Wallet,
@@ -75,7 +73,7 @@ const deletingEvent = ref(false)
 const showEventModal = ref(false)
 const eventToEdit = ref<EventResponse | null>(null)
 const draftEvents = ref<EventResponse[]>([])
-const hasUnsavedChanges = ref(false)
+const hasOtherUnsavedChanges = ref(false)
 let nextDraftId = -1
 const formEvents = computed(() => props.editingTransport ? (props.events ?? []) : draftEvents.value)
 
@@ -99,30 +97,14 @@ async function confirmDeleteEvent() {
     }
 }
 const mapRef = ref<InstanceType<typeof HereMap> | null>(null)
-const isDashdocSimulationEnabled = ref(false)
 const formSession = ref(0)
-const modeStates = reactive({
-    manual: { request: null as RouteRequest | null, response: null as RouteResponse | null, selectedIndex: 0, dirty: false },
-    dashdoc: { request: null as RouteRequest | null, response: null as RouteResponse | null, selectedIndex: 0, dirty: false },
-})
-type EntryMode = keyof typeof modeStates
-const entryModes = ['manual', 'dashdoc'] as const
-const activeMode = computed<EntryMode>(() => isDashdocSimulationEnabled.value ? 'dashdoc' : 'manual')
-const activeState = computed(() => modeStates[activeMode.value])
-const routeResponse = computed({
-    get: () => activeState.value.response,
-    set: value => { activeState.value.response = value },
-})
-const routeRequest = computed({
-    get: () => activeState.value.request,
-    set: value => { activeState.value.request = value },
-})
-const selectedRouteIndex = computed({
-    get: () => activeState.value.selectedIndex,
-    set: value => { activeState.value.selectedIndex = value },
-})
+const routeResponse = ref<RouteResponse | null>(null)
+const routeRequest = ref<RouteRequest | null>(null)
+const selectedRouteIndex = ref(0)
+const routeDirty = ref(false)
+const calculatedEmptyTrip = ref(false)
 const initialFormRequest = ref<RouteRequest | null>(null)
-const calculatedRequests = reactive<Record<EntryMode, RouteRequest | null>>({ manual: null, dashdoc: null })
+const calculatedRequest = ref<RouteRequest | null>(null)
 const driverId = ref<number>()
 const customerId = ref<number>()
 const selectedDriverId = computed({
@@ -136,6 +118,9 @@ const selectedCustomerId = computed({
 const tractorId = ref<number | null>(null)
 const semiTrailerId = ref<number | null>(null)
 const emptyTrip = ref(false)
+const hasUnsavedChanges = computed(() => hasOtherUnsavedChanges.value
+    || (!!props.editingTransport && emptyTrip.value !== props.editingTransport.emptyTrip))
+const requiresRecalculation = computed(() => routeDirty.value || emptyTrip.value !== calculatedEmptyTrip.value)
 const revenue = ref<number | null>(null)
 const drivers = ref<DriverSummary[]>([])
 const customers = ref<CustomerSummary[]>([])
@@ -197,31 +182,6 @@ function onCustomerCreated(customer: CustomerSummary) {
 const isSaving = ref(false)
 const loadingDurationMinutes = ref<number | ''>('')
 const unloadingDurationMinutes = ref<number | ''>('')
-const windowFields = [
-    { key: 'departureStart', label: 'Départ minimal' },
-    { key: 'departureEnd', label: 'Départ maximal' },
-    { key: 'arrivalStart', label: 'Arrivée minimale' },
-    { key: 'arrivalEnd', label: 'Arrivée maximale' },
-] as const
-const serviceWindows = reactive({ departureStart: '', departureEnd: '', arrivalStart: '', arrivalEnd: '' })
-const simulationTiming = computed(() => ({
-    routeTime: serviceWindows.departureStart
-        ? parisDateTimeLocalToIso(serviceWindows.departureStart)
-        : serviceWindows.arrivalStart ? parisDateTimeLocalToIso(serviceWindows.arrivalStart) : undefined,
-    timeMode: !serviceWindows.departureStart && serviceWindows.arrivalStart ? 'ARRIVAL' as const : 'DEPARTURE' as const,
-}))
-
-// Les fenêtres horaires sont saisies et affichées en heure de Paris (fuseau métier), quel que soit le navigateur
-function localDate(value?: string | null): string {
-    if (!value || Number.isNaN(new Date(value).getTime())) return ''
-    return formatParisDateTimeLocal(value)
-}
-
-function serializeWindows(values: typeof serviceWindows): TimeWindows {
-    return Object.fromEntries(windowFields.map(({ key }) => [key, values[key] ? parisDateTimeLocalToIso(values[key]) : null]))
-}
-
-const selectedRoute = computed(() => routeResponse.value?.routes[selectedRouteIndex.value])
 
 // Segments du service en cours de modification : la modification porte sur le service entier
 const editingRoutes = computed(() => props.editingTransport?.routes ?? [])
@@ -229,10 +189,6 @@ const editingRoutes = computed(() => props.editingTransport?.routes ?? [])
 function sumOf(values: (number | null | undefined)[]): number | null {
     if (values.some(value => value == null)) return null
     return values.reduce<number>((total, value) => total + (value ?? 0), 0)
-}
-
-function findRouteCost(costs: TransportDetail['costs'], label: string): number {
-    return costs.vehicle.costs.find(cost => cost.label === label)?.amount ?? 0
 }
 
 function servicePolyline(transport: TransportDetail): string | null {
@@ -253,12 +209,13 @@ const fallbackRoute = computed<RouteDto | null>(() => {
         return null
     }
 
-    const routeCosts = routes.length ? routes.map(route => route.costs) : [transport.costs]
-    const fuelCost = routeCosts.reduce((total, costs) => total + findRouteCost(costs, 'Carburant'), 0)
-    const tollCost = routeCosts.reduce((total, costs) => total + findRouteCost(costs, 'Péages'), 0)
+    const routeCosts = routes.length ? routes.map(route => route.routingCosts) : [transport.routingCosts]
+    const fuelCost = routeCosts.reduce((total, costs) => total + costs.fuelCost, 0)
+    const tollCost = routeCosts.reduce((total, costs) => total + costs.tollCost, 0)
 
     return {
-        type: transport.routeType ?? undefined,
+        type: routes.length && !routes.every(route => route.routeType === routes[0]?.routeType)
+            ? undefined : transport.routeType ?? undefined,
         duration,
         baseDuration: duration,
         distanceMeters,
@@ -267,9 +224,14 @@ const fallbackRoute = computed<RouteDto | null>(() => {
     }
 })
 
-const effectiveRoute = computed<RouteDto | null>(() => activeState.value.dirty ? null
-    : selectedRoute.value ?? (props.editingTransport && activeMode.value === initialEditingMode.value ? fallbackRoute.value : null))
-const initialEditingMode = ref<EntryMode>('manual')
+const displayedRoutes = computed(() => routeResponse.value?.routes.length
+    ? routeResponse.value.routes : fallbackRoute.value ? [fallbackRoute.value] : [])
+const calculationMode = computed(() => missingRouteMode(requiresRecalculation.value ? [] : displayedRoutes.value))
+const effectiveRoute = computed<RouteDto | null>(() => requiresRecalculation.value ? null
+    : displayedRoutes.value[selectedRouteIndex.value] ?? null)
+function isStoredRoute(route: RouteDto | null): boolean {
+    return !!route && !!fallbackRoute.value && toRaw(route) === toRaw(fallbackRoute.value)
+}
 
 const transportTitle = computed(() => {
     const customerName = customers.value.find(customer => customer.id === customerId.value)?.name?.trim()
@@ -289,7 +251,7 @@ const transportTitle = computed(() => {
 
 // Tant que l'estimation existante est utilisée, on affiche les horaires réellement planifiés (coupures de nuit comprises)
 const storedSchedule = computed(() => {
-    if (!props.editingTransport || !effectiveRoute.value || effectiveRoute.value !== fallbackRoute.value) return null
+    if (!props.editingTransport || !isStoredRoute(effectiveRoute.value)) return null
 
     const routes = editingRoutes.value
     const start = routes[0]?.departureStart ?? props.editingTransport.departureStart ?? null
@@ -337,40 +299,38 @@ function close() {
     if (!isSaving.value) emit('close')
 }
 
-function handleRouteCalculated(data: { response: RouteResponse; request: RouteRequest }, mode: EntryMode = activeMode.value) {
-    if (props.editingTransport) hasUnsavedChanges.value = true
-    const state = modeStates[mode]
-    state.request = data.request
-    state.response = data.response
-    state.selectedIndex = 0
-    state.dirty = false
-    calculatedRequests[mode] = structuredCloneRoute(data.request)
-    if (mode !== activeMode.value) return
+function handleRouteCalculated(data: { response: RouteResponse; request: RouteRequest }) {
+    if (props.editingTransport) hasOtherUnsavedChanges.value = true
+    const previousRoutes = props.editingTransport && !requiresRecalculation.value ? displayedRoutes.value : []
+    const previousIndex = selectedRouteIndex.value
+    const routes = [...previousRoutes, ...data.response.routes]
+    routeRequest.value = data.request
+    routeResponse.value = { routes }
+    selectedRouteIndex.value = previousRoutes.length ? previousIndex : 0
+    routeDirty.value = false
+    calculatedEmptyTrip.value = data.request.emptyTrip
+    calculatedRequest.value = structuredCloneRoute(data.request)
 
-    const routes = data.response.routes ?? []
     if (routes.length > 0) {
-        mapRef.value?.displayRoutes(routes, routes[0])
+        mapRef.value?.displayRoutes(routes, routes[selectedRouteIndex.value])
         mapRef.value?.setMarkers(data.request.origin, data.request.destination, data.request.waypoints)
     }
 }
 
-function handleFormChanged(draft: RouteRequest | null, pendingEndpoint: boolean, mode: EntryMode) {
-    if (props.editingTransport) hasUnsavedChanges.value = true
-    const state = modeStates[mode]
+function handleFormChanged(draft: RouteRequest | null, pendingEndpoint: boolean) {
+    if (props.editingTransport) hasOtherUnsavedChanges.value = true
     if (!props.editingTransport || !draft) {
-        if (draft) state.request = draft
-        state.dirty = true
+        if (draft) routeRequest.value = draft
+        routeDirty.value = true
         return
     }
-    const reference = calculatedRequests[mode] ?? initialFormRequest.value
-    state.request = draft
-    state.dirty = pendingEndpoint || !reference
-        || draft.origin.lat !== reference.origin.lat || draft.origin.lng !== reference.origin.lng
-        || draft.destination.lat !== reference.destination.lat || draft.destination.lng !== reference.destination.lng
+    const reference = calculatedRequest.value ?? initialFormRequest.value
+    routeRequest.value = draft
+    routeDirty.value = pendingEndpoint || !reference || routingPointsChanged(draft, reference)
 }
 
 function selectRoute(index: number) {
-    const routes = routeResponse.value?.routes
+    const routes = displayedRoutes.value
     if (!routes?.[index]) return
 
     selectedRouteIndex.value = index
@@ -439,17 +399,9 @@ function serviceRevenue(transport: TransportDetail): number | null {
 }
 
 async function initializeFromProps() {
-    for (const mode of entryModes) {
-        modeStates[mode] = { request: null, response: null, selectedIndex: 0, dirty: false }
-    }
+    routeDirty.value = false
     loadingDurationMinutes.value = props.editingTransport?.serviceTiming?.loadingDurationMinutes ?? ''
     unloadingDurationMinutes.value = props.editingTransport?.serviceTiming?.unloadingDurationMinutes ?? ''
-    for (const { key } of windowFields) {
-        serviceWindows[key] = localDate(props.editingTransport?.serviceTiming?.[key])
-    }
-    // En modification, la replanification passe par le mode manuel : un service issu de la simulation Dashdoc redevient manuel
-    isDashdocSimulationEnabled.value = false
-    initialEditingMode.value = activeMode.value
 
     if (props.editingTransport) {
         const transport = props.editingTransport
@@ -474,15 +426,12 @@ async function initializeFromProps() {
     }
 
     initialFormRequest.value = routeRequest.value
-    calculatedRequests.manual = initialFormRequest.value ? structuredCloneRoute(initialFormRequest.value) : null
-    calculatedRequests.dashdoc = initialFormRequest.value ? structuredCloneRoute(initialFormRequest.value) : null
-    const otherMode = activeMode.value === 'manual' ? 'dashdoc' : 'manual'
-    modeStates[otherMode].request = routeRequest.value ? structuredCloneRoute(routeRequest.value) : null
+    calculatedRequest.value = initialFormRequest.value ? structuredCloneRoute(initialFormRequest.value) : null
+    calculatedEmptyTrip.value = emptyTrip.value
     formSession.value++
     await nextTick()
-    modeStates.manual.dirty = false
-    modeStates.dashdoc.dirty = false
-    hasUnsavedChanges.value = false
+    routeDirty.value = false
+    hasOtherUnsavedChanges.value = false
 
     if (routeRequest.value && routeResponse.value?.routes.length) {
         const routes = routeResponse.value.routes
@@ -508,20 +457,6 @@ function structuredCloneRoute(request: RouteRequest): RouteRequest {
     }
 }
 
-watch(isDashdocSimulationEnabled, async () => {
-    await nextTick()
-    if (!props.show) return
-    const routes = activeState.value.dirty ? [] : routeResponse.value?.routes ?? []
-    mapRef.value?.displayRoutes(routes, routes[selectedRouteIndex.value])
-    if (routeRequest.value) {
-        mapRef.value?.setMarkers(routeRequest.value.origin, routeRequest.value.destination, routeRequest.value.waypoints)
-    }
-})
-
-watch(serviceWindows, () => {
-    if (!props.editingTransport) modeStates.dashdoc.dirty = true
-}, { flush: 'sync' })
-
 async function saveRoute() {
     if (!routeRequest.value || !effectiveRoute.value || driverId.value === undefined || tractorId.value === null || isSaving.value) {
         return
@@ -529,39 +464,9 @@ async function saveRoute() {
 
     try {
         isSaving.value = true
-        const sourceWindows = isDashdocSimulationEnabled.value
-            ? serializeWindows(serviceWindows)
-            : { departureStart: null, departureEnd: null, arrivalStart: null, arrivalEnd: null }
-        if ((sourceWindows.departureStart && sourceWindows.departureEnd && sourceWindows.departureStart > sourceWindows.departureEnd)
-            || (sourceWindows.arrivalStart && sourceWindows.arrivalEnd && sourceWindows.arrivalStart > sourceWindows.arrivalEnd)) {
-            throw new Error('Une borne minimale ne peut pas dépasser la borne maximale.')
-        }
         if ([loadingDurationMinutes.value, unloadingDurationMinutes.value]
             .some(value => value !== '' && (!Number.isInteger(value) || value < 0))) {
             throw new Error('Les durées doivent être des nombres entiers positifs ou nuls.')
-        }
-        const simulationTime = sourceWindows.departureStart ?? sourceWindows.arrivalStart
-        const simulationMode = sourceWindows.departureStart ? 'DEPARTURE' : 'ARRIVAL'
-        if (simulationTime && (routeRequest.value.timeMode !== simulationMode
-            || new Date(routeRequest.value.routeTime ?? '').getTime() !== new Date(simulationTime).getTime())) {
-            const updatedRequest: RouteRequest = {
-                ...routeRequest.value,
-                routeTime: simulationTime,
-                timeMode: simulationMode,
-                tractorId: tractorId.value,
-                semiTrailerId: semiTrailerId.value ?? undefined,
-                driverId: driverId.value,
-                emptyTrip: emptyTrip.value,
-            }
-            if (props.editingTransport) {
-                routeRequest.value = updatedRequest
-            } else {
-                const response: RouteResponse = await calculateRoute(updatedRequest)
-                const index = response.routes.findIndex(route => route.type === effectiveRoute.value?.type)
-                if (!response.routes.length) throw new Error('Aucun itinéraire disponible.')
-                handleRouteCalculated({ response, request: updatedRequest })
-                selectedRouteIndex.value = index < 0 ? 0 : index
-            }
         }
         const savedRoute = effectiveRoute.value
         if (!savedRoute) throw new Error('Aucun itinéraire disponible.')
@@ -585,7 +490,10 @@ async function saveRoute() {
                 destinationLng: routeRequest.value.destination.lng,
                 revenue: revenue.value,
                 serviceTiming: {
-                    ...sourceWindows,
+                    departureStart: null,
+                    departureEnd: null,
+                    arrivalStart: null,
+                    arrivalEnd: null,
                     loadingDurationMinutes: loadingDurationMinutes.value === '' ? null : loadingDurationMinutes.value,
                     unloadingDurationMinutes: unloadingDurationMinutes.value === '' ? null : unloadingDurationMinutes.value,
                 },
@@ -593,6 +501,9 @@ async function saveRoute() {
                     .map(({ lat, lng, name, address, eventId }) => ({ lat, lng, name, address, eventId })),
             },
             selectedRoute: savedRoute,
+        }
+        if (props.editingTransport && !isStoredRoute(savedRoute)) {
+            request.replan = true
         }
         if (!props.editingTransport && draftEvents.value.length) {
             request.events = draftEvents.value.map(event => {
@@ -673,9 +584,9 @@ function openEvent(id?: number) {
     showEventModal.value = true
 }
 
-watch([driverId, tractorId, semiTrailerId, customerId, emptyTrip, revenue,
-    loadingDurationMinutes, unloadingDurationMinutes, serviceWindows], () => {
-        if (props.editingTransport) hasUnsavedChanges.value = true
+watch([driverId, tractorId, semiTrailerId, customerId, revenue,
+    loadingDurationMinutes, unloadingDurationMinutes], () => {
+        if (props.editingTransport) hasOtherUnsavedChanges.value = true
     }, { deep: true, flush: 'sync' })
 
 function saveDraftEvent(event: Omit<EventResponse, 'id' | 'routeId' | 'eventDate'>) {
@@ -851,64 +762,35 @@ onMounted(async () => {
                     <!-- COLUMN 2 : SEARCH -->
                     <section class="flex min-h-0 flex-col pr-1">
                         <div class="min-h-0 flex-1 rounded-2xl border border-slate-200 p-4 flex flex-col">
-                            <div class="mb-4 grid shrink-0 grid-cols-2 gap-1 rounded-xl bg-slate-100 p-1" role="group"
-                                aria-label="Mode de création">
-                                <button v-for="mode in entryModes" :key="mode" type="button" :disabled="isSaving"
-                                    :aria-pressed="activeMode === mode"
-                                    class="flex items-center justify-center gap-2 rounded-lg px-2 py-2.5 text-sm font-semibold transition disabled:opacity-50"
-                                    :class="activeMode === mode ? 'bg-white text-blue-700 shadow-sm' : 'text-slate-500 hover:text-slate-800'"
-                                    @click="isDashdocSimulationEnabled = mode === 'dashdoc'">
-                                    <component :is="mode === 'manual' ? RouteIcon : CalendarClock" :size="16" />
-                                    {{ mode === 'manual' ? 'Manuel' : 'Simulation Dashdoc' }}
-                                </button>
-                            </div>
                             <div class="custom-scrollbar min-h-0 flex-1 overflow-auto pr-2">
-                                <div v-for="mode in entryModes" :key="`${formSession}-${mode}`"
-                                    v-show="activeMode === mode">
-                                    <RouteForm :initial-request="initialFormRequest"
-                                        :service-timing="mode === 'dashdoc' ? simulationTiming : undefined"
-                                        :events="formEvents" v-model:tractor-id="tractorId"
-                                        v-model:semi-trailer-id="semiTrailerId" v-model:driver-id="driverId"
-                                        v-model:empty-trip="emptyTrip" removable-events
-                                        :disable-calculation="!!editingTransport && !modeStates[mode].dirty"
-                                        @remove-event="eventToDelete = $event" @edit-event="openEvent($event)"
-                                        @changed="(draft, pending) => handleFormChanged(draft, pending, mode)"
-                                        @route-calculated="handleRouteCalculated($event, mode)">
-                                        <fieldset v-if="mode === 'dashdoc'" class="space-y-3">
-                                            <legend
-                                                class="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">
-                                                Fenêtres horaires du service
-                                            </legend>
-                                            <label v-for="field in windowFields" :key="field.key"
-                                                class="block text-xs font-medium text-slate-600">
-                                                {{ field.label }}
-                                                <input v-model="serviceWindows[field.key]" type="datetime-local"
-                                                    step="60"
-                                                    class="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm shadow-sm transition focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20" />
-                                            </label>
-                                        </fieldset>
-                                    </RouteForm>
-                                </div>
-                                <p v-if="activeState.dirty" class="mt-3 text-xs text-amber-700" role="status">
+                                <RouteForm :key="formSession" :initial-request="initialFormRequest" :events="formEvents"
+                                    v-model:tractor-id="tractorId" v-model:semi-trailer-id="semiTrailerId"
+                                    v-model:driver-id="driverId" v-model:empty-trip="emptyTrip" removable-events
+                                    :edit-mode="!!editingTransport"
+                                    :only-mode="editingTransport ? calculationMode ?? undefined : undefined"
+                                    :disable-calculation="!!editingTransport && !calculationMode"
+                                    @remove-event="eventToDelete = $event" @edit-event="openEvent($event)"
+                                    @changed="handleFormChanged" @route-calculated="handleRouteCalculated" />
+                                <p v-if="requiresRecalculation" class="mt-3 text-xs text-amber-700" role="status">
                                     Recalculez l’itinéraire pour prendre en compte vos modifications.
                                 </p>
                             </div>
                         </div>
 
-                        <div v-if="!activeState.dirty && routeResponse?.routes?.length" class="mt-4 space-y-2">
-                            <button v-for="(route, index) in routeResponse.routes" :key="index" type="button"
+                        <div v-if="!requiresRecalculation && displayedRoutes.length" class="mt-4 space-y-2">
+                            <button v-for="(route, index) in displayedRoutes" :key="index" type="button"
                                 class="w-full rounded-xl border p-3 text-left transition"
                                 :class="index === selectedRouteIndex ? 'border-blue-500 bg-blue-50' : 'border-slate-200 hover:bg-slate-50'"
                                 @click="selectRoute(index)">
                                 <span
                                     class="rounded-md bg-emerald-100 px-2 py-1 text-xs font-semibold text-emerald-700">
-                                    {{ route.type === 'CHEAPEST' ? 'Route la plus économique' : 'Route la plus rapide'
-                                    }}
+                                    {{ route.type === 'CHEAPEST' ? 'Route la plus économique'
+                                        : route.type === 'FASTEST' ? 'Route la plus rapide' : 'Itinéraire enregistré' }}
                                 </span>
                                 <div class="mt-2 flex items-center justify-between gap-3">
                                     <span class="font-semibold">{{ formatCurrency(route.costs.totalCost) }}</span>
                                     <span class="text-sm font-semibold">{{ formatDurationSeconds(route.duration)
-                                    }}</span>
+                                        }}</span>
                                 </div>
                                 <div class="mt-1 text-xs text-slate-500">{{ formatDistance(route.distanceMeters) }}
                                 </div>
@@ -940,7 +822,7 @@ onMounted(async () => {
                                         <div>
                                             <p class="text-slate-500">Durée</p>
                                             <p class="font-semibold">{{ formatDurationSeconds(effectiveRoute.duration)
-                                            }}
+                                                }}
                                             </p>
                                         </div>
                                     </div>
@@ -968,7 +850,7 @@ onMounted(async () => {
                                         <div>
                                             <p class="text-slate-500">Coût total</p>
                                             <p class="font-semibold">{{ formatCurrency(effectiveRoute.costs.totalCost)
-                                            }}
+                                                }}
                                             </p>
                                         </div>
                                     </div>

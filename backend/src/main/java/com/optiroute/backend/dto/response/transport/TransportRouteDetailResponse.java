@@ -5,6 +5,7 @@ import java.math.BigDecimal;
 import java.util.List;
 
 import com.optiroute.backend.dto.response.cost.TransportCostDetailsResponse;
+import com.optiroute.backend.dto.response.route.RouteCostDetailsDto;
 import com.optiroute.backend.model.Position;
 import com.optiroute.backend.type.GpsModeType;
 
@@ -32,5 +33,6 @@ public record TransportRouteDetailResponse(
     OffsetDateTime arrivalStart,
     List<Position> waypoints,
     TransportCostDetailsResponse costs,
+    RouteCostDetailsDto routingCosts,
     BigDecimal revenue) {
 }

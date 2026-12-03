@@ -19,6 +19,10 @@ Trois axes : **driver**, **véhicule**, **structure**. Chacun combine des valeur
   prix TTC / 1,20 − 0,6075 €, puis multiplié par les litres consommés ; péages HT = péages TTC / 1,20.
   Les montants finaux sont arrondis au centime. Les trajets déjà enregistrés ne sont pas modifiés
   automatiquement, mais leurs coûts sont mis à jour en HT lors d'un recalcul.
+- Le détail d'un service fournit également les coûts routiers enregistrés (`routingCosts`) pour
+  chaque trajet et pour le trajet sélectionné : carburant, péages et leur somme. Ce total routier
+  ne comprend pas les autres coûts du véhicule, du conducteur ou de structure. Dans la modale
+  du service, les montants des différents trajets sont additionnés.
 
 ## StructureCostService
 - Coût de structure par trajet = frais de structure optionnels

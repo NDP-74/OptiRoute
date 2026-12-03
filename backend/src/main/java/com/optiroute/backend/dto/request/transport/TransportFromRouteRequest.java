@@ -6,8 +6,8 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 
 public record TransportFromRouteRequest(@NotNull @Valid TransportRequest transport, @NotNull RouteDto selectedRoute,
-        List<@NotNull @Valid PendingEventRequest> events) {
+        List<@NotNull @Valid PendingEventRequest> events, boolean replan) {
     public TransportFromRouteRequest(TransportRequest transport, RouteDto selectedRoute) {
-        this(transport, selectedRoute, null);
+        this(transport, selectedRoute, null, false);
     }
 }

@@ -13,6 +13,7 @@ import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.optiroute.backend.dto.request.route.RouteRequest;
 import com.optiroute.backend.dto.request.transport.ServiceTiming;
 import com.optiroute.backend.dto.request.transport.TransportFromRouteRequest;
@@ -80,6 +81,37 @@ class TransportFacadeServiceTest {
 
         verify(services, times(2)).updateWithoutRouting(1L, request);
         verifyNoInteractions(routing, planner);
+    }
+
+    @Test
+    void explicitReplanningPersistsTheNewRouteEvenWithUnchangedEndpoints() {
+        RouteOptimizationService routing = mock(RouteOptimizationService.class);
+        ServiceRouteService services = mock(ServiceRouteService.class);
+        TransportRoutePlanner planner = mock(TransportRoutePlanner.class);
+        TransportFacadeService facade = new TransportFacadeService(services, new RouteRequestFactory(), routing, planner,
+            mock(TransportCreationService.class));
+        TransportRequest request = new TransportRequest("Mission", 7L, null, null, null, true, null, "MANUAL",
+            OffsetDateTime.parse("2026-10-29T09:00:00+01:00"), RouteTimeMode.DEPARTURE,
+            "Origine", null, 48, 2, "Livraison", null, 46, 4, null, null, List.of());
+        RouteDto selectedRoute = route(3600);
+        var segments = List.of(new TransportRouteSegment(request, selectedRoute, false));
+        when(planner.plan(request, selectedRoute)).thenReturn(segments);
+
+        facade.updateFromRoute(1L, new TransportFromRouteRequest(request, selectedRoute, null, true));
+
+        verify(services).update(1L, request, segments);
+        verify(services, never()).updateWithoutRouting(anyLong(), any());
+        verifyNoInteractions(routing);
+    }
+
+    @Test
+    void replanningFlagDefaultsToFalseForExistingApiClients() throws Exception {
+        ObjectMapper mapper = new ObjectMapper();
+        String oldRequest = "{\"transport\":{},\"selectedRoute\":{}}";
+        String replanningRequest = "{\"transport\":{},\"selectedRoute\":{},\"replan\":true}";
+
+        assertFalse(mapper.readValue(oldRequest, TransportFromRouteRequest.class).replan());
+        assertTrue(mapper.readValue(replanningRequest, TransportFromRouteRequest.class).replan());
     }
 
     @ParameterizedTest

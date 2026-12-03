@@ -47,6 +47,7 @@ export interface CreateTransportFromRouteRequest {
     transport: CreateTransportRequest
     selectedRoute: RouteDto
     events?: PendingEventRequest[]
+    replan?: boolean
 }
 
 export interface RouteSegmentRequest {
@@ -70,6 +71,7 @@ export interface RouteSegmentRequest {
 
     waypoints: Position[]
     selectedRoute: RouteDto
+    replaceRoute?: boolean
 }
 
 export interface ServiceInfoRequest {

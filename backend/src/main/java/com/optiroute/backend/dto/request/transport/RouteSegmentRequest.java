@@ -24,5 +24,5 @@ public record RouteSegmentRequest(
 
         List<@NotNull @Valid Position> waypoints,
 
-        @NotNull RouteDto selectedRoute) {
+        @NotNull RouteDto selectedRoute, boolean replaceRoute) {
 }

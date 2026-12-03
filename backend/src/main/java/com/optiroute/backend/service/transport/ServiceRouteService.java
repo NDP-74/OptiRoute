@@ -132,10 +132,10 @@ public class ServiceRouteService {
         route.setDestinationLat(req.destinationLat());
         route.setDestinationLng(req.destinationLng());
 
-        if (endpointsChanged) {
+        if (endpointsChanged || req.replaceRoute()) {
             applyRouteDto(route, routeDto);
         }
-        long duration = endpointsChanged ? routeDto.getDuration() : route.getDurationSeconds();
+        long duration = endpointsChanged || req.replaceRoute() ? routeDto.getDuration() : route.getDurationSeconds();
         if (req.timeMode() == RouteTimeMode.ARRIVAL) {
             route.setArrivalStart(req.routeTime());
             route.setDepartureStart(req.routeTime().minusSeconds(duration));

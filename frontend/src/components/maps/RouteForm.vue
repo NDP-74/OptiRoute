@@ -22,9 +22,10 @@ interface RoutePlace {
 
 const props = defineProps<{
     initialRequest?: RouteRequest | null
-    serviceTiming?: { routeTime?: string; timeMode: 'DEPARTURE' | 'ARRIVAL' }
     removableEvents?: boolean
     disableCalculation?: boolean
+    onlyMode?: RouteRequest['mode']
+    editMode?: boolean
     events?: EventResponse[]
 }>()
 
@@ -89,23 +90,23 @@ function applyInitialRequest(request: RouteRequest | null | undefined) {
 }
 
 let formRevision = 0
-let syncingEvents = false
+let suppressChanges = false
 const pendingEndpoints = reactive({ origin: false, destination: false })
 function markChanged() {
-    if (syncingEvents) return
+    if (suppressChanges) return
     formRevision++
     emit('changed', draftRequest(), pendingEndpoints.origin || pendingEndpoints.destination)
 }
 watch(form, markChanged, { flush: 'sync' })
 watch(departureMode, markChanged, { flush: 'sync' })
-watch(() => props.serviceTiming, markChanged, { flush: 'sync', deep: true })
+watch(emptyTrip, () => { formRevision++ }, { flush: 'sync' })
 function syncEvents(events: EventResponse[] | undefined) {
     if (!events) return
     const routingPoints = () => JSON.stringify(form.waypoints
         .filter(place => place?.eventId != null && place.position != null)
         .map(place => [place!.eventId, place!.position!.lat, place!.position!.lng]))
     const previous = routingPoints()
-    syncingEvents = true
+    suppressChanges = true
     const eventById = new Map(events.map(event => [event.id, event]))
     const represented = new Set<number>()
     form.waypoints = form.waypoints.flatMap(place => {
@@ -118,7 +119,7 @@ function syncEvents(events: EventResponse[] | undefined) {
     for (const event of events) {
         if (!represented.has(event.id)) form.waypoints.push(eventPlace(event))
     }
-    syncingEvents = false
+    suppressChanges = false
     if (routingPoints() !== previous) markChanged()
 }
 watch(() => props.initialRequest, request => {
@@ -214,7 +215,13 @@ function removeWaypointAt(index: number) {
         if (props.removableEvents) emit('remove-event', eventId)
         return
     }
-    form.waypoints.splice(index - 1, 1)
+    if (form.waypoints[index - 1] == null) {
+        suppressChanges = true
+        form.waypoints.splice(index - 1, 1)
+        suppressChanges = false
+    } else {
+        form.waypoints.splice(index - 1, 1)
+    }
 }
 
 function addWaypoint() {
@@ -222,14 +229,14 @@ function addWaypoint() {
         return
     }
 
+    suppressChanges = true
     form.waypoints.push(null)
+    suppressChanges = false
 }
 
 function draftRequest(): RouteRequest | null {
     if (!form.origin?.position || !form.destination?.position) return null
-    const effectiveRouteTime = props.serviceTiming
-        ? props.serviceTiming.routeTime ?? new Date().toISOString()
-        : toOffsetDateTime(form.routeTime) ?? new Date().toISOString()
+    const effectiveRouteTime = toOffsetDateTime(form.routeTime) ?? new Date().toISOString()
     const waypoints = form.waypoints
         .filter((place): place is RoutePlace & { position: { lat: number; lng: number } } => place?.position != null)
         .map(place => ({ ...toPosition(place), eventId: place.eventId }))
@@ -238,7 +245,7 @@ function draftRequest(): RouteRequest | null {
             destination: toPosition({ ...form.destination, position: form.destination.position }),
             waypoints,
             routeTime: effectiveRouteTime,
-            timeMode: props.serviceTiming?.timeMode ?? (departureMode.value === 'ARRIVALTIME' ? 'ARRIVAL' : 'DEPARTURE'),
+            timeMode: departureMode.value === 'ARRIVALTIME' ? 'ARRIVAL' : 'DEPARTURE',
             mode: form.mode,
             tractorId: tractorId.value ?? undefined,
             semiTrailerId: semiTrailerId.value ?? undefined,
@@ -261,12 +268,16 @@ async function submit() {
     try {
         const payload: RouteRequest = {
             ...draft,
+            mode: props.onlyMode ?? draft.mode,
             waypoints: draft.waypoints?.map(({ name, address, lat, lng }) => ({ name, address, lat, lng })),
         }
 
-        const response = await calculateRoute(payload)
+        const response = await calculateRoute(payload, props.onlyMode)
         if (revision !== formRevision) return
         if (!response.routes.length) throw new Error('Aucun itinéraire disponible.')
+        if (props.onlyMode && !response.routes.some(route => route.type === props.onlyMode)) {
+            throw new Error('La variante demandée est indisponible.')
+        }
         emit('route-calculated',
             {
                 response,
@@ -343,7 +354,7 @@ function toOffsetDateTime(value: string | null) {
         </div>
 
         <!-- DEPARTURE TIME -->
-        <div v-if="!serviceTiming" class="space-y-1.5">
+        <div class="space-y-1.5">
 
             <label class="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-slate-500">
                 <Clock :size="14" />
@@ -371,10 +382,8 @@ function toOffsetDateTime(value: string | null) {
 
         </div>
 
-        <slot />
-
         <!-- BUTTON -->
-        <button @click="submit" :disabled="isSubmitting || disableCalculation"
+        <button @click="submit" :disabled="isSubmitting || disableCalculation || pendingEndpoints.origin || pendingEndpoints.destination"
             class="w-full rounded-xl p-3 text-white transition disabled:cursor-not-allowed disabled:opacity-80"
             :class="isSubmitting ? 'bg-slate-700' : 'bg-slate-900 hover:bg-slate-800'">
             <span class="flex items-center justify-center gap-2">
@@ -387,7 +396,9 @@ function toOffsetDateTime(value: string | null) {
                 </svg>
 
                 <span>
-                    {{ isSubmitting ? 'Calcul en cours...' : "Calculer l'itinéraire" }}
+                    {{ isSubmitting ? 'Calcul en cours...' : editMode
+                        ? `Rechercher l’itinéraire le plus ${onlyMode === 'CHEAPEST' ? 'économique' : 'rapide'}`
+                        : "Calculer l'itinéraire" }}
                 </span>
             </span>
         </button>

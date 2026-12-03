@@ -13,6 +13,7 @@ import com.optiroute.backend.dto.response.transport.TransportDetailResponse;
 import com.optiroute.backend.dto.response.transport.TransportRouteDetailResponse;
 import com.optiroute.backend.dto.response.cost.CostCategoryResponse;
 import com.optiroute.backend.dto.response.cost.TransportCostDetailsResponse;
+import com.optiroute.backend.dto.response.route.RouteCostDetailsDto;
 import com.optiroute.backend.entity.Customer;
 import com.optiroute.backend.entity.driver.Driver;
 import com.optiroute.backend.entity.vehicle.SemiTrailer;
@@ -105,7 +106,7 @@ public class TransportDetailService {
 
             route.getPolyline(), route.getRouteType(),
 
-            costs, revenue,
+            costs, selectedRouteDetail.routingCosts(), revenue,
             new ServiceTiming(service.getLoadingDurationMinutes(), service.getUnloadingDurationMinutes(),
                 service.getDepartureStart(), service.getDepartureEnd(), service.getArrivalStart(), service.getArrivalEnd()),
             route.getDepartureStart(), route.getArrivalStart(),
@@ -129,7 +130,18 @@ public class TransportDetailService {
             route.getDistanceMeters(), route.getDurationSeconds(), route.getPolyline(), route.getRouteType(),
             route.getDepartureStart(), route.getArrivalStart(),
             route.getWaypoints() == null ? List.of() : route.getWaypoints(), transportCostService.calculate(route),
+            routingCosts(route),
             ServiceRouteRevenueAllocator.allocate(service.getRevenue(), serviceRoutes, route));
+    }
+
+    private RouteCostDetailsDto routingCosts(Route route) {
+        BigDecimal fuel = MoneyUtils.orZero(route.getFuelCost());
+        BigDecimal toll = MoneyUtils.orZero(route.getTollCost());
+        RouteCostDetailsDto costs = new RouteCostDetailsDto();
+        costs.setFuelCost(fuel);
+        costs.setTollCost(toll);
+        costs.setTotalCost(fuel.add(toll));
+        return costs;
     }
 
     private TransportCostDetailsResponse aggregateCosts(List<TransportRouteDetailResponse> routes) {

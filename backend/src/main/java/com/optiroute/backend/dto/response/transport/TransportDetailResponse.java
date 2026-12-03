@@ -8,6 +8,7 @@ import com.optiroute.backend.dto.request.transport.ServiceTiming;
 import com.optiroute.backend.model.Position;
 import com.optiroute.backend.type.GpsModeType;
 import com.optiroute.backend.dto.response.cost.TransportCostDetailsResponse;
+import com.optiroute.backend.dto.response.route.RouteCostDetailsDto;
 
 public record TransportDetailResponse(Long id, Long routeId, int routeNumber, int routeCount,
         String name, String status, boolean emptyTrip,
@@ -35,7 +36,7 @@ public record TransportDetailResponse(Long id, Long routeId, int routeNumber, in
 
         String polyline, GpsModeType routeType,
 
-        TransportCostDetailsResponse costs, BigDecimal revenue,
+        TransportCostDetailsResponse costs, RouteCostDetailsDto routingCosts, BigDecimal revenue,
 
         ServiceTiming serviceTiming,
         OffsetDateTime departureStart, OffsetDateTime arrivalStart,

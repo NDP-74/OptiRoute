@@ -84,7 +84,7 @@ public class TransportFacadeService {
         if (request.events() != null && !request.events().isEmpty()) {
             throw new TransportPlanningException("Les événements provisoires sont réservés à la création.");
         }
-        if (serviceRouteService.hasSameEndpoints(id, request.transport())) {
+        if (!request.replan() && serviceRouteService.hasSameEndpoints(id, request.transport())) {
             return serviceRouteService.updateWithoutRouting(id, request.transport());
         }
         return serviceRouteService.update(id, request.transport(),

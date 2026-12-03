@@ -157,12 +157,7 @@ CA trajet i = CA du service × distance du trajet i
 
 ## 4. API OptiRoute disponible pour tester
 
-Dans le modal de création/modification, deux modes sont proposés et affichés séparément :
-
-- **Manuel** : départ, arrivée, points de passage et choix d'une heure de départ ou d'arrivée.
-- **Simulation Dashdoc** : ses propres lieux et points de passage, plus les quatre fenêtres horaires du service. Le calcul utilise le départ minimal s'il est renseigné, sinon l'arrivée minimale, sinon un départ maintenant. Les fenêtres restent facultatives.
-
-Le changement de mode conserve les saisies et résultats de chacun pendant l'ouverture du modal. L'affectation, les durées de chargement/déchargement et le revenu restent communs. Seul le mode actif est enregistré ; en mode Manuel, les fenêtres de simulation ne sont pas envoyées. En modification, seuls les changements de départ ou d'arrivée nécessitent un nouveau calcul. La simulation utilise les API de création existantes : elle ne lance pas une synchronisation réelle avec Dashdoc.
+Le modal de création/modification permet la saisie manuelle du départ, de l'arrivée, des points de passage et d'une heure de départ ou d'arrivée. Il ne permet pas de renseigner les fenêtres horaires Dashdoc ; celles-ci sont fournies par les webhooks. En modification, un changement de départ, d'arrivée ou de l'état « trajet à vide » nécessite un nouveau calcul ; un retour à la valeur calculée de « trajet à vide » annule cette nécessité. L'ajout d'une étape vide ne nécessite pas de calcul. Le service n'est replanifié que si un nouveau calcul est effectivement demandé.
 
 Les API métiers nécessitent un jeton Bearer. Authentification via `POST /api/auth/login`, avec un compte existant. Les identifiants conducteur et tracteur du payload doivent correspondre à des enregistrements existants (`GET /api/drivers` et `GET /api/tractors`).
 

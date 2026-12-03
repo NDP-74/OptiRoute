@@ -8,8 +8,8 @@ const API_KEY = import.meta.env.VITE_HERE_API_KEY
 
 // Functions
 
-export async function calculateRoute(payload: RouteRequest): Promise<RouteResponse> {
-    const response = await api.post('routes/calculate', payload)
+export async function calculateRoute(payload: RouteRequest, onlyMode?: RouteRequest['mode']): Promise<RouteResponse> {
+    const response = await api.post('routes/calculate', payload, { params: onlyMode ? { onlyMode } : undefined })
     return response.data
 }
 

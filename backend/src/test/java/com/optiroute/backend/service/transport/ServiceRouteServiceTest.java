@@ -344,6 +344,44 @@ class ServiceRouteServiceTest {
     }
 
     @Test
+    void shouldReturnStoredRoutingCostsForEachRouteAndTheSelectedRoute() {
+        Service service = new Service();
+        Route first = new Route();
+        first.setId(11L);
+        first.setDistanceMeters(300_000L);
+        first.setFuelCost(new BigDecimal("31.25"));
+        first.setTollCost(new BigDecimal("8.75"));
+        Route second = new Route();
+        second.setId(12L);
+        second.setDistanceMeters(500_000L);
+        second.setFuelCost(new BigDecimal("41.50"));
+        second.setTollCost(new BigDecimal("12.35"));
+        when(services.findById(1L)).thenReturn(Optional.of(service));
+        when(routes.findByServiceIdOrderByIdAsc(1L)).thenReturn(List.of(first,second));
+        CostCategoryResponse emptyCosts = new CostCategoryResponse(List.of(), BigDecimal.ZERO);
+        TransportCostService costs = mock(TransportCostService.class);
+        when(costs.calculate(any(Route.class))).thenReturn(new TransportCostDetailsResponse(emptyCosts, emptyCosts, emptyCosts, BigDecimal.ZERO));
+        TransportDetailService details = new TransportDetailService(services, routes, null, null, null, null, costs);
+
+        var response = details.getDetail(1L,12L);
+
+        assertEquals(new BigDecimal("31.25"),response.routes().getFirst().routingCosts().getFuelCost());
+        assertEquals(new BigDecimal("8.75"),response.routes().getFirst().routingCosts().getTollCost());
+        assertEquals(new BigDecimal("40.00"),response.routes().getFirst().routingCosts().getTotalCost());
+        assertEquals(new BigDecimal("41.50"),response.routingCosts().getFuelCost());
+        assertEquals(new BigDecimal("12.35"),response.routingCosts().getTollCost());
+        assertEquals(new BigDecimal("53.85"),response.routingCosts().getTotalCost());
+        assertEquals(response.routingCosts(),response.routes().get(1).routingCosts());
+
+        first.setFuelCost(null);
+        first.setTollCost(null);
+        var missingCosts = details.getDetail(1L).routingCosts();
+        assertEquals(new BigDecimal("0.00"),missingCosts.getFuelCost());
+        assertEquals(new BigDecimal("0.00"),missingCosts.getTollCost());
+        assertEquals(new BigDecimal("0.00"),missingCosts.getTotalCost());
+    }
+
+    @Test
     void shouldSaveSeveralRouteSegmentsUnderTheSameService() throws Exception {
         TransportRequest firstRequest = mapper.readValue("""
             {"originName":"Départ","destinationName":"Stationnement","originLat":48.0,"originLng":2.0,
@@ -471,7 +509,7 @@ class ServiceRouteServiceTest {
         RouteDto selected = estimate();
         selected.setType(GpsModeType.CHEAPEST);
         RouteSegmentRequest request = new RouteSegmentRequest(4L, 7L, null, true, java.time.OffsetDateTime.parse("2026-10-30T10:00:00+01:00"), RouteTimeMode.ARRIVAL, "Départ",
-            "Adresse départ", 48, 2, "Arrivée", "Adresse arrivée", 46, 4, List.of(position(47,3,null),position(46.5,3.5,101L)), selected);
+            "Adresse départ", 48, 2, "Arrivée", "Adresse arrivée", 46, 4, List.of(position(47,3,null),position(46.5,3.5,101L)), selected, false);
         when(routes.findById(12L)).thenReturn(Optional.of(route));
         when(routes.save(route)).thenReturn(route);
         when(events.findByRouteIdOrderByIdAsc(12L)).thenReturn(List.of(event));
@@ -508,7 +546,7 @@ class ServiceRouteServiceTest {
         RouteDto staleSelection = estimate();
         RouteSegmentRequest request = new RouteSegmentRequest(4L, 7L, null, false,
             java.time.OffsetDateTime.parse("2026-10-30T10:00:00+01:00"), RouteTimeMode.ARRIVAL,
-            "Départ", null, 48, 2, "Arrivée", null, 46, 4, List.of(), staleSelection);
+            "Départ", null, 48, 2, "Arrivée", null, 46, 4, List.of(), staleSelection, false);
         when(routes.findById(12L)).thenReturn(Optional.of(route));
         when(routes.save(route)).thenReturn(route);
 
@@ -518,6 +556,35 @@ class ServiceRouteServiceTest {
         assertEquals(3600L, route.getDurationSeconds());
         assertEquals(new BigDecimal("12.50"), route.getFuelCost());
         assertEquals(request.routeTime().minusHours(1), route.getDepartureStart());
+    }
+
+    @Test
+    void shouldSaveExplicitlySelectedAlternativeWithoutChangingEndpoints() {
+        Service service = new Service();
+        service.setId(1L);
+        Route route = new Route();
+        route.setId(12L);
+        route.setService(service);
+        route.setOriginLat(48);
+        route.setOriginLng(2);
+        route.setDestinationLat(46);
+        route.setDestinationLng(4);
+        route.setDurationSeconds(3600L);
+        route.setPolyline("original");
+        RouteDto selected = estimate();
+        selected.setType(GpsModeType.CHEAPEST);
+        RouteSegmentRequest request = new RouteSegmentRequest(4L, 7L, null, false,
+            java.time.OffsetDateTime.parse("2026-10-30T10:00:00+01:00"), RouteTimeMode.ARRIVAL,
+            "Départ", null, 48, 2, "Arrivée", null, 46, 4, List.of(), selected, true);
+        when(routes.findById(12L)).thenReturn(Optional.of(route));
+        when(routes.save(route)).thenReturn(route);
+
+        subject.updateRoute(1L, 12L, request);
+
+        assertEquals(GpsModeType.CHEAPEST, route.getRouteType());
+        assertEquals(selected.getPolyline(), route.getPolyline());
+        assertEquals(selected.getDuration(), route.getDurationSeconds());
+        assertEquals(request.routeTime().minusSeconds(selected.getDuration()), route.getDepartureStart());
     }
 
     @Test

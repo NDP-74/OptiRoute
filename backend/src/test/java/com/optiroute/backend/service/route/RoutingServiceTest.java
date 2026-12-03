@@ -25,6 +25,33 @@ import com.optiroute.backend.type.RouteTimeMode;
 class RoutingServiceTest {
 
     @Test
+    void shouldCallTheConfiguredProviderOnceForARequestedAlternative() {
+        HereApiClient here = mock(HereApiClient.class);
+        PtvApiClient ptv = mock(PtvApiClient.class);
+        RouteRequest request = new RouteRequest();
+        request.setOrigin(new Position(50, 8));
+        request.setDestination(new Position(51, 9));
+        TruckConfiguration truck = new TruckConfiguration();
+        String response = "{\"routes\":[{\"sections\":[{\"summary\":{\"duration\":100,\"length\":1000}}]}]}";
+        when(here.getRoutes(anyString(), anyString(), anyList(), anyString(), any(), eq(truck), eq(true), eq(0)))
+            .thenReturn(response);
+        RoutingService service = new RoutingService(ptv, here, new RoutePtvParser(), new RouteHereParser(), "here");
+
+        assertEquals(1, service.calculateRoutes(request, truck, 0, GpsModeType.CHEAPEST).size());
+        verify(here, times(1)).getRoutes(anyString(), anyString(), anyList(), anyString(), any(), eq(truck), eq(true), eq(0));
+        verifyNoInteractions(ptv);
+
+        reset(here, ptv);
+        when(ptv.getRoutes(anyList(), eq(truck), anyString(), any(), eq(GpsModeType.FASTEST), eq(0.0)))
+            .thenReturn("{\"travelTime\":100,\"distance\":1000}");
+        service = new RoutingService(ptv, here, new RoutePtvParser(), new RouteHereParser(), "ptv");
+
+        assertEquals(1, service.calculateRoutes(request, truck, 0, GpsModeType.FASTEST).size());
+        verify(ptv, times(1)).getRoutes(anyList(), eq(truck), anyString(), any(), eq(GpsModeType.FASTEST), eq(0.0));
+        verifyNoInteractions(here);
+    }
+
+    @Test
     void shouldRetrieveAndDecodeTimedGeometryWithTheRequestedRouteModeAndWaypoints() {
         RestClient.Builder builder = RestClient.builder();
         MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
