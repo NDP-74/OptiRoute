@@ -106,6 +106,28 @@ class EventServiceTest {
     }
 
     @Test
+    void shouldCreateAnEventOnAnAlreadyPlannedRouteWithoutRecalculating() {
+        Route route = prepareRoute(List.of());
+        route.getService().setId(7L);
+        when(routeRepository.findById(10L)).thenReturn(Optional.of(route));
+        CostParameter cost = new CostParameter();
+        cost.setAssignmentType(CostParameterAssignmentType.MANUAL);
+        when(costParameterRepository.findById(3L)).thenReturn(Optional.of(cost));
+        PointOfInterest point = locatedEvent().getPointOfInterest();
+        point.setId(8L);
+        when(pointOfInterestRepository.findById(8L)).thenReturn(Optional.of(point));
+        Tractor tractor = new Tractor();
+        tractor.setId(20L);
+        when(tractorRepository.findById(20L)).thenReturn(Optional.of(tractor));
+        when(eventRepository.save(any(Event.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        service.createForPlannedRoute(new EventRequest(7L, 10L, 3L, 8L, 20L, null, 15));
+
+        verify(eventRepository).save(any(Event.class));
+        verifyNoInteractions(optimizationService);
+    }
+
+    @Test
     void shouldPreserveUserWaypointsAndArrivalAnchorWhenRecalculating() {
         Route route = prepareRoute(List.of(locatedEvent()));
         route.setWaypoints(List.of(new Position(47.0, 3.0), new Position(46.0, 4.0)));

@@ -48,7 +48,7 @@ class TransportFacadeServiceTest {
         ServiceRouteService services = mock(ServiceRouteService.class);
         RouteRequestFactory factory = new RouteRequestFactory();
         TransportFacadeService facade = new TransportFacadeService(services, factory, routing,
-            new TransportRoutePlanner(mock(DriverService.class), factory, routing));
+            new TransportRoutePlanner(mock(DriverService.class), factory, routing), mock(TransportCreationService.class));
         OffsetDateTime departure = OffsetDateTime.parse("2026-10-29T08:00:00+01:00");
         TransportRequest request = new TransportRequest("Mission", null, null, null, null, false, "uid", source,
             departure, RouteTimeMode.DEPARTURE, "Origine", null, 48, 2, "Livraison", null, 46, 4,
@@ -68,7 +68,8 @@ class TransportFacadeServiceTest {
         RouteOptimizationService routing = mock(RouteOptimizationService.class);
         ServiceRouteService services = mock(ServiceRouteService.class);
         TransportRoutePlanner planner = mock(TransportRoutePlanner.class);
-        TransportFacadeService facade = new TransportFacadeService(services, new RouteRequestFactory(), routing, planner);
+        TransportFacadeService facade = new TransportFacadeService(services, new RouteRequestFactory(), routing, planner,
+            mock(TransportCreationService.class));
         TransportRequest request = new TransportRequest("Mission", 7L, null, null, null, false, null, "MANUAL",
             OffsetDateTime.parse("2026-10-29T09:00:00+01:00"), RouteTimeMode.DEPARTURE,
             "Origine", null, 48, 2, "Livraison", null, 46, 4, null, null, List.of());
@@ -116,7 +117,7 @@ class TransportFacadeServiceTest {
         RouteRequestFactory factory = new RouteRequestFactory();
         TransportFacadeService facade = new TransportFacadeService(new ServiceRouteService(services, routes, mock(com.optiroute.backend.repository.EventRepository.class),
             mock(com.optiroute.backend.repository.vehicle.TractorRepository.class), mock(com.optiroute.backend.repository.vehicle.SemiTrailerRepository.class)),
-            factory, routing, new TransportRoutePlanner(drivers, factory, routing));
+            factory, routing, new TransportRoutePlanner(drivers, factory, routing), mock(TransportCreationService.class));
         OffsetDateTime departure = OffsetDateTime.parse("2026-10-29T18:00:00+01:00");
         TransportRequest request = new TransportRequest("Mission", 7L, null, null, null, false, null, "MANUAL",
             departure, RouteTimeMode.DEPARTURE, "Origine", null, 48, 2, "Livraison", null, 46, 4, null,

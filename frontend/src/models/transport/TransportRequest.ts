@@ -1,5 +1,6 @@
 import type { RouteDto, RouteWaypoint } from '@/models/route/Route'
 import type { Position } from '@/models/route/Position'
+import type { PendingEventRequest } from '@/models/Event'
 
 export interface TimeWindows {
     departureStart?: string | null
@@ -45,6 +46,7 @@ export interface CreateTransportRequest {
 export interface CreateTransportFromRouteRequest {
     transport: CreateTransportRequest
     selectedRoute: RouteDto
+    events?: PendingEventRequest[]
 }
 
 export interface RouteSegmentRequest {

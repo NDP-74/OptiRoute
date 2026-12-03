@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, reactive, watch } from 'vue'
-import { ArrowUpDown, Clock, LockKeyhole, Plus, X } from 'lucide-vue-next'
+import { ArrowUpDown, Clock, LockKeyhole, Pencil, Plus, X } from 'lucide-vue-next'
 import HereAutocompleteInput from './HereAutocompleteInput.vue'
 
 import { calculateRoute } from '@/api/here/mapsApi'
@@ -10,12 +10,14 @@ import { useNotification } from '@/composables/useNotification'
 
 import type { Position } from '@/models/route/Position'
 import type { RouteRequest, RouteResponse, RouteWaypoint } from '@/models/route/Route'
+import type { EventResponse } from '@/models/Event'
 
 interface RoutePlace {
     name: string
     address: string
-    position: { lat: number; lng: number }
+    position: { lat: number; lng: number } | null
     eventId?: number
+    eventLabel?: string
 }
 
 const props = defineProps<{
@@ -23,6 +25,7 @@ const props = defineProps<{
     serviceTiming?: { routeTime?: string; timeMode: 'DEPARTURE' | 'ARRIVAL' }
     removableEvents?: boolean
     disableCalculation?: boolean
+    events?: EventResponse[]
 }>()
 
 const tractorId = defineModel<number | null>('tractorId', { default: null })
@@ -40,6 +43,7 @@ const emit = defineEmits<{
     'route-calculated': [data: { response: RouteResponse; request: RouteRequest }]
     changed: [draft: RouteRequest | null, pendingEndpoint: boolean]
     'remove-event': [eventId: number]
+    'edit-event': [eventId: number]
 }>()
 
 const form = reactive({
@@ -84,27 +88,59 @@ function applyInitialRequest(request: RouteRequest | null | undefined) {
     departureMode.value = request.timeMode === 'ARRIVAL' ? 'ARRIVALTIME' : 'PLANNED'
 }
 
-watch(() => props.initialRequest, applyInitialRequest, { immediate: true })
 let formRevision = 0
+let syncingEvents = false
 const pendingEndpoints = reactive({ origin: false, destination: false })
 function markChanged() {
+    if (syncingEvents) return
     formRevision++
     emit('changed', draftRequest(), pendingEndpoints.origin || pendingEndpoints.destination)
 }
 watch(form, markChanged, { flush: 'sync' })
 watch(departureMode, markChanged, { flush: 'sync' })
 watch(() => props.serviceTiming, markChanged, { flush: 'sync', deep: true })
+function syncEvents(events: EventResponse[] | undefined) {
+    if (!events) return
+    const routingPoints = () => JSON.stringify(form.waypoints
+        .filter(place => place?.eventId != null && place.position != null)
+        .map(place => [place!.eventId, place!.position!.lat, place!.position!.lng]))
+    const previous = routingPoints()
+    syncingEvents = true
+    const eventById = new Map(events.map(event => [event.id, event]))
+    const represented = new Set<number>()
+    form.waypoints = form.waypoints.flatMap(place => {
+        if (place?.eventId == null) return [place]
+        const event = eventById.get(place.eventId)
+        if (!event) return []
+        represented.add(event.id)
+        return [eventPlace(event)]
+    })
+    for (const event of events) {
+        if (!represented.has(event.id)) form.waypoints.push(eventPlace(event))
+    }
+    syncingEvents = false
+    if (routingPoints() !== previous) markChanged()
+}
+watch(() => props.initialRequest, request => {
+    applyInitialRequest(request)
+    syncEvents(props.events)
+}, { immediate: true })
+watch(() => props.events, syncEvents, { immediate: true, deep: true })
 
 // Functions
 
-function toPosition(place: {
-    name: string
-    address: string
-    position: {
-        lat: number
-        lng: number
+function eventPlace(event: EventResponse): RoutePlace {
+    return {
+        name: event.pointOfInterestLabel ?? event.costParameterLabel,
+        address: event.pointOfInterestLabel ?? '',
+        eventId: event.id,
+        eventLabel: event.costParameterLabel,
+        position: event.pointOfInterestLatitude != null && event.pointOfInterestLongitude != null
+            ? { lat: event.pointOfInterestLatitude, lng: event.pointOfInterestLongitude } : null,
     }
-}): Position {
+}
+
+function toPosition(place: RoutePlace & { position: { lat: number; lng: number } }): Position {
     return {
         name: place.name,
         address: place.address,
@@ -182,7 +218,7 @@ function removeWaypointAt(index: number) {
 }
 
 function addWaypoint() {
-    if (form.waypoints.length >= MAX_WAYPOINTS) {
+    if (form.waypoints.filter(place => place?.position || place == null).length >= MAX_WAYPOINTS) {
         return
     }
 
@@ -190,16 +226,16 @@ function addWaypoint() {
 }
 
 function draftRequest(): RouteRequest | null {
-    if (!form.origin || !form.destination) return null
+    if (!form.origin?.position || !form.destination?.position) return null
     const effectiveRouteTime = props.serviceTiming
         ? props.serviceTiming.routeTime ?? new Date().toISOString()
         : toOffsetDateTime(form.routeTime) ?? new Date().toISOString()
     const waypoints = form.waypoints
-        .filter((place): place is RoutePlace => place !== null)
+        .filter((place): place is RoutePlace & { position: { lat: number; lng: number } } => place?.position != null)
         .map(place => ({ ...toPosition(place), eventId: place.eventId }))
     return {
-            origin: toPosition(form.origin),
-            destination: toPosition(form.destination),
+            origin: toPosition({ ...form.origin, position: form.origin.position }),
+            destination: toPosition({ ...form.destination, position: form.destination.position }),
             waypoints,
             routeTime: effectiveRouteTime,
             timeMode: props.serviceTiming?.timeMode ?? (departureMode.value === 'ARRIVALTIME' ? 'ARRIVAL' : 'DEPARTURE'),
@@ -214,7 +250,10 @@ function draftRequest(): RouteRequest | null {
 async function submit() {
     const draft = draftRequest()
     if (!draft || isSubmitting.value || props.disableCalculation || pendingEndpoints.origin || pendingEndpoints.destination) return
-    if (form.waypoints.filter(Boolean).length > MAX_WAYPOINTS) return
+    if (form.waypoints.filter(place => place?.position).length > MAX_WAYPOINTS) {
+        notification.error('Calcul impossible', `Limite de ${MAX_WAYPOINTS} étapes atteinte.`)
+        return
+    }
 
     isSubmitting.value = true
     const revision = formRevision
@@ -258,16 +297,24 @@ function toOffsetDateTime(value: string | null) {
         <div class="relative grid gap-2" :style="{ gridTemplateRows: `repeat(${rowCount}, auto)` }">
             <div v-for="index in rowCount" :key="index - 1" class="flex items-center gap-2" :style="{ gridRow: index }">
                 <div class="min-w-0 flex-1" :class="isEventRow(index - 1) ? 'rounded-xl border-l-4 border-violet-300 bg-violet-50 p-1' : ''">
-                    <span v-if="isEventRow(index - 1)" class="px-2 text-xs font-medium text-violet-700">Événement</span>
+                    <span v-if="isEventRow(index - 1)" class="px-2 text-xs font-medium text-violet-700">
+                        Événement : {{ getRowValue(index - 1)?.eventLabel ?? getRowValue(index - 1)?.name }}
+                    </span>
                     <HereAutocompleteInput :model-value="getRowValue(index - 1)" :disabled="isEventRow(index - 1)"
                         @update:model-value="updateRowValue(index - 1, $event)" @input="markLocationInput(index - 1)"
                         :label="rowLabel(index - 1)" />
                 </div>
 
-                <div class="flex h-9 w-9 shrink-0 items-center justify-center">
+                <div class="flex shrink-0 items-center justify-center gap-1">
+                    <button v-if="isEventRow(index - 1) && removableEvents" type="button"
+                        class="flex h-9 w-9 items-center justify-center rounded-full border border-blue-200 text-blue-600 hover:bg-blue-50"
+                        aria-label="Modifier cet événement" title="Modifier cet événement"
+                        @click="emit('edit-event', getRowValue(index - 1)!.eventId!)">
+                        <Pencil :size="16" />
+                    </button>
                     <button v-if="index - 1 === 0" type="button" @click="addWaypoint"
-                        :disabled="form.waypoints.length >= MAX_WAYPOINTS"
-                        :title="form.waypoints.length >= MAX_WAYPOINTS ? `Limite de ${MAX_WAYPOINTS} étapes atteinte` : 'Ajouter une étape'"
+                        :disabled="form.waypoints.filter(place => place?.position || place == null).length >= MAX_WAYPOINTS"
+                        :title="form.waypoints.filter(place => place?.position || place == null).length >= MAX_WAYPOINTS ? `Limite de ${MAX_WAYPOINTS} étapes atteinte` : 'Ajouter une étape'"
                         class="flex h-9 w-9 items-center justify-center rounded-full border border-slate-300 bg-white text-slate-600 shadow-sm transition hover:border-slate-400 hover:bg-slate-50 hover:text-slate-900 disabled:cursor-not-allowed disabled:border-slate-200 disabled:bg-slate-100 disabled:text-slate-300 disabled:shadow-none"
                         aria-label="Ajouter une étape">
                         <Plus :size="16" :stroke-width="2" aria-hidden="true" />
@@ -285,13 +332,14 @@ function toOffsetDateTime(value: string | null) {
                 </div>
             </div>
 
-            <button v-for="index in rowCount - 1" :key="`swap-${index}`" type="button" @click="swapWithPrevious(index)"
-                :disabled="isEventRow(index) || isEventRow(index - 1)"
-                :style="{ gridRow: `${index} / span 2`, top: '50%' }"
-                class="absolute right-11 z-10 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full border border-slate-300 bg-white text-slate-600 shadow-sm transition hover:border-slate-400 hover:bg-slate-50 hover:text-slate-900 disabled:cursor-not-allowed disabled:opacity-40"
-                aria-label="Inverser avec le champ précédent" title="Inverser avec le champ précédent">
-                <ArrowUpDown :size="16" :stroke-width="2" aria-hidden="true" />
-            </button>
+            <template v-for="index in rowCount - 1" :key="`swap-${index}`">
+                <button v-if="!isEventRow(index) && !isEventRow(index - 1)" type="button" @click="swapWithPrevious(index)"
+                    :style="{ gridRow: `${index} / span 2`, top: '50%' }"
+                    class="absolute right-11 z-10 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full border border-slate-300 bg-white text-slate-600 shadow-sm transition hover:border-slate-400 hover:bg-slate-50 hover:text-slate-900"
+                    aria-label="Inverser avec le champ précédent" title="Inverser avec le champ précédent">
+                    <ArrowUpDown :size="16" :stroke-width="2" aria-hidden="true" />
+                </button>
+            </template>
         </div>
 
         <!-- DEPARTURE TIME -->

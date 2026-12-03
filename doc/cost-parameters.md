@@ -67,18 +67,20 @@ pour autoriser cette unité en base. Aucune donnée existante n'est modifiée.
   (tracteur **ou** semi-remorque) appartenant à ce trajet. Un point d'intérêt est optionnel.
 - Sans événement rattaché à un trajet, un paramètre `MANUAL` ne doit avoir aucun impact sur ce trajet.
 - Un événement peut être supprimé depuis le détail du transport, après confirmation.
-  `DELETE /api/events/{id}` supprime l'événement et recalcule l'itinéraire avec les points
-  d'intérêt des événements restants, y compris lorsque la dernière étape est supprimée.
+  `DELETE /api/events/{id}` supprime l'événement et recalcule l'itinéraire si l'événement
+  supprimé a un point d'intérêt, y compris lorsque la dernière étape est supprimée.
   Ces opérations sont transactionnelles : un échec du recalcul annule la suppression.
   Le détail du transport (carte, événements et coûts) est ensuite rechargé.
 - Supprimer un transport supprime aussi ses événements. Un tracteur, une semi-remorque, un paramètre de coût
   ou un point d’intérêt utilisé par au moins un événement ne peut pas être supprimé : l’API répond HTTP 409
   en indiquant le nombre d’événements concernés.
-- Lors de la modification d'un transport, les événements géolocalisés sont préremplis
-  comme points de passage verrouillés. Ils restent inclus dans les calculs et ne peuvent
-  être ni remplacés ni déplacés depuis le formulaire d'itinéraire. Une croix permet en revanche
-  de supprimer l'événement, après confirmation : il est supprimé comme depuis le détail du transport
-  et l'itinéraire est recalculé.
+- En création, les événements sont provisoires jusqu'à la validation du service. Le service et ses
+  événements sont enregistrés dans une même transaction. Un événement géolocalisé est rattaché au
+  trajet passant par son lieu ; un événement sans lieu est rattaché au premier trajet.
+- Dans le formulaire d'itinéraire, tous les événements sont affichés, y compris ceux sans lieu.
+  Leur point de passage est verrouillé et inclus dans le calcul uniquement s'il est géolocalisé.
+  Les boutons permettent de modifier ou de supprimer l'événement ; pour un service existant,
+  les modifications du formulaire doivent être enregistrées avant de modifier un événement.
   Les étapes ajoutées manuellement restent modifiables et supprimables.
 - Les tiroirs de détail du tracteur et de la semi-remorque affichent en lecture seule les
   événements qui leur sont assignés (`GET /api/events/tractors/{id}` et

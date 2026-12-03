@@ -57,6 +57,15 @@ public class EventService {
 
     @Transactional
     public EventResponse create(EventRequest request) {
+        return create(request, true);
+    }
+
+    @Transactional
+    public EventResponse createForPlannedRoute(EventRequest request) {
+        return create(request, false);
+    }
+
+    private EventResponse create(EventRequest request, boolean recalculate) {
         Event event = new Event();
         Route route = applyRequest(event, request);
         event.setEventDate(route.getDepartureStart() == null ? LocalDateTime.now() : route.getDepartureStart().toLocalDateTime());
@@ -64,7 +73,7 @@ public class EventService {
 
         Event saved = eventRepository.save(event);
 
-        if (event.getPointOfInterest() != null) {
+        if (recalculate && event.getPointOfInterest() != null) {
             recalculateRoute(route);
         }
 

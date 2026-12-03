@@ -53,6 +53,7 @@ const dirty = ref(false)
 const formChanged = ref(false)
 const isSaving = ref(false)
 const showEventModal = ref(false)
+const eventToEdit = ref<EventResponse | null>(null)
 const eventToDelete = ref<number | null>(null)
 const deletingEvent = ref(false)
 
@@ -143,7 +144,22 @@ const hasUnsavedChanges = computed(() =>
 
 function handleEventSaved() {
     showEventModal.value = false
+    eventToEdit.value = null
     emit('saved')
+}
+
+function editEvent(id: number) {
+    if (hasUnsavedChanges.value) {
+        notification.error('Modification impossible', 'Enregistrez les modifications du trajet avant de modifier un événement.')
+        return
+    }
+    const event = props.events.find(item => item.id === id)
+    if (!event) {
+        notification.error('Modification impossible', 'Cet événement est introuvable.')
+        return
+    }
+    eventToEdit.value = event
+    showEventModal.value = true
 }
 
 function findRouteCost(route: TransportRouteDetail, label: string): number {
@@ -422,10 +438,12 @@ async function save() {
                 <section class="flex min-h-0 flex-col">
                     <div class="custom-scrollbar min-h-0 flex-1 overflow-auto rounded-2xl border border-slate-200 p-4">
                         <RouteForm :key="formSession" :initial-request="initialRequest" removable-events
+                            :events="events"
                             v-model:tractor-id="tractorId" v-model:semi-trailer-id="semiTrailerId"
                             v-model:driver-id="driverId" v-model:empty-trip="emptyTrip"
                             :disable-calculation="!dirty"
                             @changed="handleFormChanged" @route-calculated="handleRouteCalculated"
+                            @edit-event="editEvent"
                             @remove-event="eventToDelete = $event" />
                         <p v-if="dirty" class="mt-3 text-xs text-amber-700" role="status">
                             Recalculez l’itinéraire pour prendre en compte vos modifications.
@@ -528,9 +546,9 @@ async function save() {
             </div>
     </div>
     <AssignEventModal :show="showEventModal" :transport="eventTransport"
-        @close="showEventModal = false" @saved="handleEventSaved" />
+        :event="eventToEdit" @close="showEventModal = false; eventToEdit = null" @saved="handleEventSaved" />
     <ConfirmDeleteModal :show="eventToDelete !== null" :loading="deletingEvent" title="Supprimer l’événement"
-        message="Supprimer cet événement et son point de passage ? Le trajet sera recalculé et les modifications non enregistrées de cet onglet seront remplacées."
+        message="Supprimer cet événement ? Si un lieu est associé, le trajet sera recalculé. Les modifications non enregistrées de cet onglet seront remplacées."
         @close="!deletingEvent && (eventToDelete = null)" @confirm="confirmDeleteEvent" />
     <TractorModal :show="showCreateTractor" @close="showCreateTractor = false" @created="onTractorCreated" />
     <SemiTrailerModal :show="showCreateSemiTrailer" @close="showCreateSemiTrailer = false"

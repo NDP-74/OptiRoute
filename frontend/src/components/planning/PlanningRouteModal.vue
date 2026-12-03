@@ -10,6 +10,7 @@ import DriverModal from '@/components/drivers/DriverModal.vue'
 import CustomerModal from '@/components/customers/CustomerModal.vue'
 import HereMap from '@/components/maps/HereMap.vue'
 import RouteForm from '@/components/maps/RouteForm.vue'
+import AssignEventModal from '@/components/transports/AssignEventModal.vue'
 
 import { createTransportFromRoute, updateTransportFromRoute } from '@/api/transportApi'
 import { calculateRoute } from '@/api/here/mapsApi'
@@ -36,6 +37,7 @@ import { formatVehicleRegistration } from '@/utils/vehicleUtils'
 import {
     Building2,
     CalendarClock,
+    CalendarPlus,
     Clock,
     Fuel,
     ListChecks,
@@ -70,9 +72,20 @@ const emit = defineEmits<{
 const notification = useNotification()
 const eventToDelete = ref<number | null>(null)
 const deletingEvent = ref(false)
+const showEventModal = ref(false)
+const eventToEdit = ref<EventResponse | null>(null)
+const draftEvents = ref<EventResponse[]>([])
+const hasUnsavedChanges = ref(false)
+let nextDraftId = -1
+const formEvents = computed(() => props.editingTransport ? (props.events ?? []) : draftEvents.value)
 
 async function confirmDeleteEvent() {
     if (eventToDelete.value == null || deletingEvent.value) return
+    if (!props.editingTransport) {
+        draftEvents.value = draftEvents.value.filter(event => event.id !== eventToDelete.value)
+        eventToDelete.value = null
+        return
+    }
     deletingEvent.value = true
     try {
         await deleteEvent(eventToDelete.value)
@@ -286,8 +299,10 @@ const storedSchedule = computed(() => {
         const anchor = request.timeMode === 'ARRIVAL' ? end : start
         const shift = new Date(request.routeTime).getTime() - new Date(anchor).getTime()
         if (Number.isFinite(shift)) {
-            return { start: new Date(new Date(start).getTime() + shift).toISOString(),
-                end: new Date(new Date(end).getTime() + shift).toISOString() }
+            return {
+                start: new Date(new Date(start).getTime() + shift).toISOString(),
+                end: new Date(new Date(end).getTime() + shift).toISOString()
+            }
         }
     }
     return {
@@ -323,6 +338,7 @@ function close() {
 }
 
 function handleRouteCalculated(data: { response: RouteResponse; request: RouteRequest }, mode: EntryMode = activeMode.value) {
+    if (props.editingTransport) hasUnsavedChanges.value = true
     const state = modeStates[mode]
     state.request = data.request
     state.response = data.response
@@ -339,8 +355,10 @@ function handleRouteCalculated(data: { response: RouteResponse; request: RouteRe
 }
 
 function handleFormChanged(draft: RouteRequest | null, pendingEndpoint: boolean, mode: EntryMode) {
+    if (props.editingTransport) hasUnsavedChanges.value = true
     const state = modeStates[mode]
     if (!props.editingTransport || !draft) {
+        if (draft) state.request = draft
         state.dirty = true
         return
     }
@@ -464,6 +482,7 @@ async function initializeFromProps() {
     await nextTick()
     modeStates.manual.dirty = false
     modeStates.dashdoc.dirty = false
+    hasUnsavedChanges.value = false
 
     if (routeRequest.value && routeResponse.value?.routes.length) {
         const routes = routeResponse.value.routes
@@ -575,6 +594,23 @@ async function saveRoute() {
             },
             selectedRoute: savedRoute,
         }
+        if (!props.editingTransport && draftEvents.value.length) {
+            request.events = draftEvents.value.map(event => {
+                const assignedTractor = event.tractorId != null
+                const assignedVehicle = assignedTractor ? tractorId.value : semiTrailerId.value
+                if (assignedVehicle == null) {
+                    throw new Error('Un événement est associé à un véhicule qui n’est plus sélectionné.')
+                }
+                return {
+                    clientId: event.id,
+                    costParameterId: event.costParameterId,
+                    pointOfInterestId: event.pointOfInterestId,
+                    tractorId: assignedTractor ? assignedVehicle : null,
+                    semiTrailerId: assignedTractor ? null : assignedVehicle,
+                    durationMinutes: event.durationMinutes,
+                }
+            })
+        }
 
         if (props.editingTransport) {
             await updateTransportFromRoute(props.editingTransport.id, request)
@@ -594,10 +630,61 @@ async function saveRoute() {
 }
 
 function openForm() {
+    draftEvents.value = []
+    nextDraftId = -1
+    eventToEdit.value = null
+    showEventModal.value = false
     driverId.value = undefined
     customerId.value = undefined
     revenue.value = null
     void initializeFromProps()
+}
+
+const eventTransport = computed(() => {
+    if (props.editingTransport) {
+        const transport = props.editingTransport
+        const route = transport.routes.find(item => item.routeId === eventToEdit.value?.routeId) ?? transport.routes[0]
+        if (!route) return null
+        return {
+            id: transport.id, routeId: route.routeId,
+            tractorId: route.tractorId, semiTrailerId: route.semiTrailerId,
+            tractorRegistration: tractors.value.find(item => item.id === route.tractorId)?.registration ?? null,
+            semiTrailerRegistration: semiTrailers.value.find(item => item.id === route.semiTrailerId)?.registration ?? null,
+        }
+    }
+    return {
+        id: 0, routeId: 0, tractorId: tractorId.value, semiTrailerId: semiTrailerId.value,
+        tractorRegistration: tractors.value.find(item => item.id === tractorId.value)?.registration ?? null,
+        semiTrailerRegistration: semiTrailers.value.find(item => item.id === semiTrailerId.value)?.registration ?? null,
+    }
+})
+
+function openEvent(id?: number) {
+    if (props.editingTransport && hasUnsavedChanges.value) {
+        notification.error('Modification impossible', 'Enregistrez les modifications du service avant de modifier un événement.')
+        return
+    }
+    const event = id == null ? null : formEvents.value.find(item => item.id === id)
+    if (id != null && !event) {
+        notification.error('Modification impossible', 'Cet événement est introuvable.')
+        return
+    }
+    eventToEdit.value = event ?? null
+    showEventModal.value = true
+}
+
+watch([driverId, tractorId, semiTrailerId, customerId, emptyTrip, revenue,
+    loadingDurationMinutes, unloadingDurationMinutes, serviceWindows], () => {
+        if (props.editingTransport) hasUnsavedChanges.value = true
+    }, { deep: true, flush: 'sync' })
+
+function saveDraftEvent(event: Omit<EventResponse, 'id' | 'routeId' | 'eventDate'>) {
+    const draft: EventResponse = {
+        ...event, id: eventToEdit.value?.id ?? nextDraftId--, routeId: 0, eventDate: '',
+    }
+    const index = draftEvents.value.findIndex(item => item.id === draft.id)
+    if (index < 0) draftEvents.value.push(draft)
+    else draftEvents.value[index] = draft
 }
 
 watch(() => props.show, (show) => {
@@ -681,8 +768,8 @@ onMounted(async () => {
                                     Chauffeur
                                 </label>
                                 <CreateSelect v-model="selectedDriverId" :options="driverOptions" :disabled="isSaving"
-                                    label="Chauffeur" placeholder="Sélectionner un chauffeur" create-label="Nouveau chauffeur"
-                                    @update:model-value="applyDriverVehicles"
+                                    label="Chauffeur" placeholder="Sélectionner un chauffeur"
+                                    create-label="Nouveau chauffeur" @update:model-value="applyDriverVehicles"
                                     @create="showCreateDriver = true" />
                             </div>
 
@@ -693,8 +780,8 @@ onMounted(async () => {
                                     Tracteur
                                 </label>
                                 <CreateSelect v-model="tractorId" :options="tractorOptions" :disabled="isSaving"
-                                    label="Tracteur" placeholder="Sélectionner un tracteur" create-label="Nouveau véhicule"
-                                    @create="showCreateTractor = true" />
+                                    label="Tracteur" placeholder="Sélectionner un tracteur"
+                                    create-label="Nouveau véhicule" @create="showCreateTractor = true" />
                             </div>
 
                             <div class="space-y-1.5">
@@ -714,8 +801,8 @@ onMounted(async () => {
                                     <Building2 :size="14" />
                                     Donneur d’ordre
                                 </label>
-                                <CreateSelect v-model="selectedCustomerId" :options="customerOptions" :disabled="isSaving"
-                                    label="Donneur d’ordre" placeholder="Aucun donneur d’ordre"
+                                <CreateSelect v-model="selectedCustomerId" :options="customerOptions"
+                                    :disabled="isSaving" label="Donneur d’ordre" placeholder="Aucun donneur d’ordre"
                                     create-label="Nouveau donneur d’ordre" @create="showCreateCustomer = true" />
                             </div>
 
@@ -780,11 +867,11 @@ onMounted(async () => {
                                     v-show="activeMode === mode">
                                     <RouteForm :initial-request="initialFormRequest"
                                         :service-timing="mode === 'dashdoc' ? simulationTiming : undefined"
-                                        v-model:tractor-id="tractorId" v-model:semi-trailer-id="semiTrailerId"
-                                        v-model:driver-id="driverId" v-model:empty-trip="emptyTrip"
-                                        :removable-events="!!editingTransport"
+                                        :events="formEvents" v-model:tractor-id="tractorId"
+                                        v-model:semi-trailer-id="semiTrailerId" v-model:driver-id="driverId"
+                                        v-model:empty-trip="emptyTrip" removable-events
                                         :disable-calculation="!!editingTransport && !modeStates[mode].dirty"
-                                        @remove-event="eventToDelete = $event"
+                                        @remove-event="eventToDelete = $event" @edit-event="openEvent($event)"
                                         @changed="(draft, pending) => handleFormChanged(draft, pending, mode)"
                                         @route-calculated="handleRouteCalculated($event, mode)">
                                         <fieldset v-if="mode === 'dashdoc'" class="space-y-3">
@@ -917,14 +1004,24 @@ onMounted(async () => {
                 </div>
 
                 <div class="ml-auto flex gap-3">
+
                     <button type="button"
-                        class="rounded-xl border border-slate-300 px-4 py-2 text-slate-700 hover:bg-slate-50"
+                        class="rounded-xl border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
                         :disabled="isSaving" @click="close">
                         Annuler
                     </button>
 
                     <button type="button"
-                        class="rounded-xl bg-blue-600 px-4 py-2 font-semibold text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
+                        class="inline-flex items-center gap-2 rounded-xl border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+                        :disabled="isSaving || !eventTransport || (tractorId === null && semiTrailerId === null)
+                            || (!!editingTransport && hasUnsavedChanges)"
+                        :title="editingTransport && hasUnsavedChanges ? 'Enregistrez les modifications du service avant d’assigner un événement.' : undefined"
+                        @click="openEvent()">
+                        <CalendarPlus class="h-4 w-4" /> Assigner un événement
+                    </button>
+
+                    <button type="button"
+                        class="rounded-xl bg-blue-600 px-4 py-2 text-sm font-medium text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
                         :disabled="!effectiveRoute || !routeRequest || driverId === undefined || tractorId === null || isSaving"
                         @click="saveRoute">
                         {{ isSaving ? 'Enregistrement...' : (props.editingTransport ? "Mettre à jour l'itinéraire" :
@@ -935,9 +1032,12 @@ onMounted(async () => {
 
         </div>
     </component>
-    <ConfirmDeleteModal :show="eventToDelete !== null" :loading="deletingEvent" title="Supprimer l’événement"
-        message="Supprimer cet événement et son point de passage ? Le trajet sera recalculé et les modifications non enregistrées de la replanification seront remplacées."
-        @close="!deletingEvent && (eventToDelete = null)" @confirm="confirmDeleteEvent" />
+    <ConfirmDeleteModal :show="eventToDelete !== null" :loading="deletingEvent" title="Supprimer l’événement" :message="editingTransport
+        ? 'Supprimer cet événement ? Si un lieu est associé, le trajet sera recalculé. Les modifications non enregistrées seront remplacées.'
+        : 'Supprimer cet événement provisoire ?'" @close="!deletingEvent && (eventToDelete = null)"
+        @confirm="confirmDeleteEvent" />
+    <AssignEventModal :show="showEventModal" :transport="eventTransport" :event="eventToEdit" :draft="!editingTransport"
+        @draft-saved="saveDraftEvent" @saved="emit('saved')" @close="showEventModal = false; eventToEdit = null" />
     <TractorModal :show="showCreateTractor" @close="showCreateTractor = false" @created="onTractorCreated" />
     <SemiTrailerModal :show="showCreateSemiTrailer" @close="showCreateSemiTrailer = false"
         @created="onSemiTrailerCreated" />

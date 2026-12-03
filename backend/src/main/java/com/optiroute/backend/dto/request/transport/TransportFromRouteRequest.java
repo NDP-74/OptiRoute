@@ -1,8 +1,13 @@
 package com.optiroute.backend.dto.request.transport;
 
 import com.optiroute.backend.dto.response.route.RouteDto;
+import java.util.List;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 
-public record TransportFromRouteRequest(@NotNull @Valid TransportRequest transport, @NotNull RouteDto selectedRoute) {
+public record TransportFromRouteRequest(@NotNull @Valid TransportRequest transport, @NotNull RouteDto selectedRoute,
+        List<@NotNull @Valid PendingEventRequest> events) {
+    public TransportFromRouteRequest(TransportRequest transport, RouteDto selectedRoute) {
+        this(transport, selectedRoute, null);
+    }
 }

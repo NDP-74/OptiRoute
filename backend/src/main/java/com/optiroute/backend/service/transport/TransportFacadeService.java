@@ -29,6 +29,7 @@ public class TransportFacadeService {
     private final RouteRequestFactory routeRequestFactory;
     private final RouteOptimizationService routeOptimizationService;
     private final TransportRoutePlanner transportRoutePlanner;
+    private final TransportCreationService transportCreationService;
 
     // Les appels HERE (calcul et planification) sont faits hors transaction ; seule l'écriture du service
     // et de ses trajets est transactionnelle (ServiceRouteService), sans sauvegarde partielle en cas d'échec.
@@ -72,11 +73,17 @@ public class TransportFacadeService {
     }
 
     public Service createFromRoute(TransportFromRouteRequest request) {
-        return serviceRouteService.create(request.transport(),
-            transportRoutePlanner.plan(request.transport(), request.selectedRoute()));
+        var segments = transportRoutePlanner.plan(request.transport(), request.selectedRoute());
+        if (request.events() == null || request.events().isEmpty()) {
+            return serviceRouteService.create(request.transport(), segments);
+        }
+        return transportCreationService.create(request.transport(), segments, request.events());
     }
 
     public Service updateFromRoute(Long id, TransportFromRouteRequest request) {
+        if (request.events() != null && !request.events().isEmpty()) {
+            throw new TransportPlanningException("Les événements provisoires sont réservés à la création.");
+        }
         if (serviceRouteService.hasSameEndpoints(id, request.transport())) {
             return serviceRouteService.updateWithoutRouting(id, request.transport());
         }

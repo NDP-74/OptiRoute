@@ -8,6 +8,10 @@ export interface EventCreateRequest {
     durationMinutes: number
 }
 
+export interface PendingEventRequest extends Omit<EventCreateRequest, 'serviceId' | 'routeId'> {
+    clientId: number
+}
+
 export interface EventResponse {
     id: number
     routeId: number

@@ -17,13 +17,15 @@ import { formatVehicleRegistration } from '@/utils/vehicleUtils'
 
 const props = defineProps<{
     show: boolean
-    transport: TransportDetail | null
+    transport: Pick<TransportDetail, 'id' | 'routeId' | 'tractorId' | 'semiTrailerId' | 'tractorRegistration' | 'semiTrailerRegistration'> | null
     event?: EventResponse | null
+    draft?: boolean
 }>()
 
 const emit = defineEmits<{
     close: []
     saved: []
+    'draft-saved': [event: Omit<EventResponse, 'id' | 'routeId' | 'eventDate'>]
 }>()
 
 const notification = useNotification()
@@ -91,7 +93,20 @@ const submit = async () => {
             durationMinutes: durationMinutes.value === '' ? 0 : durationMinutes.value
         }
 
-        if (props.event) {
+        if (props.draft) {
+            const parameter = costParameters.value.find(item => item.id === costParameterId.value)
+            const point = pointsOfInterest.value.find(item => item.id === pointOfInterestId.value)
+            if (!parameter || (pointOfInterestId.value != null && !point)) {
+                throw new Error('Le paramètre de coût ou le point d’intérêt sélectionné est introuvable.')
+            }
+            emit('draft-saved', {
+                ...request,
+                costParameterLabel: parameter.label,
+                pointOfInterestLabel: point?.label ?? null,
+                pointOfInterestLatitude: point?.latitude ?? null,
+                pointOfInterestLongitude: point?.longitude ?? null,
+            })
+        } else if (props.event) {
             await updateEvent(props.event.id, request)
             notification.success('Événement modifié', 'L’événement a bien été modifié.')
         } else {
@@ -99,7 +114,7 @@ const submit = async () => {
             notification.success('Événement créé', 'L’événement a bien été assigné.')
         }
 
-        emit('saved')
+        if (!props.draft) emit('saved')
         emit('close')
     } catch (error) {
         notification.error(
