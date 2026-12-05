@@ -37,9 +37,10 @@ class DashdocWebhookProcessorTest {
     private final RouteRepository routes = mock(RouteRepository.class);
     private final TransportFacadeService facade = mock(TransportFacadeService.class);
     private final ServiceRouteService serviceRoutes = mock(ServiceRouteService.class);
+    private final DashdocWebhookQueueState queueState = new DashdocWebhookQueueState();
     private final DashdocWebhookProcessor processor = new DashdocWebhookProcessor(jdbc, transactions,
         new ObjectMapper(), mapper, services, routes, mock(DriverRepository.class),
-        mock(TractorRepository.class), mock(SemiTrailerRepository.class), facade, serviceRoutes);
+        mock(TractorRepository.class), mock(SemiTrailerRepository.class), facade, serviceRoutes, queueState);
 
     @BeforeEach
     @SuppressWarnings("unchecked")
@@ -99,6 +100,15 @@ class DashdocWebhookProcessorTest {
 
         verify(jdbc).update(contains("attempts = attempts + 1"), eq("Conducteur introuvable"), eq(42L));
         verify(facade, never()).createTransport(any());
+    }
+
+    @Test
+    void pausedQueueDoesNotProcessEvents() {
+        queueState.setPaused(true);
+
+        processor.drainQueue();
+
+        verifyNoInteractions(transactions, jdbc);
     }
 
     @Test

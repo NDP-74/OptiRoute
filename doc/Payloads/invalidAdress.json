@@ -1,0 +1,865 @@
+{
+    "data": {
+        "uid": "01a24161-a2c9-7dcb-858a-d7e6afc9f12b",
+        "tags": [
+            {
+                "pk": 133838,
+                "name": "CITERNE BASCULANTE",
+                "color": "#FA9538",
+                "tag_group_id": 2041
+            }
+        ],
+        "price": null,
+        "shape": "simple",
+        "status": "confirmed",
+        "created": "2026-12-04T14:07:27.491302Z",
+        "deleted": null,
+        "updated": "2026-12-04T14:13:10.119749Z",
+        "is_order": false,
+        "messages": [],
+        "segments": [
+            {
+                "uid": "01a24161-a2e4-767c-a9e0-897d015f199c",
+                "origin": {
+                    "eta": null,
+                    "uid": "01a24161-a2cc-7248-9afa-91a8f008da73",
+                    "trip": {
+                        "uid": "01a24161-a2e3-7ae4-af75-a795567b0421",
+                        "name": "",
+                        "status": "unstarted",
+                        "is_prepared": false
+                    },
+                    "slots": [
+                        {
+                            "end": "2026-12-07T07:00:00+00:00",
+                            "start": "2026-12-07T06:00:00+00:00"
+                        }
+                    ],
+                    "action": "",
+                    "address": {
+                        "pk": 178397958,
+                        "city": "Cruas",
+                        "name": "LAFARGE CIMENTS 07 CRUAS",
+                        "radius": 500,
+                        "address": "15 Rue Gabriel P\u00e9ri",
+                        "company": {
+                            "pk": 2024596,
+                            "name": "LAFARGE CIMENTS CRUAS",
+                            "country": "FR",
+                            "remote_id": "",
+                            "vat_number": "",
+                            "is_verified": false,
+                            "phone_number": "+33689953332",
+                            "trade_number": "",
+                            "settings_logo": null,
+                            "settings_stamp": null,
+                            "invoicing_remote_id": "",
+                            "settings_print_mode": false,
+                            "settings_contract_html": "",
+                            "settings_special_agreements": "",
+                            "settings_constrain_reference_edition": false,
+                            "settings_display_rental_worked_hours": true,
+                            "settings_transport_order_observations": "",
+                            "settings_ignore_creator_constraint_in_signature_process": false
+                        },
+                        "country": "FR",
+                        "created": "2026-12-04T14:07:27.482911Z",
+                        "is_demo": false,
+                        "latitude": 44.65811,
+                        "original": 52246441,
+                        "postcode": "07350",
+                        "is_origin": true,
+                        "longitude": 4.76286,
+                        "remote_id": "",
+                        "created_by": 1333184,
+                        "is_carrier": false,
+                        "is_shipper": false,
+                        "instructions": "T\u00e9l: 04 75 51 48 80\nHoraires: Lundi/Vendredi 8h00-17h00",
+                        "is_destination": true,
+                        "coords_validated": true,
+                        "administrative_area": "",
+                        "theoretical_activity_duration_in_min": null
+                    },
+                    "category": "loading",
+                    "real_end": null,
+                    "reference": "59150969",
+                    "remote_id": "",
+                    "real_start": null,
+                    "eta_tracking": false,
+                    "instructions": "T\u00e9l: 04 75 51 48 80\nHoraires: Lundi/Vendredi 8h00-17h00",
+                    "is_booking_needed": false,
+                    "signature_process": "sign_on_glass",
+                    "punctuality_status": "untracked",
+                    "supports_exchanges": [],
+                    "loading_instructions": "T\u00e9l: 04 75 51 48 80\nHoraires: Lundi/Vendredi 8h00-17h00",
+                    "trucker_instructions": null,
+                    "manual_emission_value": null,
+                    "unloading_instructions": ""
+                },
+                "trucker": {
+                    "pk": 193016,
+                    "user": 249368,
+                    "remote_id": "",
+                    "display_name": "Florin Nicolae Purcarea",
+                    "is_dedicated": false,
+                    "phone_number": "+33764252108",
+                    "phone_number_personal": "+33602347517"
+                },
+                "vehicle": {
+                    "pk": 55299669,
+                    "tags": [],
+                    "carrier": 1333184,
+                    "country": "FR",
+                    "created": "2026-12-04T14:13:10.025654Z",
+                    "category": "unknown",
+                    "original": 8557541,
+                    "fuel_type": "GO",
+                    "remote_id": "2037",
+                    "fleet_number": "2037",
+                    "is_dedicated": false,
+                    "license_plate": "EQ660CG",
+                    "telematic_vehicle": null,
+                    "administrative_area": "",
+                    "tachograph_deadline": null,
+                    "speed_limiter_deadline": null,
+                    "technical_control_deadline": null,
+                    "used_for_qualimat_transports": false,
+                    "gross_combination_weight_in_tons": 44.12
+                },
+                "trailers": [
+                    {
+                        "pk": 54571039,
+                        "tags": [],
+                        "carrier": 1333184,
+                        "country": "FR",
+                        "created": "2026-12-04T14:13:10.036268Z",
+                        "original": 10586428,
+                        "remote_id": "VCB016",
+                        "fleet_number": "VCB016",
+                        "is_dedicated": false,
+                        "license_plate": "BK856WT",
+                        "administrative_area": "",
+                        "technical_control_deadline": null,
+                        "used_for_qualimat_transports": true
+                    }
+                ],
+                "remote_id": "",
+                "sort_order": 0,
+                "destination": {
+                    "eta": null,
+                    "uid": "01a24161-a2d1-7dd9-8d46-66bcf76ff3c2",
+                    "trip": {
+                        "uid": "01a24161-a2e3-7ae4-af75-a795567b0421",
+                        "name": "",
+                        "status": "unstarted",
+                        "is_prepared": false
+                    },
+                    "slots": [
+                        {
+                            "end": "2026-12-08T11:00:00+00:00",
+                            "start": "2026-12-08T06:00:00+00:00"
+                        }
+                    ],
+                    "action": "",
+                    "address": {
+                        "pk": 178397959,
+                        "city": "LA MOTHE ACHARD",
+                        "name": "PRB 85 LA MOTHE ACHARD",
+                        "radius": 500,
+                        "address": "7 RUE MICHEL BRETON",
+                        "company": null,
+                        "country": "FR",
+                        "created": "2026-12-04T14:07:27.483122Z",
+                        "is_demo": false,
+                        "latitude": null,
+                        "original": 58495649,
+                        "postcode": "85150",
+                        "is_origin": false,
+                        "longitude": null,
+                        "remote_id": "",
+                        "created_by": 1333185,
+                        "is_carrier": false,
+                        "is_shipper": false,
+                        "instructions": "",
+                        "is_destination": true,
+                        "coords_validated": true,
+                        "administrative_area": "",
+                        "theoretical_activity_duration_in_min": null
+                    },
+                    "category": "unloading",
+                    "real_end": null,
+                    "reference": "",
+                    "remote_id": "",
+                    "real_start": null,
+                    "eta_tracking": false,
+                    "instructions": "",
+                    "is_booking_needed": false,
+                    "signature_process": "sign_on_glass",
+                    "punctuality_status": "untracked",
+                    "supports_exchanges": [],
+                    "loading_instructions": "",
+                    "trucker_instructions": null,
+                    "manual_emission_value": null,
+                    "unloading_instructions": ""
+                },
+                "scheduled_end": "2026-12-08T06:00:00Z",
+                "child_transport": null,
+                "scheduled_start": "2026-12-07T06:00:00Z",
+                "fuel_consumption": null,
+                "scheduled_end_range": {
+                    "end": "2026-12-08T11:00:00Z",
+                    "start": "2026-12-08T06:00:00Z"
+                },
+                "scheduled_start_range": {
+                    "end": "2026-12-07T07:00:00Z",
+                    "start": "2026-12-07T06:00:00Z"
+                }
+            }
+        ],
+        "documents": [],
+        "remote_id": "",
+        "created_by": {
+            "pk": 1333185,
+            "name": "SOCIETE DES TRANSPORTS FERTIER",
+            "country": "FR",
+            "vat_number": "FR91313484206",
+            "is_verified": true,
+            "trade_number": "31348420600021",
+            "settings_logo": "https://media.dashdoc.eu/dashdoc-media/media/carriers/abe58b4b-0a62-4dd3-8d67-a1a5f3a74e11.jpg",
+            "settings_stamp": null,
+            "settings_print_mode": false,
+            "settings_contract_html": "",
+            "settings_special_agreements": "",
+            "settings_constrain_reference_edition": false,
+            "settings_display_rental_worked_hours": true,
+            "settings_transport_order_observations": "",
+            "settings_ignore_creator_constraint_in_signature_process": false
+        },
+        "deliveries": [
+            {
+                "uid": "01a24161-a2d6-7057-b9e2-cb19c69fe35d",
+                "loads": [
+                    {
+                        "uid": "01a24161-a2e2-7374-a808-6832fc181e47",
+                        "good": {
+                            "uid": "01a24161-a29f-706f-8864-eaf9ca003b96",
+                            "name": "CR NATHURAL",
+                            "remote_id": "",
+                            "adr_un_code": "",
+                            "is_dangerous": false,
+                            "adr_dashdoc_id": null,
+                            "legal_mentions": "",
+                            "adr_packing_type": null,
+                            "additional_information": "",
+                            "adr_un_description_by_language": {}
+                        },
+                        "steres": null,
+                        "volume": null,
+                        "weight": 30000.0,
+                        "category": "bulk",
+                        "good_uid": "01a24161-a29f-706f-8864-eaf9ca003b96",
+                        "quantity": null,
+                        "reference": "",
+                        "remote_id": "",
+                        "adr_un_code": "",
+                        "description": "CR NATHURAL",
+                        "identifiers": [],
+                        "idtf_number": "",
+                        "length_unit": "meter",
+                        "tare_weight": null,
+                        "temperature": "",
+                        "volume_unit": "m3",
+                        "weight_unit": "kilogram",
+                        "is_dangerous": false,
+                        "refrigerated": false,
+                        "handling_unit": {
+                            "uid": "dashdoc-default-1333185-bulk",
+                            "name": "bulk",
+                            "remote_id": "",
+                            "loads_fields": {
+                                "weight": {
+                                    "unit": "kilogram",
+                                    "value": "32000"
+                                }
+                            },
+                            "is_dashdoc_default": true,
+                            "pallet_equivalence": null,
+                            "can_be_used_in_loads": true,
+                            "dashdoc_load_category": "bulk",
+                            "has_pallet_equivalence": false,
+                            "loads_calculation_method": "manual"
+                        },
+                        "linear_meters": null,
+                        "legal_mentions": "",
+                        "use_identifiers": false,
+                        "container_number": "",
+                        "temperature_unit": "celsius",
+                        "wood_volume_unit": "stere",
+                        "handling_unit_uid": "dashdoc-default-1333185-bulk",
+                        "pallet_equivalence": null,
+                        "volume_display_unit": "m3",
+                        "trucker_observations": "",
+                        "use_container_number": false,
+                        "container_seal_number": "",
+                        "dangerous_goods_category": "",
+                        "identifiers_observations": "",
+                        "complementary_information": "",
+                        "use_container_seal_number": false,
+                        "adr_un_description_by_language": {}
+                    }
+                ],
+                "origin": {
+                    "eta": null,
+                    "uid": "01a24161-a2cc-7248-9afa-91a8f008da73",
+                    "trip": {
+                        "uid": "01a24161-a2e3-7ae4-af75-a795567b0421",
+                        "name": "",
+                        "status": "unstarted",
+                        "is_prepared": false
+                    },
+                    "slots": [
+                        {
+                            "end": "2026-12-07T07:00:00+00:00",
+                            "start": "2026-12-07T06:00:00+00:00"
+                        }
+                    ],
+                    "action": "",
+                    "address": {
+                        "pk": 178397958,
+                        "city": "Cruas",
+                        "name": "LAFARGE CIMENTS 07 CRUAS",
+                        "radius": 500,
+                        "address": "15 Rue Gabriel P\u00e9ri",
+                        "company": {
+                            "pk": 2024596,
+                            "name": "LAFARGE CIMENTS CRUAS",
+                            "country": "FR",
+                            "remote_id": "",
+                            "vat_number": "",
+                            "is_verified": false,
+                            "phone_number": "+33689953332",
+                            "trade_number": "",
+                            "settings_logo": null,
+                            "settings_stamp": null,
+                            "invoicing_remote_id": "",
+                            "settings_print_mode": false,
+                            "settings_contract_html": "",
+                            "settings_special_agreements": "",
+                            "settings_constrain_reference_edition": false,
+                            "settings_display_rental_worked_hours": true,
+                            "settings_transport_order_observations": "",
+                            "settings_ignore_creator_constraint_in_signature_process": false
+                        },
+                        "country": "FR",
+                        "created": "2026-12-04T14:07:27.482911Z",
+                        "is_demo": false,
+                        "latitude": 44.65811,
+                        "original": 52246441,
+                        "postcode": "07350",
+                        "is_origin": true,
+                        "longitude": 4.76286,
+                        "remote_id": "",
+                        "created_by": 1333184,
+                        "is_carrier": false,
+                        "is_shipper": false,
+                        "instructions": "T\u00e9l: 04 75 51 48 80\nHoraires: Lundi/Vendredi 8h00-17h00",
+                        "is_destination": true,
+                        "coords_validated": true,
+                        "administrative_area": "",
+                        "theoretical_activity_duration_in_min": null
+                    },
+                    "category": "loading",
+                    "real_end": null,
+                    "reference": "59150969",
+                    "remote_id": "",
+                    "real_start": null,
+                    "eta_tracking": false,
+                    "instructions": "T\u00e9l: 04 75 51 48 80\nHoraires: Lundi/Vendredi 8h00-17h00",
+                    "is_booking_needed": false,
+                    "signature_process": "sign_on_glass",
+                    "punctuality_status": "untracked",
+                    "supports_exchanges": [],
+                    "loading_instructions": "T\u00e9l: 04 75 51 48 80\nHoraires: Lundi/Vendredi 8h00-17h00",
+                    "trucker_instructions": null,
+                    "manual_emission_value": null,
+                    "unloading_instructions": ""
+                },
+                "remote_id": "",
+                "destination": {
+                    "eta": null,
+                    "uid": "01a24161-a2d1-7dd9-8d46-66bcf76ff3c2",
+                    "trip": {
+                        "uid": "01a24161-a2e3-7ae4-af75-a795567b0421",
+                        "name": "",
+                        "status": "unstarted",
+                        "is_prepared": false
+                    },
+                    "slots": [
+                        {
+                            "end": "2026-12-08T11:00:00+00:00",
+                            "start": "2026-12-08T06:00:00+00:00"
+                        }
+                    ],
+                    "action": "",
+                    "address": {
+                        "pk": 178397959,
+                        "city": "LA MOTHE ACHARD",
+                        "name": "PRB 85 LA MOTHE ACHARD",
+                        "radius": 500,
+                        "address": "7 RUE MICHEL BRETON",
+                        "company": null,
+                        "country": "FR",
+                        "created": "2026-12-04T14:07:27.483122Z",
+                        "is_demo": false,
+                        "latitude": null,
+                        "original": 58495649,
+                        "postcode": "85150",
+                        "is_origin": false,
+                        "longitude": null,
+                        "remote_id": "",
+                        "created_by": 1333185,
+                        "is_carrier": false,
+                        "is_shipper": false,
+                        "instructions": "",
+                        "is_destination": true,
+                        "coords_validated": true,
+                        "administrative_area": "",
+                        "theoretical_activity_duration_in_min": null
+                    },
+                    "category": "unloading",
+                    "real_end": null,
+                    "reference": "",
+                    "remote_id": "",
+                    "real_start": null,
+                    "eta_tracking": false,
+                    "instructions": "",
+                    "is_booking_needed": false,
+                    "signature_process": "sign_on_glass",
+                    "punctuality_status": "untracked",
+                    "supports_exchanges": [],
+                    "loading_instructions": "",
+                    "trucker_instructions": null,
+                    "manual_emission_value": null,
+                    "unloading_instructions": ""
+                },
+                "tracking_id": "XXXXXX-XXXXXX",
+                "origin_loads": null,
+                "planned_loads": [
+                    {
+                        "uid": "01a24161-a2e2-7374-a808-6832fc181e47",
+                        "good": {
+                            "uid": "01a24161-a29f-706f-8864-eaf9ca003b96",
+                            "name": "CR NATHURAL",
+                            "remote_id": "",
+                            "adr_un_code": "",
+                            "is_dangerous": false,
+                            "adr_dashdoc_id": null,
+                            "legal_mentions": "",
+                            "adr_packing_type": null,
+                            "additional_information": "",
+                            "adr_un_description_by_language": {}
+                        },
+                        "steres": null,
+                        "volume": null,
+                        "weight": 30000.0,
+                        "category": "bulk",
+                        "good_uid": "01a24161-a29f-706f-8864-eaf9ca003b96",
+                        "quantity": null,
+                        "reference": "",
+                        "remote_id": "",
+                        "adr_un_code": "",
+                        "description": "CR NATHURAL",
+                        "identifiers": [],
+                        "idtf_number": "",
+                        "length_unit": "meter",
+                        "tare_weight": null,
+                        "temperature": "",
+                        "volume_unit": "m3",
+                        "weight_unit": "kilogram",
+                        "is_dangerous": false,
+                        "refrigerated": false,
+                        "handling_unit": {
+                            "uid": "dashdoc-default-1333185-bulk",
+                            "name": "bulk",
+                            "remote_id": "",
+                            "loads_fields": {
+                                "weight": {
+                                    "unit": "kilogram",
+                                    "value": "32000"
+                                }
+                            },
+                            "is_dashdoc_default": true,
+                            "pallet_equivalence": null,
+                            "can_be_used_in_loads": true,
+                            "dashdoc_load_category": "bulk",
+                            "has_pallet_equivalence": false,
+                            "loads_calculation_method": "manual"
+                        },
+                        "linear_meters": null,
+                        "legal_mentions": "",
+                        "use_identifiers": false,
+                        "container_number": "",
+                        "temperature_unit": "celsius",
+                        "wood_volume_unit": "stere",
+                        "handling_unit_uid": "dashdoc-default-1333185-bulk",
+                        "pallet_equivalence": null,
+                        "volume_display_unit": "m3",
+                        "trucker_observations": "",
+                        "use_container_number": false,
+                        "container_seal_number": "",
+                        "dangerous_goods_category": "",
+                        "identifiers_observations": "",
+                        "complementary_information": "",
+                        "use_container_seal_number": false,
+                        "adr_un_description_by_language": {}
+                    }
+                ],
+                "sequential_id": 50684003,
+                "multiple_rounds": false,
+                "shipper_address": {
+                    "pk": 51718510,
+                    "city": "Issy-les-Moulineaux",
+                    "name": "LAFARGE CIMENTS DISTRIBUTION",
+                    "radius": 500,
+                    "address": "14-16 Boulevard Garibaldi",
+                    "company": {
+                        "pk": 1845907,
+                        "name": "LAFARGE CIMENTS DISTRIBUTION",
+                        "country": "FR",
+                        "remote_id": "",
+                        "vat_number": "FR30451120331",
+                        "is_verified": false,
+                        "phone_number": "",
+                        "trade_number": "45112033100165",
+                        "settings_logo": null,
+                        "settings_stamp": null,
+                        "invoicing_remote_id": "0fe191d8-1ab1-46bc-b05c-012db71e37cd",
+                        "settings_print_mode": false,
+                        "settings_contract_html": "",
+                        "settings_special_agreements": "",
+                        "settings_constrain_reference_edition": false,
+                        "settings_display_rental_worked_hours": true,
+                        "settings_transport_order_observations": "",
+                        "settings_ignore_creator_constraint_in_signature_process": false
+                    },
+                    "country": "FR",
+                    "created": "2023-01-27T09:05:57.190741Z",
+                    "is_demo": false,
+                    "latitude": 48.82213,
+                    "original": 51718510,
+                    "postcode": "92130",
+                    "is_origin": false,
+                    "longitude": 2.26166,
+                    "remote_id": "",
+                    "created_by": 1845907,
+                    "is_carrier": false,
+                    "is_shipper": true,
+                    "instructions": "",
+                    "is_destination": false,
+                    "coords_validated": false,
+                    "administrative_area": ""
+                },
+                "destination_loads": null,
+                "shipper_reference": "",
+                "tracking_contacts": []
+            }
+        ],
+        "archived_by": [],
+        "invite_code": "MKLCF6S3F",
+        "instructions": "",
+        "loading_plan": null,
+        "global_status": "accepted",
+        "sequential_id": 46076872,
+        "created_device": null,
+        "invoice_number": null,
+        "invoiced_price": null,
+        "status_updates": [
+            {
+                "uid": "01a24161-a2ca-709f-ba16-298c8e6b54ce",
+                "site": null,
+                "author": {
+                    "pk": 439921,
+                    "email": "rbernonexploitationvm@gmail.com",
+                    "company": 1333184,
+                    "display_name": "Rodrigue Bernon",
+                    "phone_number": "+33685308118"
+                },
+                "target": null,
+                "content": "",
+                "created": "2026-12-04T14:07:27.857831Z",
+                "invoice": null,
+                "segment": null,
+                "site_id": null,
+                "category": "created",
+                "delivery": null,
+                "latitude": null,
+                "longitude": null,
+                "signature": null,
+                "transport": "01a24161-a2c9-7dcb-858a-d7e6afc9f12b",
+                "credit_note": null,
+                "author_company": 1333185,
+                "created_device": null,
+                "update_details": null,
+                "creation_method": "auto",
+                "content_signatory": ""
+            },
+            {
+                "uid": "01a24161-a2cb-7c00-928a-eb6d0fe7e460",
+                "site": null,
+                "author": {
+                    "pk": 439921,
+                    "email": "rbernonexploitationvm@gmail.com",
+                    "company": 1333184,
+                    "display_name": "Rodrigue Bernon",
+                    "phone_number": "+33685308118"
+                },
+                "target": null,
+                "content": "",
+                "created": "2026-12-04T14:07:27.858055Z",
+                "invoice": null,
+                "segment": null,
+                "site_id": null,
+                "category": "confirmed",
+                "delivery": null,
+                "latitude": null,
+                "longitude": null,
+                "signature": null,
+                "transport": "01a24161-a2c9-7dcb-858a-d7e6afc9f12b",
+                "credit_note": null,
+                "author_company": 1333185,
+                "created_device": null,
+                "update_details": null,
+                "creation_method": "auto",
+                "content_signatory": ""
+            },
+            {
+                "uid": "01a24166-dcd1-7cae-a5d2-1f7a9e1305f7",
+                "site": null,
+                "author": {
+                    "pk": 439921,
+                    "email": "rbernonexploitationvm@gmail.com",
+                    "company": 1333184,
+                    "display_name": "Rodrigue Bernon",
+                    "phone_number": "+33685308118"
+                },
+                "target": {
+                    "pk": 249368,
+                    "email": "",
+                    "company": 1333184,
+                    "display_name": "Florin Nicolae Purcarea",
+                    "phone_number": "+33764252108"
+                },
+                "content": "",
+                "created": "2026-12-04T14:13:09.970262Z",
+                "invoice": null,
+                "segment": "01a24161-a2e4-767c-a9e0-897d015f199c",
+                "site_id": null,
+                "category": "assigned",
+                "delivery": null,
+                "latitude": null,
+                "longitude": null,
+                "signature": null,
+                "transport": "01a24161-a2c9-7dcb-858a-d7e6afc9f12b",
+                "credit_note": null,
+                "author_company": 1333184,
+                "created_device": null,
+                "update_details": {
+                    "trucker": {
+                        "new": {
+                            "pk": 193016,
+                            "user": {
+                                "pk": 249368
+                            },
+                            "carrier": {
+                                "pk": 1333184
+                            },
+                            "remote_id": "",
+                            "display_name": "Florin Nicolae Purcarea"
+                        },
+                        "old": null
+                    }
+                },
+                "creation_method": "auto",
+                "content_signatory": ""
+            },
+            {
+                "uid": "01a24166-dcd2-7c4d-b12e-38a2b36a9d7d",
+                "site": null,
+                "author": {
+                    "pk": 439921,
+                    "email": "rbernonexploitationvm@gmail.com",
+                    "company": 1333184,
+                    "display_name": "Rodrigue Bernon",
+                    "phone_number": "+33685308118"
+                },
+                "target": null,
+                "content": "",
+                "created": "2026-12-04T14:13:09.970344Z",
+                "invoice": null,
+                "segment": "01a24161-a2e4-767c-a9e0-897d015f199c",
+                "site_id": null,
+                "category": "updated",
+                "delivery": null,
+                "latitude": null,
+                "longitude": null,
+                "signature": null,
+                "transport": "01a24161-a2c9-7dcb-858a-d7e6afc9f12b",
+                "credit_note": null,
+                "author_company": 1333184,
+                "created_device": null,
+                "update_details": {
+                    "segments": [
+                        {
+                            "vehicle": {
+                                "new": "EQ660CG",
+                                "old": null
+                            },
+                            "trailers": [
+                                {
+                                    "new": "BK856WT",
+                                    "old": null
+                                }
+                            ],
+                            "trailer_original": [
+                                {
+                                    "new": 10586428,
+                                    "old": null
+                                }
+                            ],
+                            "vehicle_original": {
+                                "new": 8557541,
+                                "old": null
+                            }
+                        }
+                    ]
+                },
+                "creation_method": "auto",
+                "content_signatory": ""
+            }
+        ],
+        "billing_metrics": null,
+        "carrier_address": {
+            "pk": 35689026,
+            "city": "LA-RICAMARIE",
+            "name": "SOCIETE DES TRANSPORTS FERTIER",
+            "radius": 500,
+            "address": "ZI DE CAINTIN",
+            "company": {
+                "pk": 1333185,
+                "name": "SOCIETE DES TRANSPORTS FERTIER",
+                "email": "contact@transports-fertier.fr",
+                "siren": "313484206",
+                "country": "FR",
+                "website": "",
+                "remote_id": "",
+                "vat_number": "FR91313484206",
+                "is_verified": true,
+                "phone_number": "+33477591750",
+                "trade_number": "31348420600021"
+            },
+            "country": "FR",
+            "created": "2022-04-15T13:38:23.427944Z",
+            "is_demo": false,
+            "latitude": 45.413269,
+            "original": null,
+            "postcode": "42150",
+            "is_origin": true,
+            "longitude": 4.370139,
+            "remote_id": "",
+            "created_by": 1333185,
+            "is_carrier": true,
+            "is_shipper": true,
+            "instructions": "T\u00e9l: 04 77 59 17 50\nHoraires: 8h30-12h00/14h00-18h00",
+            "is_destination": true,
+            "coords_validated": true,
+            "administrative_area": "",
+            "theoretical_activity_duration_in_min": null
+        },
+        "creation_method": "web_app",
+        "business_privacy": false,
+        "carbon_footprint": 6450.6361863,
+        "has_observations": false,
+        "parent_transport": null,
+        "requires_washing": true,
+        "carrier_reference": "",
+        "invoicing_address": null,
+        "parent_transports": [],
+        "rental_deliveries": [],
+        "requested_vehicle": "",
+        "estimated_distance": 805.99,
+        "external_transport": null,
+        "customer_to_invoice": {
+            "pk": 1845907,
+            "name": "LAFARGE CIMENTS DISTRIBUTION",
+            "notes": "",
+            "invoicing_address": {
+                "city": "Issy-les-Moulineaux",
+                "address": "14-16 Boulevard Garibaldi",
+                "country": "FR",
+                "postcode": "92130",
+                "administrative_area": ""
+            }
+        },
+        "pricing_total_price": null,
+        "requires_acceptance": false,
+        "volume_display_unit": "m3",
+        "quotation_total_price": null,
+        "has_weight_to_be_checked": null,
+        "is_multiple_compartments": false,
+        "carrier_assignation_status": "assigned"
+    },
+    "type": "transport.assigned",
+    "event": {
+        "uid": "01a24166-dcd1-7cae-a5d2-1f7a9e1305f7",
+        "site": null,
+        "author": {
+            "pk": 439921,
+            "email": "rbernonexploitationvm@gmail.com",
+            "company": 1333184,
+            "display_name": "Rodrigue Bernon",
+            "phone_number": "+33685308118"
+        },
+        "target": {
+            "pk": 249368,
+            "email": "",
+            "company": 1333184,
+            "display_name": "Florin Nicolae Purcarea",
+            "phone_number": "+33764252108"
+        },
+        "content": "",
+        "created": "2026-12-04T14:13:09.970262Z",
+        "invoice": null,
+        "segment": "01a24161-a2e4-767c-a9e0-897d015f199c",
+        "site_id": null,
+        "category": "assigned",
+        "delivery": null,
+        "latitude": null,
+        "longitude": null,
+        "signature": null,
+        "transport": "01a24161-a2c9-7dcb-858a-d7e6afc9f12b",
+        "credit_note": null,
+        "author_company": 1333184,
+        "created_device": null,
+        "update_details": {
+            "trucker": {
+                "new": {
+                    "pk": 193016,
+                    "user": {
+                        "pk": 249368
+                    },
+                    "carrier": {
+                        "pk": 1333184
+                    },
+                    "remote_id": "",
+                    "display_name": "Florin Nicolae Purcarea"
+                },
+                "old": null
+            }
+        },
+        "creation_method": "auto",
+        "content_signatory": ""
+    },
+    "version": "v4",
+    "created": "2026-12-04T14:13:10.805981+00:00",
+    "webhook_event_pk": 123809265
+}

@@ -1,0 +1,1628 @@
+{
+    "data": {
+        "uid": "01a23597-a53e-7fbc-9523-1f814533fbfd",
+        "tags": [
+            {
+                "pk": 133837,
+                "name": "CITERNE HORIZONTALE",
+                "color": "#934EF4",
+                "tag_group_id": 2041
+            }
+        ],
+        "price": null,
+        "shape": "simple",
+        "status": "loading_complete",
+        "created": "2026-12-02T07:11:00.468917Z",
+        "deleted": null,
+        "updated": "2026-12-04T14:57:28.920277Z",
+        "is_order": false,
+        "messages": [
+            {
+                "uid": "01a23645-2acd-77cf-9d54-f1582ede623a",
+                "site": null,
+                "type": "share",
+                "author": {
+                    "pk": 219241,
+                    "email": "",
+                    "company": 1333184,
+                    "display_name": "Gislain Munier",
+                    "phone_number": "+33764652309"
+                },
+                "cmr_ids": null,
+                "created": "2026-12-02T10:20:32.360246Z",
+                "message": "events.notification.no_share_to_signatory_with_missing_contact",
+                "delivery": null,
+                "document": null,
+                "latitude": null,
+                "longitude": null,
+                "reference": "",
+                "transport": "01a23597-a53e-7fbc-9523-1f814533fbfd",
+                "document_type": "",
+                "email_context": null,
+                "created_device": null,
+                "document_title": null,
+                "sent_to_emails": [],
+                "sent_to_phones": [],
+                "site_remote_id": null,
+                "creation_method": "trucker",
+                "author_company_id": null,
+                "is_attached_to_cmr": false,
+                "extracted_reference": null,
+                "readable_by_trucker": true,
+                "visible_by_everyone": false,
+                "current_email_status": null,
+                "signatory_first_name": "Omya",
+                "readable_by_company_ids": [
+                    1333184
+                ],
+                "ml_document_identification": null
+            },
+            {
+                "uid": "01a23645-2ede-7b6a-bd73-35628d48339b",
+                "site": "01a23597-a542-7c3b-9da3-b0214020d111",
+                "type": "photo",
+                "author": {
+                    "pk": 219241,
+                    "email": "",
+                    "company": 1333184,
+                    "display_name": "Gislain Munier",
+                    "phone_number": "+33764652309"
+                },
+                "cmr_ids": null,
+                "created": "2026-12-02T10:20:33.427802Z",
+                "message": null,
+                "delivery": null,
+                "document": "https://media.dashdoc.eu/dashdoc-media/media/transport-messages/01a23645-2ede-7b6a-bd73-35628d48339b/99cdf1f1-e2c4-4dbf-be77-aedfa6fb9c85.jpeg",
+                "latitude": 43.7875417,
+                "longitude": 5.0277433,
+                "reference": "809158435",
+                "transport": "01a23597-a53e-7fbc-9523-1f814533fbfd",
+                "document_type": "load_photo",
+                "email_context": null,
+                "created_device": "2026-12-02T10:20:24.745000Z",
+                "document_title": null,
+                "sent_to_emails": [],
+                "sent_to_phones": [],
+                "site_remote_id": "",
+                "creation_method": "trucker",
+                "author_company_id": 1333184,
+                "is_attached_to_cmr": false,
+                "extracted_reference": null,
+                "readable_by_trucker": true,
+                "visible_by_everyone": true,
+                "current_email_status": null,
+                "signatory_first_name": null,
+                "readable_by_company_ids": [
+                    1333184,
+                    1845923
+                ],
+                "ml_document_identification": null
+            }
+        ],
+        "segments": [
+            {
+                "uid": "01a23597-a556-7583-8ded-cc0e5accb777",
+                "origin": {
+                    "eta": null,
+                    "uid": "01a23597-a542-7c3b-9da3-b0214020d111",
+                    "trip": {
+                        "uid": "01a23597-a555-76ea-8c6a-7e3b318ca034",
+                        "name": "",
+                        "status": "ongoing",
+                        "is_prepared": false
+                    },
+                    "slots": [
+                        {
+                            "end": "2026-12-02T07:00:00+00:00",
+                            "start": "2026-12-02T07:00:00+00:00"
+                        }
+                    ],
+                    "action": "",
+                    "address": {
+                        "pk": 177893632,
+                        "city": "Orgon",
+                        "name": "OMYA 13 ORGON",
+                        "radius": 500,
+                        "address": "24 Rte d'Eygali\u00e8res",
+                        "company": null,
+                        "country": "FR",
+                        "created": "2026-12-02T07:11:00.459088Z",
+                        "is_demo": false,
+                        "latitude": 43.79217,
+                        "original": 51772004,
+                        "postcode": "13660",
+                        "is_origin": true,
+                        "longitude": 5.02894,
+                        "remote_id": "",
+                        "created_by": 1333184,
+                        "is_carrier": false,
+                        "is_shipper": false,
+                        "instructions": "",
+                        "is_destination": true,
+                        "coords_validated": true,
+                        "administrative_area": "",
+                        "theoretical_activity_duration_in_min": null
+                    },
+                    "category": "loading",
+                    "real_end": "2026-12-02T10:20:24.474000Z",
+                    "reference": "4505307499-1",
+                    "remote_id": "",
+                    "real_start": "2026-12-02T07:12:50.605000Z",
+                    "eta_tracking": false,
+                    "instructions": "",
+                    "is_booking_needed": false,
+                    "signature_process": "sign_on_glass",
+                    "punctuality_status": "late",
+                    "supports_exchanges": [],
+                    "loading_instructions": "",
+                    "trucker_instructions": "",
+                    "manual_emission_value": null,
+                    "unloading_instructions": ""
+                },
+                "trucker": {
+                    "pk": 175624,
+                    "user": 219241,
+                    "remote_id": "",
+                    "display_name": "Gislain Munier",
+                    "is_dedicated": false,
+                    "phone_number": "+33764652309",
+                    "phone_number_personal": "+33677814160"
+                },
+                "vehicle": {
+                    "pk": 55118873,
+                    "tags": [],
+                    "carrier": 1333184,
+                    "country": "FR",
+                    "created": "2026-12-02T07:11:58.755879Z",
+                    "category": "unknown",
+                    "original": 8557523,
+                    "fuel_type": "GO",
+                    "remote_id": "2035",
+                    "fleet_number": "2035",
+                    "is_dedicated": false,
+                    "license_plate": "EG703WN",
+                    "telematic_vehicle": null,
+                    "administrative_area": "",
+                    "tachograph_deadline": null,
+                    "speed_limiter_deadline": null,
+                    "technical_control_deadline": null,
+                    "used_for_qualimat_transports": false,
+                    "gross_combination_weight_in_tons": 44.15
+                },
+                "distance": null,
+                "trailers": [
+                    {
+                        "pk": 54438761,
+                        "tags": [],
+                        "carrier": 1333184,
+                        "country": "",
+                        "created": "2026-12-02T07:13:14.884273Z",
+                        "original": 26572807,
+                        "remote_id": "",
+                        "fleet_number": "",
+                        "is_dedicated": false,
+                        "license_plate": "DL058AJ",
+                        "administrative_area": "",
+                        "technical_control_deadline": null,
+                        "used_for_qualimat_transports": false
+                    }
+                ],
+                "remote_id": "",
+                "sort_order": 0,
+                "destination": {
+                    "eta": null,
+                    "uid": "01a2418f-695e-7a23-a41a-4621db8544e9",
+                    "trip": {
+                        "uid": "01a23597-a555-76ea-8c6a-7e3b318ca034",
+                        "name": "",
+                        "status": "ongoing",
+                        "is_prepared": false
+                    },
+                    "slots": [
+                        {
+                            "end": "2026-12-02T17:00:00+00:00",
+                            "start": "2026-12-02T13:00:00+00:00"
+                        }
+                    ],
+                    "action": "",
+                    "address": {
+                        "pk": 178414949,
+                        "city": "MONTELIMAR",
+                        "name": "DEPOT VIEL MOUTON 26000 MONTELIMAR",
+                        "radius": 500,
+                        "address": "DEPOT VIEL MOUTON 26000 MONTELIMAR",
+                        "company": null,
+                        "country": "FR",
+                        "created": "2026-12-04T14:57:25.976932Z",
+                        "is_demo": false,
+                        "latitude": 44.57352,
+                        "original": 146916840,
+                        "postcode": "26200",
+                        "is_origin": true,
+                        "longitude": 4.71326,
+                        "remote_id": "",
+                        "created_by": 1333184,
+                        "is_carrier": false,
+                        "is_shipper": false,
+                        "instructions": "",
+                        "is_destination": true,
+                        "coords_validated": true,
+                        "administrative_area": "",
+                        "theoretical_activity_duration_in_min": null
+                    },
+                    "category": "breaking",
+                    "real_end": null,
+                    "reference": "",
+                    "remote_id": "",
+                    "real_start": null,
+                    "eta_tracking": false,
+                    "instructions": "",
+                    "is_booking_needed": false,
+                    "signature_process": "sign_on_glass",
+                    "punctuality_status": "untracked",
+                    "supports_exchanges": [],
+                    "loading_instructions": "",
+                    "trucker_instructions": "",
+                    "manual_emission_value": null,
+                    "unloading_instructions": ""
+                },
+                "scheduled_end": null,
+                "origin_mileage": null,
+                "child_transport": null,
+                "scheduled_start": "2026-12-02T07:00:00Z",
+                "fuel_consumption": null,
+                "telematic_distance": null,
+                "destination_mileage": null,
+                "scheduled_end_range": null,
+                "scheduled_start_range": {
+                    "end": "2026-12-02T07:00:00Z",
+                    "start": "2026-12-02T07:00:00Z"
+                }
+            },
+            {
+                "uid": "01a2418f-6961-7d6f-8a39-5e787e37d922",
+                "origin": {
+                    "eta": null,
+                    "uid": "01a2418f-695e-7a23-a41a-4621db8544e9",
+                    "trip": {
+                        "uid": "01a23597-a555-76ea-8c6a-7e3b318ca034",
+                        "name": "",
+                        "status": "ongoing",
+                        "is_prepared": false
+                    },
+                    "slots": [
+                        {
+                            "end": "2026-12-02T17:00:00+00:00",
+                            "start": "2026-12-02T13:00:00+00:00"
+                        }
+                    ],
+                    "action": "",
+                    "address": {
+                        "pk": 178414949,
+                        "city": "MONTELIMAR",
+                        "name": "DEPOT VIEL MOUTON 26000 MONTELIMAR",
+                        "radius": 500,
+                        "address": "DEPOT VIEL MOUTON 26000 MONTELIMAR",
+                        "company": null,
+                        "country": "FR",
+                        "created": "2026-12-04T14:57:25.976932Z",
+                        "is_demo": false,
+                        "latitude": 44.57352,
+                        "original": 146916840,
+                        "postcode": "26200",
+                        "is_origin": true,
+                        "longitude": 4.71326,
+                        "remote_id": "",
+                        "created_by": 1333184,
+                        "is_carrier": false,
+                        "is_shipper": false,
+                        "instructions": "",
+                        "is_destination": true,
+                        "coords_validated": true,
+                        "administrative_area": "",
+                        "theoretical_activity_duration_in_min": null
+                    },
+                    "category": "breaking",
+                    "real_end": null,
+                    "reference": "",
+                    "remote_id": "",
+                    "real_start": null,
+                    "eta_tracking": false,
+                    "instructions": "",
+                    "is_booking_needed": false,
+                    "signature_process": "sign_on_glass",
+                    "punctuality_status": "untracked",
+                    "supports_exchanges": [],
+                    "loading_instructions": "",
+                    "trucker_instructions": "",
+                    "manual_emission_value": null,
+                    "unloading_instructions": ""
+                },
+                "trucker": {
+                    "pk": 175624,
+                    "user": 219241,
+                    "remote_id": "",
+                    "display_name": "Gislain Munier",
+                    "is_dedicated": false,
+                    "phone_number": "+33764652309",
+                    "phone_number_personal": "+33677814160"
+                },
+                "vehicle": {
+                    "pk": 55305732,
+                    "tags": [],
+                    "carrier": 1333184,
+                    "country": "FR",
+                    "created": "2026-12-04T14:57:41.517161Z",
+                    "category": "unknown",
+                    "original": 8557523,
+                    "fuel_type": "GO",
+                    "remote_id": "2035",
+                    "fleet_number": "2035",
+                    "is_dedicated": false,
+                    "license_plate": "EG703WN",
+                    "telematic_vehicle": null,
+                    "administrative_area": "",
+                    "tachograph_deadline": null,
+                    "speed_limiter_deadline": null,
+                    "technical_control_deadline": "2027-02-18T23:00:00Z",
+                    "used_for_qualimat_transports": false,
+                    "gross_combination_weight_in_tons": 44.15
+                },
+                "distance": null,
+                "trailers": [
+                    {
+                        "pk": 54575727,
+                        "tags": [],
+                        "carrier": 1333184,
+                        "country": "",
+                        "created": "2026-12-04T14:57:41.527316Z",
+                        "original": 45941243,
+                        "remote_id": "",
+                        "fleet_number": "",
+                        "is_dedicated": false,
+                        "license_plate": "BK829DW",
+                        "administrative_area": "",
+                        "technical_control_deadline": null,
+                        "used_for_qualimat_transports": false
+                    }
+                ],
+                "remote_id": "",
+                "sort_order": 2,
+                "destination": {
+                    "eta": null,
+                    "uid": "01a23597-a546-722c-aae9-79ef5c83e39d",
+                    "trip": {
+                        "uid": "01a2418f-6962-740e-bbc6-6834c6d224d6",
+                        "name": "",
+                        "status": "unstarted",
+                        "is_prepared": false
+                    },
+                    "slots": [
+                        {
+                            "end": "2026-12-08T08:00:00+00:00",
+                            "start": "2026-12-08T08:00:00+00:00"
+                        }
+                    ],
+                    "action": "",
+                    "address": {
+                        "pk": 177893633,
+                        "city": "Villefranche-sur-Sa\u00f4ne",
+                        "name": "HENKEL 69 VILLEFRANCHE SUR SAONE",
+                        "radius": 500,
+                        "address": "",
+                        "company": null,
+                        "country": "FR",
+                        "created": "2026-12-02T07:11:00.459213Z",
+                        "is_demo": false,
+                        "latitude": 45.98891,
+                        "original": 61149780,
+                        "postcode": "69400",
+                        "is_origin": false,
+                        "longitude": 4.71505,
+                        "remote_id": "",
+                        "created_by": 1333184,
+                        "is_carrier": false,
+                        "is_shipper": false,
+                        "instructions": "",
+                        "is_destination": true,
+                        "coords_validated": true,
+                        "administrative_area": "",
+                        "theoretical_activity_duration_in_min": null
+                    },
+                    "category": "unloading",
+                    "real_end": null,
+                    "reference": "",
+                    "remote_id": "",
+                    "real_start": null,
+                    "eta_tracking": false,
+                    "instructions": "",
+                    "is_booking_needed": false,
+                    "signature_process": "sign_on_glass",
+                    "punctuality_status": "untracked",
+                    "supports_exchanges": [],
+                    "loading_instructions": "",
+                    "trucker_instructions": "",
+                    "manual_emission_value": null,
+                    "unloading_instructions": ""
+                },
+                "scheduled_end": "2026-12-08T08:00:00Z",
+                "origin_mileage": null,
+                "child_transport": null,
+                "scheduled_start": "2026-12-07T17:00:00Z",
+                "fuel_consumption": null,
+                "telematic_distance": null,
+                "destination_mileage": null,
+                "scheduled_end_range": {
+                    "end": "2026-12-08T08:00:00Z",
+                    "start": "2026-12-08T08:00:00Z"
+                },
+                "scheduled_start_range": {
+                    "end": "2026-12-07T17:00:00Z",
+                    "start": "2026-12-07T17:00:00Z"
+                }
+            }
+        ],
+        "documents": [
+            {
+                "pk": 61651561,
+                "file": "https://www.dashdoc.eu/api/v4/delivery-documents/01a23597-a7a2-7042-b020-1236a59e2850/",
+                "name": "National bill of lading",
+                "category": "ldv",
+                "delivery": "01a23597-a54a-78c7-abd4-c502dda2e198",
+                "cancelled": null,
+                "reference": "50455142",
+                "file_updated_date": "2026-12-02T10:20:43.247939Z",
+                "business_privacy_scope": null,
+                "delivery_sequential_id": 50455142
+            }
+        ],
+        "remote_id": "",
+        "created_by": {
+            "pk": 1333184,
+            "name": "VIEL - MOUTON",
+            "country": "FR",
+            "vat_number": "FR21642980023",
+            "is_verified": true,
+            "trade_number": "64298002300021",
+            "settings_logo": "https://media.dashdoc.eu/dashdoc-media/media/carriers/2ce63058-267f-4b09-898b-0e5667dfea91.jpg",
+            "settings_stamp": null,
+            "settings_print_mode": false,
+            "settings_contract_html": "",
+            "settings_special_agreements": "",
+            "settings_constrain_reference_edition": false,
+            "settings_display_rental_worked_hours": true,
+            "settings_transport_order_observations": "<div><p>PORT DES EPI OBLIGATOIRE (CASQUE , LUNETTES , CHAUSSURES MONTANTES , BAUDRIERS , ECOUTEURS)</p><p>CERTIFIE MASE</p><p>CITERNE PROPRE ET EQUIPEE DE SILENCIEUX SUR PURGE EN HAUTEUR</p><p>QUALIMAT</p></div>",
+            "settings_ignore_creator_constraint_in_signature_process": false
+        },
+        "deliveries": [
+            {
+                "uid": "01a23597-a54a-78c7-abd4-c502dda2e198",
+                "loads": [
+                    {
+                        "uid": "01a23597-a554-7bda-a15a-c3f1c4117ee8",
+                        "good": {
+                            "uid": "019d4d43-91fd-7403-9e1d-82c5a7486f14",
+                            "name": "OMYACARB 2",
+                            "remote_id": "",
+                            "adr_un_code": "",
+                            "is_dangerous": false,
+                            "adr_dashdoc_id": null,
+                            "legal_mentions": "",
+                            "adr_packing_type": null,
+                            "additional_information": "",
+                            "adr_un_description_by_language": {}
+                        },
+                        "steres": null,
+                        "volume": null,
+                        "weight": 23450.0,
+                        "category": "bulk",
+                        "good_uid": "019d4d43-91fd-7403-9e1d-82c5a7486f14",
+                        "quantity": null,
+                        "round_id": 0,
+                        "reference": "",
+                        "remote_id": "",
+                        "adr_un_code": "",
+                        "description": "OMYACARB 2",
+                        "identifiers": [],
+                        "idtf_number": "",
+                        "length_unit": "meter",
+                        "tare_weight": null,
+                        "temperature": "",
+                        "volume_unit": "m3",
+                        "weight_unit": "kilogram",
+                        "is_dangerous": false,
+                        "refrigerated": false,
+                        "handling_unit": {
+                            "uid": "dashdoc-default-1333184-bulk",
+                            "name": "bulk",
+                            "remote_id": "",
+                            "loads_fields": {},
+                            "is_dashdoc_default": true,
+                            "pallet_equivalence": null,
+                            "can_be_used_in_loads": true,
+                            "dashdoc_load_category": "bulk",
+                            "has_pallet_equivalence": false,
+                            "loads_calculation_method": "manual"
+                        },
+                        "linear_meters": null,
+                        "legal_mentions": "",
+                        "use_identifiers": false,
+                        "container_number": "",
+                        "temperature_unit": "celsius",
+                        "wood_volume_unit": "stere",
+                        "handling_unit_uid": "dashdoc-default-1333184-bulk",
+                        "pallet_equivalence": null,
+                        "volume_display_unit": "m3",
+                        "trucker_observations": "",
+                        "use_container_number": false,
+                        "container_seal_number": "",
+                        "dangerous_goods_category": "",
+                        "identifiers_observations": "",
+                        "complementary_information": "",
+                        "use_container_seal_number": false,
+                        "adr_un_description_by_language": {}
+                    }
+                ],
+                "origin": {
+                    "eta": null,
+                    "uid": "01a23597-a542-7c3b-9da3-b0214020d111",
+                    "trip": {
+                        "uid": "01a23597-a555-76ea-8c6a-7e3b318ca034",
+                        "name": "",
+                        "status": "ongoing",
+                        "is_prepared": false
+                    },
+                    "slots": [
+                        {
+                            "end": "2026-12-02T07:00:00+00:00",
+                            "start": "2026-12-02T07:00:00+00:00"
+                        }
+                    ],
+                    "action": "",
+                    "address": {
+                        "pk": 177893632,
+                        "city": "Orgon",
+                        "name": "OMYA 13 ORGON",
+                        "radius": 500,
+                        "address": "24 Rte d'Eygali\u00e8res",
+                        "company": null,
+                        "country": "FR",
+                        "created": "2026-12-02T07:11:00.459088Z",
+                        "is_demo": false,
+                        "latitude": 43.79217,
+                        "original": 51772004,
+                        "postcode": "13660",
+                        "is_origin": true,
+                        "longitude": 5.02894,
+                        "remote_id": "",
+                        "created_by": 1333184,
+                        "is_carrier": false,
+                        "is_shipper": false,
+                        "instructions": "",
+                        "is_destination": true,
+                        "coords_validated": true,
+                        "administrative_area": "",
+                        "theoretical_activity_duration_in_min": null
+                    },
+                    "category": "loading",
+                    "real_end": "2026-12-02T10:20:24.474000Z",
+                    "reference": "4505307499-1",
+                    "remote_id": "",
+                    "real_start": "2026-12-02T07:12:50.605000Z",
+                    "eta_tracking": false,
+                    "instructions": "",
+                    "is_booking_needed": false,
+                    "signature_process": "sign_on_glass",
+                    "punctuality_status": "late",
+                    "supports_exchanges": [],
+                    "loading_instructions": "",
+                    "trucker_instructions": "",
+                    "manual_emission_value": null,
+                    "unloading_instructions": ""
+                },
+                "remote_id": "",
+                "destination": {
+                    "eta": null,
+                    "uid": "01a23597-a546-722c-aae9-79ef5c83e39d",
+                    "trip": {
+                        "uid": "01a2418f-6962-740e-bbc6-6834c6d224d6",
+                        "name": "",
+                        "status": "unstarted",
+                        "is_prepared": false
+                    },
+                    "slots": [
+                        {
+                            "end": "2026-12-08T08:00:00+00:00",
+                            "start": "2026-12-08T08:00:00+00:00"
+                        }
+                    ],
+                    "action": "",
+                    "address": {
+                        "pk": 177893633,
+                        "city": "Villefranche-sur-Sa\u00f4ne",
+                        "name": "HENKEL 69 VILLEFRANCHE SUR SAONE",
+                        "radius": 500,
+                        "address": "",
+                        "company": null,
+                        "country": "FR",
+                        "created": "2026-12-02T07:11:00.459213Z",
+                        "is_demo": false,
+                        "latitude": 45.98891,
+                        "original": 61149780,
+                        "postcode": "69400",
+                        "is_origin": false,
+                        "longitude": 4.71505,
+                        "remote_id": "",
+                        "created_by": 1333184,
+                        "is_carrier": false,
+                        "is_shipper": false,
+                        "instructions": "",
+                        "is_destination": true,
+                        "coords_validated": true,
+                        "administrative_area": "",
+                        "theoretical_activity_duration_in_min": null
+                    },
+                    "category": "unloading",
+                    "real_end": null,
+                    "reference": "",
+                    "remote_id": "",
+                    "real_start": null,
+                    "eta_tracking": false,
+                    "instructions": "",
+                    "is_booking_needed": false,
+                    "signature_process": "sign_on_glass",
+                    "punctuality_status": "untracked",
+                    "supports_exchanges": [],
+                    "loading_instructions": "",
+                    "trucker_instructions": "",
+                    "manual_emission_value": null,
+                    "unloading_instructions": ""
+                },
+                "tracking_id": "XXXXXX-XXXXXX",
+                "origin_loads": [
+                    {
+                        "uid": "01a23597-a554-7bda-a15a-c3f1c4117ee8",
+                        "good": {
+                            "uid": "019d4d43-91fd-7403-9e1d-82c5a7486f14",
+                            "name": "OMYACARB 2",
+                            "remote_id": "",
+                            "adr_un_code": "",
+                            "is_dangerous": false,
+                            "adr_dashdoc_id": null,
+                            "legal_mentions": "",
+                            "adr_packing_type": null,
+                            "additional_information": "",
+                            "adr_un_description_by_language": {}
+                        },
+                        "steres": null,
+                        "volume": null,
+                        "weight": 23450.0,
+                        "category": "bulk",
+                        "good_uid": "019d4d43-91fd-7403-9e1d-82c5a7486f14",
+                        "quantity": null,
+                        "round_id": 0,
+                        "reference": "",
+                        "remote_id": "",
+                        "adr_un_code": "",
+                        "description": "OMYACARB 2",
+                        "identifiers": [],
+                        "idtf_number": "",
+                        "length_unit": "meter",
+                        "tare_weight": null,
+                        "temperature": "",
+                        "volume_unit": "m3",
+                        "weight_unit": "kilogram",
+                        "is_dangerous": false,
+                        "refrigerated": false,
+                        "handling_unit": {
+                            "uid": "dashdoc-default-1333184-bulk",
+                            "name": "bulk",
+                            "remote_id": "",
+                            "loads_fields": {},
+                            "is_dashdoc_default": true,
+                            "pallet_equivalence": null,
+                            "can_be_used_in_loads": true,
+                            "dashdoc_load_category": "bulk",
+                            "has_pallet_equivalence": false,
+                            "loads_calculation_method": "manual"
+                        },
+                        "linear_meters": null,
+                        "legal_mentions": "",
+                        "use_identifiers": false,
+                        "container_number": "",
+                        "temperature_unit": "celsius",
+                        "wood_volume_unit": "stere",
+                        "handling_unit_uid": "dashdoc-default-1333184-bulk",
+                        "pallet_equivalence": null,
+                        "volume_display_unit": "m3",
+                        "trucker_observations": "",
+                        "use_container_number": false,
+                        "container_seal_number": "",
+                        "dangerous_goods_category": "",
+                        "identifiers_observations": "",
+                        "complementary_information": "",
+                        "use_container_seal_number": false,
+                        "adr_un_description_by_language": {}
+                    }
+                ],
+                "planned_loads": [
+                    {
+                        "uid": "01a23597-a554-7bda-a15a-c3f1c4117ee8",
+                        "good": {
+                            "uid": "019d4d43-91fd-7403-9e1d-82c5a7486f14",
+                            "name": "OMYACARB 2",
+                            "remote_id": "",
+                            "adr_un_code": "",
+                            "is_dangerous": false,
+                            "adr_dashdoc_id": null,
+                            "legal_mentions": "",
+                            "adr_packing_type": null,
+                            "additional_information": "",
+                            "adr_un_description_by_language": {}
+                        },
+                        "steres": null,
+                        "volume": null,
+                        "weight": 24000.0,
+                        "category": "bulk",
+                        "good_uid": "019d4d43-91fd-7403-9e1d-82c5a7486f14",
+                        "quantity": null,
+                        "reference": "",
+                        "remote_id": "",
+                        "adr_un_code": "",
+                        "description": "OMYACARB 2",
+                        "identifiers": [],
+                        "idtf_number": "",
+                        "length_unit": "meter",
+                        "tare_weight": null,
+                        "temperature": "",
+                        "volume_unit": "m3",
+                        "weight_unit": "kilogram",
+                        "is_dangerous": false,
+                        "refrigerated": false,
+                        "handling_unit": {
+                            "uid": "dashdoc-default-1333184-bulk",
+                            "name": "bulk",
+                            "remote_id": "",
+                            "loads_fields": {},
+                            "is_dashdoc_default": true,
+                            "pallet_equivalence": null,
+                            "can_be_used_in_loads": true,
+                            "dashdoc_load_category": "bulk",
+                            "has_pallet_equivalence": false,
+                            "loads_calculation_method": "manual"
+                        },
+                        "linear_meters": null,
+                        "legal_mentions": "",
+                        "use_identifiers": false,
+                        "container_number": "",
+                        "temperature_unit": "celsius",
+                        "wood_volume_unit": "stere",
+                        "handling_unit_uid": "dashdoc-default-1333184-bulk",
+                        "pallet_equivalence": null,
+                        "volume_display_unit": "m3",
+                        "trucker_observations": "",
+                        "use_container_number": false,
+                        "container_seal_number": "",
+                        "dangerous_goods_category": "",
+                        "identifiers_observations": "",
+                        "complementary_information": "",
+                        "use_container_seal_number": false,
+                        "adr_un_description_by_language": {}
+                    }
+                ],
+                "sequential_id": 50455142,
+                "multiple_rounds": false,
+                "shipper_address": {
+                    "pk": 51719353,
+                    "city": "Omey",
+                    "name": "OMYA OMEY",
+                    "radius": 500,
+                    "address": "6 RUE PIERRE SEMARD",
+                    "company": {
+                        "pk": 1845923,
+                        "name": "OMYA 51 OMEY",
+                        "country": "FR",
+                        "remote_id": "",
+                        "vat_number": "FR19562072678",
+                        "is_verified": false,
+                        "phone_number": "",
+                        "trade_number": "56207267800179",
+                        "settings_logo": null,
+                        "settings_stamp": null,
+                        "invoicing_remote_id": "4ab06604-1373-4f23-bb13-1201327dafd0",
+                        "settings_print_mode": false,
+                        "settings_contract_html": "",
+                        "settings_special_agreements": "",
+                        "settings_constrain_reference_edition": false,
+                        "settings_display_rental_worked_hours": true,
+                        "settings_transport_order_observations": "",
+                        "settings_ignore_creator_constraint_in_signature_process": false
+                    },
+                    "country": "FR",
+                    "created": "2023-01-27T09:12:45.093668Z",
+                    "is_demo": false,
+                    "latitude": 48.847522,
+                    "original": 51719353,
+                    "postcode": "51240",
+                    "is_origin": true,
+                    "longitude": 4.492887,
+                    "remote_id": "",
+                    "created_by": 1845923,
+                    "is_carrier": false,
+                    "is_shipper": true,
+                    "instructions": "",
+                    "is_destination": true,
+                    "coords_validated": false,
+                    "administrative_area": ""
+                },
+                "destination_loads": null,
+                "shipper_reference": "",
+                "tracking_contacts": []
+            }
+        ],
+        "archived_by": [],
+        "invite_code": "UPD4N6UJY",
+        "instructions": "",
+        "loading_plan": null,
+        "global_status": "ongoing",
+        "sequential_id": 45876049,
+        "created_device": null,
+        "invoice_number": null,
+        "invoiced_price": null,
+        "status_updates": [
+            {
+                "uid": "01a23597-a53f-7ac7-a34a-319a940ab0ae",
+                "site": null,
+                "author": {
+                    "pk": 439921,
+                    "email": "rbernonexploitationvm@gmail.com",
+                    "company": 1333184,
+                    "display_name": "Rodrigue Bernon",
+                    "phone_number": "+33685308118"
+                },
+                "target": null,
+                "content": "",
+                "created": "2026-12-02T07:11:01.032347Z",
+                "invoice": null,
+                "segment": null,
+                "site_id": null,
+                "category": "created",
+                "delivery": null,
+                "latitude": null,
+                "longitude": null,
+                "signature": null,
+                "transport": "01a23597-a53e-7fbc-9523-1f814533fbfd",
+                "credit_note": null,
+                "author_company": 1333184,
+                "created_device": null,
+                "update_details": null,
+                "creation_method": "auto",
+                "content_signatory": ""
+            },
+            {
+                "uid": "01a23597-a541-7a64-b6aa-f5380eed38ef",
+                "site": null,
+                "author": {
+                    "pk": 439921,
+                    "email": "rbernonexploitationvm@gmail.com",
+                    "company": 1333184,
+                    "display_name": "Rodrigue Bernon",
+                    "phone_number": "+33685308118"
+                },
+                "target": null,
+                "content": "",
+                "created": "2026-12-02T07:11:01.032474Z",
+                "invoice": null,
+                "segment": null,
+                "site_id": null,
+                "category": "confirmed",
+                "delivery": null,
+                "latitude": null,
+                "longitude": null,
+                "signature": null,
+                "transport": "01a23597-a53e-7fbc-9523-1f814533fbfd",
+                "credit_note": null,
+                "author_company": 1333184,
+                "created_device": null,
+                "update_details": null,
+                "creation_method": "auto",
+                "content_signatory": ""
+            },
+            {
+                "uid": "01a23598-88f5-7f77-bf72-b5a8cd394abf",
+                "site": null,
+                "author": {
+                    "pk": 439921,
+                    "email": "rbernonexploitationvm@gmail.com",
+                    "company": 1333184,
+                    "display_name": "Rodrigue Bernon",
+                    "phone_number": "+33685308118"
+                },
+                "target": {
+                    "pk": 219241,
+                    "email": "",
+                    "company": 1333184,
+                    "display_name": "Gislain Munier",
+                    "phone_number": "+33764652309"
+                },
+                "content": "",
+                "created": "2026-12-02T07:11:58.710339Z",
+                "invoice": null,
+                "segment": "01a23597-a556-7583-8ded-cc0e5accb777",
+                "site_id": null,
+                "category": "assigned",
+                "delivery": null,
+                "latitude": null,
+                "longitude": null,
+                "signature": null,
+                "transport": "01a23597-a53e-7fbc-9523-1f814533fbfd",
+                "credit_note": null,
+                "author_company": 1333184,
+                "created_device": null,
+                "update_details": {
+                    "trucker": {
+                        "new": {
+                            "pk": 175624,
+                            "user": {
+                                "pk": 219241
+                            },
+                            "carrier": {
+                                "pk": 1333184
+                            },
+                            "remote_id": "",
+                            "display_name": "Gislain Munier"
+                        },
+                        "old": null
+                    }
+                },
+                "creation_method": "auto",
+                "content_signatory": ""
+            },
+            {
+                "uid": "01a23598-88f6-7456-a3b1-e9fa8f6d92df",
+                "site": null,
+                "author": {
+                    "pk": 439921,
+                    "email": "rbernonexploitationvm@gmail.com",
+                    "company": 1333184,
+                    "display_name": "Rodrigue Bernon",
+                    "phone_number": "+33685308118"
+                },
+                "target": null,
+                "content": "",
+                "created": "2026-12-02T07:11:58.710481Z",
+                "invoice": null,
+                "segment": "01a23597-a556-7583-8ded-cc0e5accb777",
+                "site_id": null,
+                "category": "updated",
+                "delivery": null,
+                "latitude": null,
+                "longitude": null,
+                "signature": null,
+                "transport": "01a23597-a53e-7fbc-9523-1f814533fbfd",
+                "credit_note": null,
+                "author_company": 1333184,
+                "created_device": null,
+                "update_details": {
+                    "segments": [
+                        {
+                            "vehicle": {
+                                "new": "EG703WN",
+                                "old": null
+                            },
+                            "trailers": [
+                                {
+                                    "new": "BK829DW",
+                                    "old": null
+                                }
+                            ],
+                            "trailer_original": [
+                                {
+                                    "new": 45941243,
+                                    "old": null
+                                }
+                            ],
+                            "vehicle_original": {
+                                "new": 8557523,
+                                "old": null
+                            }
+                        }
+                    ]
+                },
+                "creation_method": "auto",
+                "content_signatory": ""
+            },
+            {
+                "uid": "01a23598-a3c8-74c5-a9a2-bee17065b7fe",
+                "site": null,
+                "author": {
+                    "pk": 439921,
+                    "email": "rbernonexploitationvm@gmail.com",
+                    "company": 1333184,
+                    "display_name": "Rodrigue Bernon",
+                    "phone_number": "+33685308118"
+                },
+                "target": {
+                    "pk": 219241,
+                    "email": "",
+                    "company": 1333184,
+                    "display_name": "Gislain Munier",
+                    "phone_number": "+33764652309"
+                },
+                "content": "",
+                "created": "2026-12-02T07:12:05.620563Z",
+                "invoice": null,
+                "segment": "01a23597-a556-7583-8ded-cc0e5accb777",
+                "site_id": null,
+                "category": "sent_to_trucker",
+                "delivery": null,
+                "latitude": null,
+                "longitude": null,
+                "signature": null,
+                "transport": "01a23597-a53e-7fbc-9523-1f814533fbfd",
+                "credit_note": null,
+                "author_company": 1333184,
+                "created_device": null,
+                "update_details": null,
+                "creation_method": "auto",
+                "content_signatory": ""
+            },
+            {
+                "uid": "01a23598-c266-7bb2-8dc0-588615a367bd",
+                "site": null,
+                "author": {
+                    "pk": 219241,
+                    "email": "",
+                    "company": 1333184,
+                    "display_name": "Gislain Munier",
+                    "phone_number": "+33764652309"
+                },
+                "target": null,
+                "content": "",
+                "created": "2026-12-02T07:12:13.455095Z",
+                "invoice": null,
+                "segment": "01a23597-a556-7583-8ded-cc0e5accb777",
+                "site_id": null,
+                "category": "acknowledged",
+                "delivery": null,
+                "latitude": null,
+                "longitude": null,
+                "signature": null,
+                "transport": "01a23597-a53e-7fbc-9523-1f814533fbfd",
+                "credit_note": null,
+                "author_company": 1333184,
+                "created_device": "2026-12-02T07:12:09.651000Z",
+                "update_details": null,
+                "creation_method": "trucker",
+                "content_signatory": ""
+            },
+            {
+                "uid": "01a23599-6360-7d84-8bfb-cd8e54020168",
+                "site": "01a23597-a542-7c3b-9da3-b0214020d111",
+                "author": {
+                    "pk": 219241,
+                    "email": "",
+                    "company": 1333184,
+                    "display_name": "Gislain Munier",
+                    "phone_number": "+33764652309"
+                },
+                "target": null,
+                "content": "",
+                "created": "2026-12-02T07:12:54.625270Z",
+                "invoice": null,
+                "segment": null,
+                "site_id": {
+                    "uid": "01a23597-a542-7c3b-9da3-b0214020d111",
+                    "remote_id": ""
+                },
+                "category": "on_loading_site",
+                "delivery": null,
+                "latitude": 43.7917748,
+                "longitude": 5.0268606,
+                "signature": null,
+                "transport": "01a23597-a53e-7fbc-9523-1f814533fbfd",
+                "credit_note": null,
+                "author_company": 1333184,
+                "created_device": "2026-12-02T07:12:50.605000Z",
+                "update_details": null,
+                "creation_method": "trucker",
+                "content_signatory": ""
+            },
+            {
+                "uid": "01a23599-b22a-7677-9bdf-9e2d3bfd809f",
+                "site": null,
+                "author": {
+                    "pk": 219241,
+                    "email": "",
+                    "company": 1333184,
+                    "display_name": "Gislain Munier",
+                    "phone_number": "+33764652309"
+                },
+                "target": null,
+                "content": "",
+                "created": "2026-12-02T07:13:14.795601Z",
+                "invoice": null,
+                "segment": "01a23597-a556-7583-8ded-cc0e5accb777",
+                "site_id": null,
+                "category": "updated",
+                "delivery": null,
+                "latitude": null,
+                "longitude": null,
+                "signature": null,
+                "transport": "01a23597-a53e-7fbc-9523-1f814533fbfd",
+                "credit_note": null,
+                "author_company": 1333184,
+                "created_device": null,
+                "update_details": {
+                    "segments": [
+                        {
+                            "vehicle": {
+                                "new": "EG703WN",
+                                "old": null
+                            },
+                            "trailers": [
+                                {
+                                    "new": "DL058AJ",
+                                    "old": "BK829DW"
+                                }
+                            ],
+                            "trailer_original": [
+                                {
+                                    "new": 26572807,
+                                    "old": 45941243
+                                }
+                            ],
+                            "vehicle_original": {
+                                "new": 8557523,
+                                "old": null
+                            }
+                        }
+                    ]
+                },
+                "creation_method": "trucker",
+                "content_signatory": ""
+            },
+            {
+                "uid": "01a23645-221a-7010-9321-b26f75485f5d",
+                "site": "01a23597-a542-7c3b-9da3-b0214020d111",
+                "author": {
+                    "pk": 219241,
+                    "email": "",
+                    "company": 1333184,
+                    "display_name": "Gislain Munier",
+                    "phone_number": "+33764652309"
+                },
+                "target": null,
+                "content": "",
+                "created": "2026-12-02T10:20:30.332904Z",
+                "invoice": null,
+                "segment": null,
+                "site_id": {
+                    "uid": "01a23597-a542-7c3b-9da3-b0214020d111",
+                    "remote_id": ""
+                },
+                "category": "loading_complete",
+                "delivery": null,
+                "latitude": 43.7875417,
+                "longitude": 5.0277433,
+                "signature": {
+                    "uid": "1796206824219241Dqv4TGF",
+                    "created": "2026-12-02T10:20:30.112120Z",
+                    "checksum": "",
+                    "signatory": {
+                        "uid": "1686676977244940B89gtPQ",
+                        "user": {
+                            "email": ""
+                        },
+                        "email": "",
+                        "language": "",
+                        "last_name": "Orgon",
+                        "first_name": "Omya",
+                        "phone_number": "",
+                        "latest_signature": "2026-12-02T10:20:24.474000Z"
+                    },
+                    "trucker_name": "Gislain Munier",
+                    "status_update": "01a23645-221a-7010-9321-b26f75485f5d",
+                    "created_device": "2026-12-02T10:20:24.474000Z",
+                    "failure_reason": "",
+                    "signatory_name": "Omya Orgon",
+                    "signature_method": "sign_on_glass",
+                    "signature_trucker": null,
+                    "signatory_signed_at": "2026-12-02T10:20:24.474000Z",
+                    "signature_signatory": null,
+                    "signature_image_trucker": "https://media.dashdoc.eu/dashdoc-media/media/truckers/e5782d0d-6792-4943-bc45-d9e3937c0155.png",
+                    "signature_image_signatory": "https://media.dashdoc.eu/dashdoc-media/media/shipments/01a23645-2220-7b7c-8fa0-ad49a83152e1.png"
+                },
+                "transport": "01a23597-a53e-7fbc-9523-1f814533fbfd",
+                "credit_note": null,
+                "author_company": 1333184,
+                "created_device": "2026-12-02T10:20:24.474000Z",
+                "update_details": {
+                    "loads": {
+                        "01a23597-a54a-78c7-abd4-c502dda2e198": [
+                            {
+                                "uid": "01a23597-a554-7bda-a15a-c3f1c4117ee8",
+                                "good": {
+                                    "uid": "019d4d43-91fd-7403-9e1d-82c5a7486f14",
+                                    "name": "OMYACARB 2",
+                                    "remote_id": "",
+                                    "adr_un_code": "",
+                                    "is_dangerous": false,
+                                    "adr_dashdoc_id": null,
+                                    "legal_mentions": "",
+                                    "adr_packing_type": null,
+                                    "additional_information": "",
+                                    "adr_un_description_by_language": {}
+                                },
+                                "type": "bulk",
+                                "steres": null,
+                                "volume": null,
+                                "weight": "23450",
+                                "category": "bulk",
+                                "delivery": "01a23597-a54a-78c7-abd4-c502dda2e198",
+                                "good_uid": "019d4d43-91fd-7403-9e1d-82c5a7486f14",
+                                "quantity": null,
+                                "reference": "",
+                                "remote_id": "",
+                                "adr_un_code": "",
+                                "description": "OMYACARB 2",
+                                "identifiers": [],
+                                "idtf_number": "",
+                                "length_unit": "meter",
+                                "tare_weight": null,
+                                "temperature": "",
+                                "volume_unit": "m3",
+                                "weight_unit": "kilogram",
+                                "is_dangerous": false,
+                                "refrigerated": false,
+                                "handling_unit": {
+                                    "uid": "dashdoc-default-1333184-bulk",
+                                    "name": "bulk",
+                                    "remote_id": "",
+                                    "loads_fields": {},
+                                    "is_dashdoc_default": true,
+                                    "pallet_equivalence": null,
+                                    "can_be_used_in_loads": true,
+                                    "dashdoc_load_category": "bulk",
+                                    "has_pallet_equivalence": false,
+                                    "loads_calculation_method": "manual"
+                                },
+                                "linear_meters": null,
+                                "legal_mentions": "",
+                                "use_identifiers": false,
+                                "container_number": "",
+                                "temperature_unit": "celsius",
+                                "unloading_status": "",
+                                "wood_volume_unit": "stere",
+                                "handling_unit_uid": "dashdoc-default-1333184-bulk",
+                                "pallet_equivalence": null,
+                                "trucker_observations": "",
+                                "use_container_number": false,
+                                "container_seal_number": "",
+                                "dangerous_goods_category": "",
+                                "identifiers_observations": "",
+                                "complementary_information": "",
+                                "use_container_seal_number": false,
+                                "adr_un_description_by_language": {}
+                            }
+                        ]
+                    }
+                },
+                "creation_method": "trucker",
+                "content_signatory": ""
+            },
+            {
+                "uid": "01a2418f-834d-7da7-b70c-c66dfe418db0",
+                "site": "01a2418f-695e-7a23-a41a-4621db8544e9",
+                "author": {
+                    "pk": 397791,
+                    "email": "avidalfvm@gmail.com",
+                    "company": 1333184,
+                    "display_name": "Aur\u00e9lien Vidal",
+                    "phone_number": ""
+                },
+                "target": null,
+                "content": "",
+                "created": "2026-12-04T14:57:34.029845Z",
+                "invoice": null,
+                "segment": null,
+                "site_id": {
+                    "uid": "01a2418f-695e-7a23-a41a-4621db8544e9",
+                    "remote_id": ""
+                },
+                "category": "updated",
+                "delivery": null,
+                "latitude": null,
+                "longitude": null,
+                "signature": null,
+                "transport": "01a23597-a53e-7fbc-9523-1f814533fbfd",
+                "credit_note": null,
+                "author_company": 1333184,
+                "created_device": null,
+                "update_details": {
+                    "slots": {
+                        "new": [
+                            {
+                                "end": "2026-12-02T17:00:00+00:00",
+                                "start": "2026-12-02T13:00:00+00:00"
+                            }
+                        ],
+                        "old": []
+                    }
+                },
+                "creation_method": "auto",
+                "content_signatory": ""
+            },
+            {
+                "uid": "01a2418f-89ef-70be-a7ef-ca4b116a0618",
+                "site": "01a2418f-695e-7a23-a41a-4621db8544e9",
+                "author": {
+                    "pk": 397791,
+                    "email": "avidalfvm@gmail.com",
+                    "company": 1333184,
+                    "display_name": "Aur\u00e9lien Vidal",
+                    "phone_number": ""
+                },
+                "target": null,
+                "content": "",
+                "created": "2026-12-04T14:57:35.728013Z",
+                "invoice": null,
+                "segment": null,
+                "site_id": {
+                    "uid": "01a2418f-695e-7a23-a41a-4621db8544e9",
+                    "remote_id": ""
+                },
+                "category": "updated",
+                "delivery": null,
+                "latitude": null,
+                "longitude": null,
+                "signature": null,
+                "transport": "01a23597-a53e-7fbc-9523-1f814533fbfd",
+                "credit_note": null,
+                "author_company": 1333184,
+                "created_device": null,
+                "update_details": {
+                    "slots": {
+                        "new": [
+                            {
+                                "end": "2026-12-07T17:00:00+00:00",
+                                "start": "2026-12-07T17:00:00+00:00"
+                            }
+                        ],
+                        "old": []
+                    }
+                },
+                "creation_method": "auto",
+                "content_signatory": ""
+            },
+            {
+                "uid": "01a2418f-a057-7151-9e06-5335ed0f8a65",
+                "site": null,
+                "author": {
+                    "pk": 397791,
+                    "email": "avidalfvm@gmail.com",
+                    "company": 1333184,
+                    "display_name": "Aur\u00e9lien Vidal",
+                    "phone_number": ""
+                },
+                "target": {
+                    "pk": 219241,
+                    "email": "",
+                    "company": 1333184,
+                    "display_name": "Gislain Munier",
+                    "phone_number": "+33764652309"
+                },
+                "content": "",
+                "created": "2026-12-04T14:57:41.463934Z",
+                "invoice": null,
+                "segment": "01a2418f-6961-7d6f-8a39-5e787e37d922",
+                "site_id": null,
+                "category": "assigned",
+                "delivery": null,
+                "latitude": null,
+                "longitude": null,
+                "signature": null,
+                "transport": "01a23597-a53e-7fbc-9523-1f814533fbfd",
+                "credit_note": null,
+                "author_company": 1333184,
+                "created_device": null,
+                "update_details": {
+                    "trucker": {
+                        "new": {
+                            "pk": 175624,
+                            "user": {
+                                "pk": 219241
+                            },
+                            "carrier": {
+                                "pk": 1333184
+                            },
+                            "remote_id": "",
+                            "display_name": "Gislain Munier"
+                        },
+                        "old": null
+                    }
+                },
+                "creation_method": "auto",
+                "content_signatory": ""
+            },
+            {
+                "uid": "01a2418f-a058-7100-905f-90eadafe9b8e",
+                "site": null,
+                "author": {
+                    "pk": 397791,
+                    "email": "avidalfvm@gmail.com",
+                    "company": 1333184,
+                    "display_name": "Aur\u00e9lien Vidal",
+                    "phone_number": ""
+                },
+                "target": null,
+                "content": "",
+                "created": "2026-12-04T14:57:41.464040Z",
+                "invoice": null,
+                "segment": "01a2418f-6961-7d6f-8a39-5e787e37d922",
+                "site_id": null,
+                "category": "updated",
+                "delivery": null,
+                "latitude": null,
+                "longitude": null,
+                "signature": null,
+                "transport": "01a23597-a53e-7fbc-9523-1f814533fbfd",
+                "credit_note": null,
+                "author_company": 1333184,
+                "created_device": null,
+                "update_details": {
+                    "segments": [
+                        {
+                            "vehicle": {
+                                "new": "EG703WN",
+                                "old": null
+                            },
+                            "trailers": [
+                                {
+                                    "new": "BK829DW",
+                                    "old": null
+                                }
+                            ],
+                            "trailer_original": [
+                                {
+                                    "new": 45941243,
+                                    "old": null
+                                }
+                            ],
+                            "vehicle_original": {
+                                "new": 8557523,
+                                "old": null
+                            }
+                        }
+                    ]
+                },
+                "creation_method": "auto",
+                "content_signatory": ""
+            }
+        ],
+        "billing_metrics": null,
+        "carrier_address": {
+            "pk": 35689019,
+            "city": "MONTELIMAR",
+            "name": "VIEL - MOUTON",
+            "radius": 500,
+            "address": "19 AVENUE DU MEYROL - ZI NORD",
+            "company": {
+                "pk": 1333184,
+                "name": "VIEL - MOUTON",
+                "email": "exploitation@vielmouton.fr",
+                "siren": "642980023",
+                "country": "FR",
+                "website": "",
+                "remote_id": "",
+                "vat_number": "FR21642980023",
+                "is_verified": true,
+                "phone_number": "+33475008450",
+                "trade_number": "64298002300021"
+            },
+            "country": "FR",
+            "created": "2022-04-15T13:38:18.493098Z",
+            "is_demo": false,
+            "latitude": 44.5757524,
+            "original": null,
+            "postcode": "26200",
+            "is_origin": false,
+            "longitude": 4.7434072,
+            "remote_id": "",
+            "created_by": 1333184,
+            "is_carrier": true,
+            "is_shipper": true,
+            "instructions": "",
+            "is_destination": false,
+            "coords_validated": false,
+            "administrative_area": "",
+            "theoretical_activity_duration_in_min": null
+        },
+        "creation_method": "web_app",
+        "business_privacy": false,
+        "carbon_footprint": 1918.329889532,
+        "has_observations": false,
+        "parent_transport": null,
+        "requires_washing": false,
+        "carrier_reference": "",
+        "invoicing_address": null,
+        "parent_transports": [],
+        "rental_deliveries": [],
+        "requested_vehicle": "",
+        "estimated_distance": 306.64,
+        "external_transport": null,
+        "customer_to_invoice": {
+            "pk": 1845923,
+            "name": "OMYA 51 OMEY",
+            "notes": "",
+            "invoicing_address": {
+                "city": "Omey",
+                "address": "6 RUE PIERRE SEMARD",
+                "country": "FR",
+                "postcode": "51240",
+                "administrative_area": ""
+            }
+        },
+        "pricing_total_price": null,
+        "requires_acceptance": false,
+        "volume_display_unit": "m3",
+        "quotation_total_price": null,
+        "has_weight_to_be_checked": null,
+        "is_multiple_compartments": false,
+        "carrier_assignation_status": "assigned"
+    },
+    "type": "transport.assigned",
+    "event": {
+        "uid": "01a2418f-a057-7151-9e06-5335ed0f8a65",
+        "site": null,
+        "author": {
+            "pk": 397791,
+            "email": "avidalfvm@gmail.com",
+            "company": 1333184,
+            "display_name": "Aur\u00e9lien Vidal",
+            "phone_number": ""
+        },
+        "target": {
+            "pk": 219241,
+            "email": "",
+            "company": 1333184,
+            "display_name": "Gislain Munier",
+            "phone_number": "+33764652309"
+        },
+        "content": "",
+        "created": "2026-12-04T14:57:41.463934Z",
+        "invoice": null,
+        "segment": "01a2418f-6961-7d6f-8a39-5e787e37d922",
+        "site_id": null,
+        "category": "assigned",
+        "delivery": null,
+        "latitude": null,
+        "longitude": null,
+        "signature": null,
+        "transport": "01a23597-a53e-7fbc-9523-1f814533fbfd",
+        "credit_note": null,
+        "author_company": 1333184,
+        "created_device": null,
+        "update_details": {
+            "trucker": {
+                "new": {
+                    "pk": 175624,
+                    "user": {
+                        "pk": 219241
+                    },
+                    "carrier": {
+                        "pk": 1333184
+                    },
+                    "remote_id": "",
+                    "display_name": "Gislain Munier"
+                },
+                "old": null
+            }
+        },
+        "creation_method": "auto",
+        "content_signatory": ""
+    },
+    "version": "v4",
+    "created": "2026-12-04T14:57:42.862541+00:00",
+    "webhook_event_pk": 123824470
+}

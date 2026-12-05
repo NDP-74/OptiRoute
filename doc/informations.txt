@@ -27,3 +27,5 @@ Update des trajets: Appel à here / ptv -> uniquement si modification sur lieu d
 
 ------ Nom -----
 ÉcoNova / planéco /
+
+"type": "transport. / "display_name"

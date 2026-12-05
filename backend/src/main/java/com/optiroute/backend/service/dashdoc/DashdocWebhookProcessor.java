@@ -33,6 +33,9 @@ import lombok.extern.slf4j.Slf4j;
 @RequiredArgsConstructor
 @Slf4j
 public class DashdocWebhookProcessor {
+    /** Nombre de nouvelles tentatives autorisées après le premier échec ; au-delà, l'événement passe en FAILED. */
+    static final int MAX_RETRIES = 5;
+
     private final JdbcTemplate jdbc;
     private final TransactionTemplate transactions;
     private final ObjectMapper objectMapper;
@@ -44,10 +47,11 @@ public class DashdocWebhookProcessor {
     private final SemiTrailerRepository trailers;
     private final TransportFacadeService transportFacade;
     private final ServiceRouteService serviceRoutes;
+    private final DashdocWebhookQueueState queueState;
 
     @Scheduled(fixedDelayString = "${dashdoc.webhook.poll-delay:5000}")
     public void drainQueue() {
-        for (int i = 0; i < 50 && processNext(); i++) {
+        for (int i = 0; i < 50 && !queueState.isPaused() && processNext(); i++) {
             // Each event commits independently.
         }
     }
@@ -101,14 +105,15 @@ public class DashdocWebhookProcessor {
                 log.error("Impossible de lire la file des webhooks Dashdoc", ex);
                 return false;
             }
-            log.error("Échec du traitement du webhook Dashdoc {} ; nouvelle tentative programmée", id, ex);
+            log.error("Échec du traitement du webhook Dashdoc {}", id, ex);
             jdbc.update("""
                 update dashdoc_webhook_event
                 set attempts = attempts + 1,
+                    status = case when attempts + 1 > %d then 'FAILED' else status end,
                     next_attempt = current_timestamp + interval '5 minutes',
                     last_error = ?
                 where id = ? and status = 'PENDING'
-                """, ex.getMessage() == null ? ex.getClass().getSimpleName() : ex.getMessage(), id);
+                """.formatted(MAX_RETRIES), ex.getMessage() == null ? ex.getClass().getSimpleName() : ex.getMessage(), id);
             return true;
         }
     }

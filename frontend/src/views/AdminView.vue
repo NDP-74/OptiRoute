@@ -3,7 +3,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { Search, Users, X } from 'lucide-vue-next'
 
 import { getUsers } from '@/api/userApi'
-import { getDashdocWebhookEvents } from '@/api/dashdocWebhookEventApi'
+import { getDashdocWebhookEvents, getDashdocWebhookQueue, setDashdocWebhookQueuePaused } from '@/api/dashdocWebhookEventApi'
 import { getApiErrorMessage } from '@/api/utils'
 
 import type { User } from '@/models/User'
@@ -93,9 +93,33 @@ watch(webhookTransport, () => {
 })
 onBeforeUnmount(() => clearTimeout(transportTimer))
 
+const webhookQueuePaused = ref(false)
+const webhookQueueLoading = ref(false)
+
+const loadWebhookQueue = async () => {
+    try {
+        webhookQueuePaused.value = (await getDashdocWebhookQueue()).paused
+    } catch (error) {
+        webhookError.value = getApiErrorMessage(error, 'Impossible de lire l\'état de la file Dashdoc.')
+    }
+}
+
+const toggleWebhookQueue = async () => {
+    webhookQueueLoading.value = true
+    webhookError.value = ''
+    try {
+        webhookQueuePaused.value = (await setDashdocWebhookQueuePaused(!webhookQueuePaused.value)).paused
+    } catch (error) {
+        webhookError.value = getApiErrorMessage(error, 'Impossible de modifier l\'état de la file Dashdoc.')
+    } finally {
+        webhookQueueLoading.value = false
+    }
+}
+
 onMounted(() => {
     void loadUsers()
     void loadWebhookEvents(0)
+    void loadWebhookQueue()
 })
 
 type UserAction = 'edit' | 'delete' | null
@@ -214,10 +238,19 @@ const closeUserAction = () => {
         <section class="space-y-4">
             <div class="flex flex-wrap items-center justify-between gap-3">
                 <h2 class="text-xl font-semibold text-slate-900">Événements webhook Dashdoc</h2>
-                <button type="button" :disabled="webhookLoading" @click="loadWebhookEvents(0)"
-                    class="rounded-md border border-gray-300 bg-white px-3 py-2 text-sm text-gray-700 shadow-sm hover:bg-gray-50 disabled:opacity-50">
-                    Actualiser
-                </button>
+                <div class="flex flex-wrap items-center gap-3">
+                    <span class="text-sm" :class="webhookQueuePaused ? 'text-amber-600' : 'text-green-600'">
+                        {{ webhookQueuePaused ? 'Traitement en pause' : 'Traitement actif' }}
+                    </span>
+                    <button type="button" :disabled="webhookQueueLoading" @click="toggleWebhookQueue"
+                        class="rounded-md border border-gray-300 bg-white px-3 py-2 text-sm text-gray-700 shadow-sm hover:bg-gray-50 disabled:opacity-50">
+                        {{ webhookQueuePaused ? 'Reprendre le traitement' : 'Mettre en pause' }}
+                    </button>
+                    <button type="button" :disabled="webhookLoading" @click="loadWebhookEvents(0)"
+                        class="rounded-md border border-gray-300 bg-white px-3 py-2 text-sm text-gray-700 shadow-sm hover:bg-gray-50 disabled:opacity-50">
+                        Actualiser
+                    </button>
+                </div>
             </div>
             <p v-if="webhookError" role="alert" class="text-sm text-red-600">{{ webhookError }}</p>
             <div class="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
@@ -230,6 +263,7 @@ const closeUserAction = () => {
                             <option value="PENDING">PENDING</option>
                             <option value="DONE">DONE</option>
                             <option value="SUPERSEDED">SUPERSEDED</option>
+                            <option value="FAILED">FAILED</option>
                         </select>
                     </div>
                     <div class="w-full sm:max-w-[11rem]">

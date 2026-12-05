@@ -163,6 +163,8 @@ Les API métiers nécessitent un jeton Bearer. Authentification via `POST /api/a
 
 La page Administration permet de consulter les événements webhook, leur payload et leur dernière erreur, par pages de 20 événements (les plus récents d'abord). L'API `GET /api/dashdoc/webhook-events?page=0` accepte aussi les filtres `transport` (recherche partielle), `status`, `from` / `to` (dates `yyyy-MM-dd`, fuseau Europe/Paris) et `sort` (`EVENT_DESC`, `EVENT_ASC`, `TRANSPORT`, `STATUS`). Elle utilise la même authentification Bearer que les autres API métiers. L'application ne gère actuellement pas de rôles : tous les comptes authentifiés peuvent accéder à ces données.
 
+**Tentatives et pause :** un événement en échec reste `PENDING` et est rejoué toutes les 5 minutes. Après 5 nouvelles tentatives (6 échecs au total), il passe en `FAILED` et n'est plus rejoué ; il ne bloque plus les événements suivants du même transport. Le bouton « Mettre en pause » de la page Administration (`GET` / `PUT /api/dashdoc/webhook-queue`, corps `{"paused": true}`) suspend tout le traitement de la file, nouveaux événements compris ; la réception des webhooks continue. Cet état est en mémoire et revient à « actif » au redémarrage du backend.
+
 ### 4.1 Obtenir un jeton (PowerShell)
 
 Remplacer l'adresse et le mot de passe par ceux d'un compte de développement autorisé :
