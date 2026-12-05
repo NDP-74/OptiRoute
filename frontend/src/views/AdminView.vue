@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { Search, Users, X } from 'lucide-vue-next'
 
 import { getUsers } from '@/api/userApi'
@@ -7,7 +7,7 @@ import { getDashdocWebhookEvents } from '@/api/dashdocWebhookEventApi'
 import { getApiErrorMessage } from '@/api/utils'
 
 import type { User } from '@/models/User'
-import type { DashdocWebhookEvent } from '@/api/dashdocWebhookEventApi'
+import type { DashdocWebhookEvent, DashdocWebhookEventSort } from '@/api/dashdocWebhookEventApi'
 
 import UserModal from '@/components/users/UserModal.vue'
 import DeleteUserModal from '@/components/users/DeleteUserModal.vue'
@@ -25,6 +25,17 @@ const webhookHasNext = ref(false)
 const webhookLoading = ref(false)
 const webhookError = ref('')
 const expandedWebhookId = ref<string | null>(null)
+const webhookTransport = ref('')
+const webhookStatus = ref('')
+const webhookFrom = ref('')
+const webhookTo = ref('')
+const webhookSort = ref<DashdocWebhookEventSort>('EVENT_DESC')
+let latestWebhookRequest = 0
+let transportTimer: ReturnType<typeof setTimeout> | undefined
+
+const webhookDateRangeInvalid = computed(() =>
+    !!webhookFrom.value && !!webhookTo.value && webhookFrom.value > webhookTo.value,
+)
 
 const filteredUsers = computed(() => {
     const query = searchQuery.value.trim().toLocaleLowerCase()
@@ -47,20 +58,40 @@ const loadUsers = async () => {
 }
 
 const loadWebhookEvents = async (page: number) => {
+    if (webhookDateRangeInvalid.value) {
+        webhookError.value = 'La date de début doit précéder la date de fin.'
+        return
+    }
+    const request = ++latestWebhookRequest
     webhookLoading.value = true
     webhookError.value = ''
     try {
-        const result = await getDashdocWebhookEvents(page)
+        const result = await getDashdocWebhookEvents(page, {
+            transport: webhookTransport.value.trim(),
+            status: webhookStatus.value,
+            from: webhookFrom.value,
+            to: webhookTo.value,
+            sort: webhookSort.value,
+        })
+        if (request !== latestWebhookRequest) return
         webhookEvents.value = result.events
         webhookHasNext.value = result.hasNext
         webhookPage.value = page
         expandedWebhookId.value = null
     } catch (error) {
+        if (request !== latestWebhookRequest) return
         webhookError.value = getApiErrorMessage(error, 'Impossible de charger les événements Dashdoc.')
     } finally {
-        webhookLoading.value = false
+        if (request === latestWebhookRequest) webhookLoading.value = false
     }
 }
+
+watch([webhookStatus, webhookFrom, webhookTo, webhookSort], () => void loadWebhookEvents(0))
+watch(webhookTransport, () => {
+    clearTimeout(transportTimer)
+    transportTimer = setTimeout(() => void loadWebhookEvents(0), 300)
+})
+onBeforeUnmount(() => clearTimeout(transportTimer))
 
 onMounted(() => {
     void loadUsers()
@@ -189,6 +220,49 @@ const closeUserAction = () => {
                 </button>
             </div>
             <p v-if="webhookError" role="alert" class="text-sm text-red-600">{{ webhookError }}</p>
+            <div class="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
+                <div class="flex w-full flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end sm:gap-4">
+                    <div class="w-full sm:max-w-[11rem]">
+                        <label for="webhook-status-filter" class="mb-1.5 block text-sm font-medium text-gray-700">Statut</label>
+                        <select id="webhook-status-filter" v-model="webhookStatus"
+                            class="w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm text-gray-700 shadow-sm outline-none transition hover:border-gray-400 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20">
+                            <option value="">Tous les statuts</option>
+                            <option value="PENDING">PENDING</option>
+                            <option value="DONE">DONE</option>
+                            <option value="SUPERSEDED">SUPERSEDED</option>
+                        </select>
+                    </div>
+                    <div class="w-full sm:max-w-[11rem]">
+                        <label for="webhook-from" class="mb-1.5 block text-sm font-medium text-gray-700">Du</label>
+                        <input id="webhook-from" v-model="webhookFrom" type="date" :max="webhookTo || undefined"
+                            class="w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm text-gray-700 shadow-sm outline-none transition hover:border-gray-400 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20" />
+                    </div>
+                    <div class="w-full sm:max-w-[11rem]">
+                        <label for="webhook-to" class="mb-1.5 block text-sm font-medium text-gray-700">Au</label>
+                        <input id="webhook-to" v-model="webhookTo" type="date" :min="webhookFrom || undefined"
+                            class="w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm text-gray-700 shadow-sm outline-none transition hover:border-gray-400 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20" />
+                    </div>
+                    <div class="w-full sm:max-w-[13rem]">
+                        <label for="webhook-sort" class="mb-1.5 block text-sm font-medium text-gray-700">Trier par</label>
+                        <select id="webhook-sort" v-model="webhookSort"
+                            class="w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm text-gray-700 shadow-sm outline-none transition hover:border-gray-400 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20">
+                            <option value="EVENT_DESC">Date (récente d'abord)</option>
+                            <option value="EVENT_ASC">Date (ancienne d'abord)</option>
+                            <option value="TRANSPORT">Transport</option>
+                            <option value="STATUS">Statut</option>
+                        </select>
+                    </div>
+                    <div class="w-full sm:ml-auto sm:max-w-xs">
+                        <label for="webhook-transport" class="mb-1.5 block text-sm font-medium text-gray-700">Rechercher</label>
+                        <div class="relative">
+                            <Search class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400"
+                                aria-hidden="true" />
+                            <input id="webhook-transport" v-model="webhookTransport" type="search" placeholder="Transport..."
+                                class="w-full rounded-md border border-gray-300 bg-white py-2 pl-9 pr-3 text-sm text-gray-700 shadow-sm outline-none transition placeholder:text-gray-400 hover:border-gray-400 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20" />
+                        </div>
+                    </div>
+                </div>
+            </div>
             <div class="max-h-[calc(100vh-21rem)] w-full overflow-auto rounded-xl border border-gray-200 bg-white shadow-sm">
                 <table class="w-full table-fixed divide-y divide-gray-200">
                     <thead class="sticky top-0 z-10 bg-gray-50">
@@ -230,7 +304,7 @@ const closeUserAction = () => {
                             </tr>
                         </template>
                         <tr v-if="webhookEvents.length === 0 && !webhookLoading && !webhookError">
-                            <td colspan="7" class="px-4 py-10 text-center text-sm text-gray-500">Aucun événement webhook Dashdoc.</td>
+                            <td colspan="7" class="px-4 py-10 text-center text-sm text-gray-500">Aucun événement webhook Dashdoc ne correspond à ces critères.</td>
                         </tr>
                         <tr v-if="webhookLoading && webhookEvents.length === 0">
                             <td colspan="7" class="px-4 py-10 text-center text-sm text-gray-500">Chargement des événements...</td>
