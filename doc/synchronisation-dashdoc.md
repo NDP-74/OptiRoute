@@ -161,6 +161,8 @@ Le modal de création/modification permet la saisie manuelle du départ, de l'ar
 
 Les API métiers nécessitent un jeton Bearer. Authentification via `POST /api/auth/login`, avec un compte existant. Les identifiants conducteur et tracteur du payload doivent correspondre à des enregistrements existants (`GET /api/drivers` et `GET /api/tractors`).
 
+La page Administration permet de consulter les événements webhook, leur payload et leur dernière erreur, par pages de 20 événements (les plus récents d'abord). L'API `GET /api/dashdoc/webhook-events?page=0` utilise la même authentification Bearer que les autres API métiers. L'application ne gère actuellement pas de rôles : tous les comptes authentifiés peuvent accéder à ces données.
+
 ### 4.1 Obtenir un jeton (PowerShell)
 
 Remplacer l'adresse et le mot de passe par ceux d'un compte de développement autorisé :
