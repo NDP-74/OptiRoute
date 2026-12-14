@@ -77,7 +77,8 @@ public class DashdocWebhookProcessor {
                       and (event_created, id) > (?, ?)
                     """, Integer.class, job.uid(), job.created(), job.id());
                 if (newer != null && newer > 0) {
-                    jdbc.update("update dashdoc_webhook_event set status = 'SUPERSEDED', last_error = null where id = ?", job.id());
+                    jdbc.update("update dashdoc_webhook_event set status = 'IGNORED', last_error = ? where id = ?",
+                        "Événement ignoré : une version plus récente a déjà été traitée ou ignorée.", job.id());
                     return true;
                 }
                 try {
@@ -89,10 +90,11 @@ public class DashdocWebhookProcessor {
                 }
                 if ("transport.deleted".equals(job.type()) || "transport.assigned".equals(job.type())) {
                     jdbc.update("""
-                        update dashdoc_webhook_event set status = 'SUPERSEDED'
+                        update dashdoc_webhook_event
+                        set status = 'IGNORED', last_error = ? || coalesce(' Dernière erreur : ' || last_error, '')
                         where transport_uid = ? and status = 'PENDING'
                           and (event_created, id) < (?, ?)
-                        """, job.uid(), job.created(), job.id());
+                        """, "Événement ignoré : remplacé par un événement plus récent.", job.uid(), job.created(), job.id());
                 }
                 return true;
             });

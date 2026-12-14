@@ -97,6 +97,7 @@ class DashdocWebhookPostgresTest {
         String uid = UUID.randomUUID().toString();
         long first = Math.abs(UUID.randomUUID().getMostSignificantBits() / 2);
         long second = first + 1;
+        long stale = first + 2;
         try {
             when(services.findAllByExternalSourceAndExternalId("DASHDOC", uid)).thenReturn(List.of());
             when(mapper.mapSegments(any(), anyList(), anyList(), anyList(), eq(45), eq(45)))
@@ -121,13 +122,22 @@ class DashdocWebhookPostgresTest {
                  "created":"2026-11-20T09:00:00Z","data":{"uid":"%s"}}
                 """.formatted(second, uid));
             processor.processNext();
-            assertEquals("SUPERSEDED", jdbc.queryForObject("select status from dashdoc_webhook_event where id = ?",
+            assertEquals("IGNORED", jdbc.queryForObject("select status from dashdoc_webhook_event where id = ?",
                 String.class, first));
+            assertEquals("Événement ignoré : remplacé par un événement plus récent. Dernière erreur : Conducteur introuvable",
+                jdbc.queryForObject("select last_error from dashdoc_webhook_event where id = ?", String.class, first));
             assertEquals("DONE", jdbc.queryForObject("select status from dashdoc_webhook_event where id = ?",
                 String.class, second));
+            controller.receive("test", """
+                {"type":"transport.updated","webhook_event_pk":%d,
+                 "created":"2026-11-20T07:00:00Z","data":{"uid":"%s"}}
+                """.formatted(stale, uid));
+            processor.processNext();
+            assertEquals("IGNORED", jdbc.queryForObject("select status from dashdoc_webhook_event where id = ?",
+                String.class, stale));
             verify(facade, never()).createTransport(any());
         } finally {
-            jdbc.update("delete from dashdoc_webhook_event where id in (?, ?)", first, second);
+            jdbc.update("delete from dashdoc_webhook_event where id in (?, ?, ?)", first, second, stale);
         }
     }
 }

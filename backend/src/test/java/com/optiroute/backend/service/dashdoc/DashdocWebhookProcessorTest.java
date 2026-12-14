@@ -80,18 +80,22 @@ class DashdocWebhookProcessorTest {
         job("transport.updated");
         when(jdbc.queryForObject(anyString(), eq(Integer.class), any(), any(), any())).thenReturn(1);
         processor.processNext();
-        verify(jdbc).update(contains("status = 'SUPERSEDED'"), eq(42L));
+        verify(jdbc).queryForObject(contains("status in ('DONE', 'IGNORED')"),
+            eq(Integer.class), eq("uid"), any(), eq(42L));
+        verify(jdbc).update(contains("status = 'IGNORED'"),
+            contains("version plus récente"), eq(42L));
         verifyNoInteractions(mapper, facade);
     }
 
     @Test
-    void deletionRemovesServiceAndSupersedesPendingEvents() throws Exception {
+    void deletionRemovesServiceAndIgnoresOlderPendingEvents() throws Exception {
         job("transport.deleted");
         Service service = new Service(); service.setId(7L);
         when(services.findAllByExternalSourceAndExternalId("DASHDOC", "uid")).thenReturn(List.of(service));
         processor.processNext();
         verify(facade).deleteTransport(7L);
-        verify(jdbc).update(contains("status = 'SUPERSEDED'"), eq("uid"), any(), eq(42L));
+        verify(jdbc).update(contains("status = 'IGNORED'"),
+            contains("remplacé par un événement plus récent"), eq("uid"), any(), eq(42L));
     }
 
     @Test
