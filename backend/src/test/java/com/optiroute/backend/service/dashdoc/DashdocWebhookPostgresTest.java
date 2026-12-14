@@ -92,7 +92,7 @@ class DashdocWebhookPostgresTest {
         var facade = mock(TransportFacadeService.class);
         var processor = new DashdocWebhookProcessor(jdbc, new TransactionTemplate(new DataSourceTransactionManager(dataSource)),
             objectMapper, mapper, mock(DashdocSnapshotService.class), services, mock(DriverRepository.class),
-            mock(TractorRepository.class), mock(SemiTrailerRepository.class), facade, new DashdocWebhookQueueState());
+            mock(TractorRepository.class), mock(SemiTrailerRepository.class), facade, new DashdocWebhookQueueState(false));
         var controller = new DashdocWebhookController("test", objectMapper, jdbc);
         String uid = UUID.randomUUID().toString();
         long first = Math.abs(UUID.randomUUID().getMostSignificantBits() / 2);

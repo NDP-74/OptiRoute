@@ -47,8 +47,3 @@ export const getDashdocWebhookQueue = async (): Promise<{ paused: boolean }> => 
     const response = await api.get<{ paused: boolean }>('/dashdoc/webhook-queue')
     return response.data
 }
-
-export const setDashdocWebhookQueuePaused = async (paused: boolean): Promise<{ paused: boolean }> => {
-    const response = await api.put<{ paused: boolean }>('/dashdoc/webhook-queue', { paused })
-    return response.data
-}

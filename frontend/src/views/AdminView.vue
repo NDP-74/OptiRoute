@@ -3,7 +3,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { Search, Users, X } from 'lucide-vue-next'
 
 import { getUsers } from '@/api/userApi'
-import { getDashdocWebhookEvents, getDashdocWebhookQueue, setDashdocWebhookQueuePaused } from '@/api/dashdocWebhookEventApi'
+import { getDashdocWebhookEvents, getDashdocWebhookQueue } from '@/api/dashdocWebhookEventApi'
 import { getApiErrorMessage } from '@/api/utils'
 
 import type { User } from '@/models/User'
@@ -93,26 +93,14 @@ watch(webhookTransport, () => {
 })
 onBeforeUnmount(() => clearTimeout(transportTimer))
 
-const webhookQueuePaused = ref(false)
-const webhookQueueLoading = ref(false)
+const webhookQueuePaused = ref<boolean | null>(null)
 
 const loadWebhookQueue = async () => {
     try {
         webhookQueuePaused.value = (await getDashdocWebhookQueue()).paused
     } catch (error) {
+        webhookQueuePaused.value = null
         webhookError.value = getApiErrorMessage(error, 'Impossible de lire l\'état de la file Dashdoc.')
-    }
-}
-
-const toggleWebhookQueue = async () => {
-    webhookQueueLoading.value = true
-    webhookError.value = ''
-    try {
-        webhookQueuePaused.value = (await setDashdocWebhookQueuePaused(!webhookQueuePaused.value)).paused
-    } catch (error) {
-        webhookError.value = getApiErrorMessage(error, 'Impossible de modifier l\'état de la file Dashdoc.')
-    } finally {
-        webhookQueueLoading.value = false
     }
 }
 
@@ -239,14 +227,10 @@ const closeUserAction = () => {
             <div class="flex flex-wrap items-center justify-between gap-3">
                 <h2 class="text-xl font-semibold text-slate-900">Événements webhook Dashdoc</h2>
                 <div class="flex flex-wrap items-center gap-3">
-                    <span class="text-sm" :class="webhookQueuePaused ? 'text-amber-600' : 'text-green-600'">
-                        {{ webhookQueuePaused ? 'Traitement en pause' : 'Traitement actif' }}
+                    <span class="text-sm" :class="webhookQueuePaused === null ? 'text-gray-500' : webhookQueuePaused ? 'text-amber-600' : 'text-green-600'">
+                        {{ webhookQueuePaused === null ? 'État du traitement inconnu' : webhookQueuePaused ? 'Traitement en pause' : 'Traitement actif' }}
                     </span>
-                    <button type="button" :disabled="webhookQueueLoading" @click="toggleWebhookQueue"
-                        class="rounded-md border border-gray-300 bg-white px-3 py-2 text-sm text-gray-700 shadow-sm hover:bg-gray-50 disabled:opacity-50">
-                        {{ webhookQueuePaused ? 'Reprendre le traitement' : 'Mettre en pause' }}
-                    </button>
-                    <button type="button" :disabled="webhookLoading" @click="loadWebhookEvents(0)"
+                    <button type="button" :disabled="webhookLoading" @click="loadWebhookEvents(0); loadWebhookQueue()"
                         class="rounded-md border border-gray-300 bg-white px-3 py-2 text-sm text-gray-700 shadow-sm hover:bg-gray-50 disabled:opacity-50">
                         Actualiser
                     </button>

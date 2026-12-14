@@ -1,19 +1,17 @@
 package com.optiroute.backend.service.dashdoc;
 
-import java.util.concurrent.atomic.AtomicBoolean;
-
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
-/** État de pause de la file des webhooks Dashdoc, volontairement non persisté (actif au démarrage). */
 @Component
 public class DashdocWebhookQueueState {
-    private final AtomicBoolean paused = new AtomicBoolean(false);
+    private final boolean paused;
 
-    public boolean isPaused() {
-        return paused.get();
+    public DashdocWebhookQueueState(@Value("${dashdoc.webhook.paused:false}") boolean paused) {
+        this.paused = paused;
     }
 
-    public void setPaused(boolean value) {
-        paused.set(value);
+    public boolean isPaused() {
+        return paused;
     }
 }

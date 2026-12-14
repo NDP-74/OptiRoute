@@ -28,10 +28,9 @@ class DashdocWebhookProcessorTest {
     private final DashdocTransportMapper mapper = mock(DashdocTransportMapper.class);
     private final ServiceRepository services = mock(ServiceRepository.class);
     private final TransportFacadeService facade = mock(TransportFacadeService.class);
-    private final DashdocWebhookQueueState queue = new DashdocWebhookQueueState();
     private final DashdocWebhookProcessor processor = new DashdocWebhookProcessor(jdbc, transactions,
         new ObjectMapper(), mapper, mock(DashdocSnapshotService.class), services, mock(DriverRepository.class),
-        mock(TractorRepository.class), mock(SemiTrailerRepository.class), facade, queue);
+        mock(TractorRepository.class), mock(SemiTrailerRepository.class), facade, new DashdocWebhookQueueState(false));
 
     @BeforeEach
     void setUp() {
@@ -100,8 +99,10 @@ class DashdocWebhookProcessorTest {
 
     @Test
     void pausedQueueDoesNotProcessEvents() {
-        queue.setPaused(true);
-        processor.drainQueue();
+        var pausedProcessor = new DashdocWebhookProcessor(jdbc, transactions,
+            new ObjectMapper(), mapper, mock(DashdocSnapshotService.class), services, mock(DriverRepository.class),
+            mock(TractorRepository.class), mock(SemiTrailerRepository.class), facade, new DashdocWebhookQueueState(true));
+        pausedProcessor.drainQueue();
         verifyNoInteractions(transactions, jdbc);
     }
 
