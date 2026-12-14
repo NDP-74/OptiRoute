@@ -2,6 +2,8 @@ package com.optiroute.backend.service.transport;
 
 import java.time.LocalTime;
 import java.time.ZoneId;
+import java.util.List;
+import java.util.Map;
 
 import com.optiroute.backend.dto.request.route.RouteRequest;
 import com.optiroute.backend.dto.request.transport.RouteSegmentRequest;
@@ -14,6 +16,7 @@ import com.optiroute.backend.entity.transport.Service;
 import com.optiroute.backend.exception.TransportPlanningException;
 import com.optiroute.backend.mapper.RouteRequestFactory;
 import com.optiroute.backend.service.route.RouteOptimizationService;
+import com.optiroute.backend.service.dashdoc.DashdocTransportMapper;
 import com.optiroute.backend.type.GpsModeType;
 
 import org.springframework.transaction.annotation.Transactional;
@@ -37,6 +40,15 @@ public class TransportFacadeService {
         RouteRequest routeRequest = initialRouteRequest(request);
         RouteDto selectedRoute = calculateRoute(routeRequest);
         return serviceRouteService.create(request, transportRoutePlanner.plan(request, selectedRoute, routeRequest));
+    }
+
+    public Service synchronizeDashdoc(Service existing, List<DashdocTransportMapper.Segment> segments,
+            Map<String, DashdocTransportMapper.SegmentTiming> previous) {
+        return serviceRouteService.synchronizeDashdoc(existing, segments, previous, (request, mode) -> {
+            RouteRequest routeRequest = initialRouteRequest(request);
+            RouteDto selectedRoute = calculateRoute(routeRequest, mode);
+            return transportRoutePlanner.plan(request, selectedRoute, routeRequest);
+        });
     }
 
     public Service updateTransport(Long id, TransportRequest request) {
@@ -66,9 +78,17 @@ public class TransportFacadeService {
 
     private RouteDto calculateRoute(RouteRequest routeRequest) {
         RoutesResponse routeResponse = routeOptimizationService.calculateRoute(routeRequest, GpsModeType.FASTEST);
-
         return routeResponse.getRoutes().stream()
             .min((first, second) -> Long.compare(first.getDuration(), second.getDuration()))
+            .orElseThrow(() -> new TransportPlanningException("Planning incompatible : aucun itinéraire disponible."));
+    }
+
+    private RouteDto calculateRoute(RouteRequest routeRequest, GpsModeType mode) {
+        RoutesResponse routeResponse = routeOptimizationService.calculateRoute(routeRequest, mode);
+
+        return routeResponse.getRoutes().stream()
+            .filter(route -> route.getType() == mode)
+            .findFirst()
             .orElseThrow(() -> new TransportPlanningException("Planning incompatible : aucun itinéraire disponible."));
     }
 

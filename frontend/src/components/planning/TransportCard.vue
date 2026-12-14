@@ -2,7 +2,7 @@
 import { computed } from "vue";
 
 import type { PlanningTransport } from "@/models/planning/planning";
-import { ChevronLeft, ChevronRight, Container, Truck } from 'lucide-vue-next'
+import { AlertTriangle, ChevronLeft, ChevronRight, Container, Truck } from 'lucide-vue-next'
 import { formatParisShortDay, formatParisTime } from "@/utils/formatters";
 import { formatVehicleRegistration } from "@/utils/vehicleUtils";
 
@@ -53,6 +53,10 @@ const formattedResult = computed(() => currencyFormatter.format(result.value));
             <div class="min-w-0 truncate text-sm font-semibold text-slate-800"> {{ transport.name }} </div>
 
             <div class="flex shrink-0 items-center gap-1.5">
+                <span v-if="transport.warnings?.length" class="inline-flex items-center gap-1 text-red-700"
+                    :title="transport.warnings.join(' ')" :aria-label="transport.warnings.join(' ')">
+                    <AlertTriangle :size="16" />
+                </span>
                 <span v-if="transport.routeCount > 1"
                     class="rounded-full border border-blue-200 bg-blue-50 px-2 py-0.5 text-[10px] font-semibold text-blue-700">
                     {{ transport.routeNumber }} / {{ transport.routeCount }}
@@ -75,7 +79,7 @@ const formattedResult = computed(() => currencyFormatter.format(result.value));
                 <span class="truncate">↑ {{ startTime }} — {{ transport.originName }}</span>
             </p>
 
-            <p class="flex items-center gap-1 truncate">
+            <p class="flex items-center gap-1 truncate" :class="transport.warnings?.length ? 'font-semibold text-red-700' : ''">
                 <span class="truncate">↓ {{ endTime }} — {{ transport.destinationName }}</span>
                 <ChevronRight v-if="continuesAfter" :size="12" class="shrink-0 text-slate-400"
                     aria-label="Se termine après la période affichée" />

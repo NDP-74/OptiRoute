@@ -10,6 +10,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.function.BiFunction;
 
 import org.springframework.transaction.annotation.Transactional;
 
@@ -29,6 +30,10 @@ import com.optiroute.backend.repository.transport.ServiceRepository;
 import com.optiroute.backend.repository.vehicle.SemiTrailerRepository;
 import com.optiroute.backend.repository.vehicle.TractorRepository;
 import com.optiroute.backend.type.RouteTimeMode;
+import com.optiroute.backend.type.GpsModeType;
+import com.optiroute.backend.service.dashdoc.DashdocConflictException;
+import com.optiroute.backend.service.dashdoc.DashdocTransportMapper;
+import com.optiroute.backend.dto.request.transport.ServiceTiming;
 
 import jakarta.persistence.EntityNotFoundException;
 import lombok.RequiredArgsConstructor;
@@ -44,6 +49,168 @@ public class ServiceRouteService {
     private final EventRepository eventRepository;
     private final TractorRepository tractorRepository;
     private final SemiTrailerRepository semiTrailerRepository;
+
+    @Transactional
+    public Service synchronizeDashdoc(Service existing, List<DashdocTransportMapper.Segment> segments,
+            Map<String, DashdocTransportMapper.SegmentTiming> previous,
+            BiFunction<TransportRequest, GpsModeType, List<TransportRouteSegment>> planner) {
+        if (segments.isEmpty()) throw new DashdocConflictException("Aucun segment Dashdoc à synchroniser.");
+        List<Route> old = existing == null ? List.of() : routeRepository.findByServiceIdOrderByIdAsc(existing.getId());
+        if (old.stream().anyMatch(route -> route.getSegmentUid() == null)) {
+            throw new DashdocConflictException("Anciens trajets Dashdoc sans identifiant de segment : suppression préalable nécessaire.");
+        }
+        Map<String, List<Route>> bySegment = new HashMap<>();
+        old.forEach(route -> bySegment.computeIfAbsent(route.getSegmentUid(), key -> new ArrayList<>()).add(route));
+        List<String> incomingIds = segments.stream().map(DashdocTransportMapper.Segment::uid).toList();
+        for (var entry : bySegment.entrySet()) {
+            if (!incomingIds.contains(entry.getKey())) {
+                assertRemovable(entry.getValue());
+            }
+        }
+        Service service = existing == null ? new Service() : existing;
+        TransportRequest first = segments.getFirst().request();
+        TransportRequest last = segments.getLast().request();
+        ServiceTiming firstTiming = first.serviceTiming();
+        ServiceTiming lastTiming = last.serviceTiming();
+        ServiceTiming serviceTiming = new ServiceTiming(firstTiming.loadingDurationMinutes(),
+            firstTiming.unloadingDurationMinutes(), firstTiming.departureStart(), firstTiming.departureEnd(),
+            lastTiming.arrivalStart(), lastTiming.arrivalEnd());
+        TransportRequest serviceRequest = copyDashdocRequest(first, service.getCustomerId(), serviceTiming, first.waypoints());
+        BigDecimal previousRevenue = service.getRevenue();
+        applyService(service, serviceRequest);
+        if (existing != null && first.revenue() == null) service.setRevenue(previousRevenue);
+        service = serviceRepository.save(service);
+        for (DashdocTransportMapper.Segment segment : segments) {
+            TransportRequest request = segment.request();
+            List<Route> current = bySegment.getOrDefault(segment.uid(), List.of());
+            boolean sameEndpoints = !current.isEmpty()
+                && Double.compare(current.getFirst().getOriginLat(), request.originLat()) == 0
+                && Double.compare(current.getFirst().getOriginLng(), request.originLng()) == 0
+                && Double.compare(current.getLast().getDestinationLat(), request.destinationLat()) == 0
+                && Double.compare(current.getLast().getDestinationLng(), request.destinationLng()) == 0;
+            if (sameEndpoints) {
+                shiftDashdocSegment(current, segment, previous.get(segment.uid()), false);
+            } else {
+                List<Event> events = current.isEmpty() ? List.of() : eventRepository.findByRouteIdInOrderByRouteIdAscIdAsc(
+                    current.stream().map(Route::getId).toList());
+                List<Position> waypoints = new ArrayList<>();
+                current.forEach(route -> {
+                    if (route.getWaypoints() != null) waypoints.addAll(route.getWaypoints());
+                });
+                for (Event event : events) {
+                    var point = event.getPointOfInterest();
+                    if (point != null && point.getLatitude() != null && point.getLongitude() != null) {
+                        Position position = new Position(point.getLatitude().doubleValue(), point.getLongitude().doubleValue());
+                        position.setName(point.getLabel());
+                        position.setAddress(point.getAddress());
+                        position.setEventId(event.getId());
+                        waypoints.add(position);
+                    }
+                }
+                GpsModeType mode = current.isEmpty() || current.getFirst().getRouteType() == null
+                    ? GpsModeType.FASTEST : current.getFirst().getRouteType();
+                if (current.stream().anyMatch(route -> route.getRouteType() != null && route.getRouteType() != mode)) {
+                    throw new DashdocConflictException("Les portions du segment " + segment.uid() + " utilisent des modes GPS différents.");
+                }
+                boolean emptyTrip = !current.isEmpty() && current.getFirst().isEmptyTrip();
+                if (current.stream().anyMatch(route -> route.isEmptyTrip() != emptyTrip)) {
+                    throw new DashdocConflictException("Les portions du segment " + segment.uid() + " ont des états à vide différents.");
+                }
+                ServiceTiming planTiming = new ServiceTiming(0, request.serviceTiming().unloadingDurationMinutes(),
+                    null, null, request.timeMode() == RouteTimeMode.ARRIVAL ? request.routeTime() : null,
+                    request.timeMode() == RouteTimeMode.ARRIVAL ? request.routeTime() : null);
+                TransportRequest planRequest = copyDashdocRequest(request, service.getCustomerId(), planTiming, waypoints, emptyTrip);
+                List<TransportRouteSegment> planned = planner.apply(planRequest, mode);
+                if (planned.isEmpty()) throw new DashdocConflictException("Aucun trajet calculé pour le segment " + segment.uid());
+                List<Route> saved = new ArrayList<>();
+                for (int i = 0; i < planned.size(); i++) {
+                    Route route = i < current.size() ? current.get(i) : new Route();
+                    route.setService(service);
+                    applyRoute(route, planned.get(i));
+                    route.setSegmentUid(segment.uid());
+                    saved.add(routeRepository.save(route));
+                }
+                reassignEvents(events, planned, saved);
+                if (current.size() > planned.size()) routeRepository.deleteAll(current.subList(planned.size(), current.size()));
+                shiftDashdocSegment(saved, segment, null, true);
+            }
+        }
+        for (var entry : bySegment.entrySet()) {
+            if (!incomingIds.contains(entry.getKey())) routeRepository.deleteAll(entry.getValue());
+        }
+        return service;
+    }
+
+    private void assertRemovable(List<Route> routes) {
+        if (routes.isEmpty()) return;
+        if (routes.stream().anyMatch(route -> route.getWaypoints() != null && !route.getWaypoints().isEmpty())
+                || !eventRepository.findByRouteIdInOrderByRouteIdAscIdAsc(routes.stream().map(Route::getId).toList()).isEmpty()) {
+            throw new DashdocConflictException("Des événements ou étapes internes empêchent la suppression d'un trajet Dashdoc.");
+        }
+    }
+
+    private void shiftDashdocSegment(List<Route> routes, DashdocTransportMapper.Segment segment,
+            DashdocTransportMapper.SegmentTiming previous, boolean newlyPlanned) {
+        TransportRequest request = segment.request();
+        Route first = routes.getFirst();
+        Route last = routes.getLast();
+        if (first.getDepartureStart() == null || last.getArrivalStart() == null
+                || routes.stream().anyMatch(route -> route.getDepartureStart() == null || route.getArrivalStart() == null)) {
+            throw new DashdocConflictException("Horaires absents pour le segment " + segment.uid());
+        }
+        if (!newlyPlanned && previous == null) {
+            throw new DashdocConflictException("Dernier webhook synchronisé introuvable pour le segment " + segment.uid());
+        }
+        boolean timeChanged = !newlyPlanned && (previous.mode() != request.timeMode()
+            || !previous.reference().isEqual(request.routeTime())
+            || !Objects.equals(previous.loadingStart(), segment.loadingStart()));
+        Duration shift = Duration.ZERO;
+        if (timeChanged || (!newlyPlanned && request.timeMode() == RouteTimeMode.ARRIVAL && segment.loadingStart() != null)) {
+            OffsetDateTime anchor = request.timeMode() == RouteTimeMode.ARRIVAL ? last.getArrivalStart() : first.getDepartureStart();
+            shift = Duration.between(anchor, request.routeTime());
+        }
+        OffsetDateTime earliest = segment.loadingStart() == null ? null
+            : segment.loadingStart().plusMinutes(request.serviceTiming().loadingDurationMinutes());
+        OffsetDateTime shiftedStart = first.getDepartureStart().plus(shift);
+        if (earliest != null && shiftedStart.isBefore(earliest)) {
+            shift = shift.plus(Duration.between(shiftedStart, earliest));
+        }
+        for (int i = 0; i < routes.size(); i++) {
+            Route route = routes.get(i);
+            route.setSegmentUid(segment.uid());
+            route.setDepartureStart(route.getDepartureStart().plus(shift));
+            route.setArrivalStart(route.getArrivalStart().plus(shift));
+            route.setDriverId(request.driverId());
+            route.setTractorId(request.tractorId());
+            route.setSemiTrailerId(request.semiTrailerId());
+            if (i == 0) {
+                route.setOriginName(request.originName());
+                route.setOriginAddress(request.originAddress());
+            }
+            if (i == routes.size() - 1) {
+                route.setDestinationName(request.destinationName());
+                route.setDestinationAddress(request.destinationAddress());
+            }
+            routeRepository.save(route);
+        }
+        List<Event> events = eventRepository.findByRouteIdInOrderByRouteIdAscIdAsc(routes.stream().map(Route::getId).toList());
+        events.forEach(event -> attachEvent(event, event.getRoute()));
+        eventRepository.saveAll(events);
+    }
+
+    private static TransportRequest copyDashdocRequest(TransportRequest source, Long customerId,
+            ServiceTiming timing, List<Position> waypoints) {
+        return copyDashdocRequest(source, customerId, timing, waypoints, source.emptyTrip());
+    }
+
+    private static TransportRequest copyDashdocRequest(TransportRequest source, Long customerId,
+            ServiceTiming timing, List<Position> waypoints, boolean emptyTrip) {
+        return new TransportRequest(source.name(), source.driverId(), source.tractorId(), source.semiTrailerId(),
+            customerId, emptyTrip, source.externalId(), source.externalSource(), source.routeTime(),
+            source.timeMode(), source.originName(), source.originAddress(), source.originLat(), source.originLng(),
+            source.destinationName(), source.destinationAddress(), source.destinationLat(), source.destinationLng(),
+            source.revenue(), timing, waypoints);
+    }
 
     @Transactional
     public Service create(TransportRequest req, RoutesResponse response) {

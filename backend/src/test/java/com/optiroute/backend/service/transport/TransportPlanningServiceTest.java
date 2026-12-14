@@ -57,7 +57,7 @@ class TransportPlanningServiceTest {
         ));
 
         TransportPlanningService subject = new TransportPlanningService(routes, drivers, transportCosts,
-            mock(DriverCostService.class), tractors, semiTrailers, mock(VehicleCostService.class));
+            mock(DriverCostService.class), tractors, semiTrailers, mock(VehicleCostService.class), null);
 
         var response = subject.getPlanning(LocalDate.parse("2026-10-29"), LocalDate.parse("2026-10-31"));
 
@@ -99,7 +99,7 @@ class TransportPlanningServiceTest {
         when(drivers.findAll()).thenReturn(List.of(hidden));
         when(tractors.findAll()).thenReturn(List.of(assigned, unused));
         var subject = new TransportPlanningService(routes, drivers, costs, mock(DriverCostService.class),
-            tractors, mock(SemiTrailerRepository.class), mock(VehicleCostService.class));
+            tractors, mock(SemiTrailerRepository.class), mock(VehicleCostService.class), null);
 
         var filtered = subject.getPlanning(LocalDate.parse("2026-10-29"), LocalDate.parse("2026-10-31"), List.of(), true);
 

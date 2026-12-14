@@ -91,18 +91,18 @@ class DashdocWebhookPostgresTest {
         var services = mock(ServiceRepository.class);
         var facade = mock(TransportFacadeService.class);
         var processor = new DashdocWebhookProcessor(jdbc, new TransactionTemplate(new DataSourceTransactionManager(dataSource)),
-            objectMapper, mapper, services, mock(RouteRepository.class), mock(DriverRepository.class),
-            mock(TractorRepository.class), mock(SemiTrailerRepository.class), facade, mock(ServiceRouteService.class), new DashdocWebhookQueueState());
+            objectMapper, mapper, mock(DashdocSnapshotService.class), services, mock(DriverRepository.class),
+            mock(TractorRepository.class), mock(SemiTrailerRepository.class), facade, new DashdocWebhookQueueState());
         var controller = new DashdocWebhookController("test", objectMapper, jdbc);
         String uid = UUID.randomUUID().toString();
         long first = Math.abs(UUID.randomUUID().getMostSignificantBits() / 2);
         long second = first + 1;
         try {
             when(services.findAllByExternalSourceAndExternalId("DASHDOC", uid)).thenReturn(List.of());
-            when(mapper.mapWebhook(any(), anyList(), anyList(), anyList(), eq(45), eq(45)))
+            when(mapper.mapSegments(any(), anyList(), anyList(), anyList(), eq(45), eq(45)))
                 .thenThrow(new DashdocTransportMappingException("Conducteur introuvable"));
             String assigned = """
-                {"type":"transport.assigned","webhook_event_pk":%d,
+                {"type":"transport.updated","webhook_event_pk":%d,
                  "created":"2026-11-20T08:00:00Z","data":{"uid":"%s"}}
                 """.formatted(first, uid);
             controller.receive("test", assigned);

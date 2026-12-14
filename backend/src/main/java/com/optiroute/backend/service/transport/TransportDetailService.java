@@ -2,6 +2,7 @@ package com.optiroute.backend.service.transport;
 
 import com.optiroute.backend.utils.MoneyUtils;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.function.Function;
 import java.math.BigDecimal;
@@ -25,6 +26,8 @@ import com.optiroute.backend.entity.transport.Route;
 import com.optiroute.backend.repository.CustomerRepository;
 import com.optiroute.backend.repository.transport.RouteRepository;
 import com.optiroute.backend.repository.transport.ServiceRepository;
+import com.optiroute.backend.service.dashdoc.DashdocSnapshotService;
+import com.optiroute.backend.service.dashdoc.DashdocTransportMapper.SegmentTiming;
 
 import lombok.RequiredArgsConstructor;
 
@@ -40,6 +43,7 @@ public class TransportDetailService {
     private final SemiTrailerRepository semiTrailerRepository;
 
     private final TransportCostService transportCostService;
+    private final DashdocSnapshotService dashdocSnapshots;
 
     public TransportDetailResponse getDetail(Long serviceId) {
         return getDetail(serviceId, null);
@@ -48,6 +52,10 @@ public class TransportDetailService {
     public TransportDetailResponse getDetail(Long serviceId, Long routeId) {
         com.optiroute.backend.entity.transport.Service service = serviceRepository.findById(serviceId).orElseThrow(() -> new EntityNotFoundException("Service not found"));
         List<Route> allServiceRoutes = routeRepository.findByServiceIdOrderByIdAsc(serviceId);
+        Map<String, SegmentTiming> snapshot = "DASHDOC".equalsIgnoreCase(service.getExternalSource())
+            && allServiceRoutes.stream().anyMatch(route -> route.getSegmentUid() != null)
+                ? dashdocSnapshots.latest(service.getExternalId()) : Map.of();
+        allServiceRoutes = allServiceRoutes.stream().sorted(DashdocRouteWarnings.order(snapshot)).toList();
         if (allServiceRoutes.isEmpty()) {
             throw new EntityNotFoundException("Route not found");
         }
@@ -76,8 +84,9 @@ public class TransportDetailService {
         if (service.getCustomerId() != null) {
             customer = customerRepository.findById(service.getCustomerId()).orElse(null);
         }
+        List<Route> orderedRoutes = allServiceRoutes;
         List<TransportRouteDetailResponse> routeDetails = allServiceRoutes.stream()
-            .map(serviceRoute -> toRouteDetail(serviceRoute, service, allServiceRoutes)).toList();
+            .map(serviceRoute -> toRouteDetail(serviceRoute, service, orderedRoutes, snapshot)).toList();
         TransportRouteDetailResponse selectedRouteDetail = routeDetails.stream()
             .filter(routeDetail -> Objects.equals(routeDetail.routeId(), route.getId())).findFirst().orElseThrow();
         TransportCostDetailsResponse costs = routeId == null
@@ -115,7 +124,7 @@ public class TransportDetailService {
     }
 
     private TransportRouteDetailResponse toRouteDetail(Route route,
-        com.optiroute.backend.entity.transport.Service service, List<Route> serviceRoutes) {
+        com.optiroute.backend.entity.transport.Service service, List<Route> serviceRoutes, Map<String, SegmentTiming> snapshot) {
         int routeNumber = 1;
         for (int index = 0; index < serviceRoutes.size(); index++) {
             if (Objects.equals(serviceRoutes.get(index).getId(), route.getId())) {
@@ -131,7 +140,8 @@ public class TransportDetailService {
             route.getDepartureStart(), route.getArrivalStart(),
             route.getWaypoints() == null ? List.of() : route.getWaypoints(), transportCostService.calculate(route),
             routingCosts(route),
-            ServiceRouteRevenueAllocator.allocate(service.getRevenue(), serviceRoutes, route));
+            ServiceRouteRevenueAllocator.allocate(service.getRevenue(), serviceRoutes, route),
+            DashdocRouteWarnings.forRoute(route, serviceRoutes, snapshot));
     }
 
     private RouteCostDetailsDto routingCosts(Route route) {

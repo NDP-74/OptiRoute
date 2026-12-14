@@ -225,9 +225,9 @@ const warnings = computed(() => {
         arrivalStart: plannedTimes.value?.end ?? segment.value?.arrivalStart ?? null,
     }
     const neighbours = segments.value.map((route, position) => position === index ? edited : route)
-    return segmentWarnings(neighbours)
+    return [...(segment.value?.warnings ?? []), ...segmentWarnings(neighbours)
         .filter(warning => warning.segmentIndex === index || warning.segmentIndex === index + 1)
-        .map(warning => warning.message)
+        .map(warning => warning.message)]
 })
 
 function eventWaypoints(events: EventResponse[]): RouteWaypoint[] {

@@ -34,5 +34,6 @@ public record TransportRouteDetailResponse(
     List<Position> waypoints,
     TransportCostDetailsResponse costs,
     RouteCostDetailsDto routingCosts,
-    BigDecimal revenue) {
+    BigDecimal revenue,
+    List<String> warnings) {
 }

@@ -26,6 +26,7 @@ export interface PlanningTransport {
     structureCost: number;
     vehicleCost: number;
     revenue: number;
+    warnings: string[];
 }
 
 export interface PlanningRequest {

@@ -49,6 +49,15 @@ class TransportRoutePlanner {
     }
 
     List<TransportRouteSegment> plan(TransportRequest transport, RouteDto selectedRoute, RouteRequest initialRequest) {
+        if ("DASHDOC".equalsIgnoreCase(transport.externalSource())
+                && transport.timeMode() == RouteTimeMode.ARRIVAL && transport.routeTime() != null) {
+            OffsetDateTime start = transport.routeTime().minusSeconds(selectedRoute.getDuration());
+            if (date(start).equals(date(transport.routeTime()))
+                    && !start.isBefore(at(date(start), 5))
+                    && !transport.routeTime().isAfter(at(date(start), 20))) {
+                return List.of(new TransportRouteSegment(transport, selectedRoute, true));
+            }
+        }
         ServiceTiming timing = transport.serviceTiming();
         OffsetDateTime deadline = deliveryDeadline(transport);
         OffsetDateTime departure;

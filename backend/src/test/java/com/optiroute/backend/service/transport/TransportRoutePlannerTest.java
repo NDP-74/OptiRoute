@@ -56,6 +56,22 @@ class TransportRoutePlannerTest {
     }
 
     @Test
+    void dashdocArrivalRetainsTheSelectedGpsRouteWithoutRecalculation() {
+        TransportRequest dashdoc = new TransportRequest("Dashdoc", 7L, null, null, null, false,
+            "dashdoc-1", "DASHDOC", time("2026-12-08T12:00:00+01:00"), RouteTimeMode.ARRIVAL,
+            "Origin", null, 0, 0, "Destination", null, 0, 1, BigDecimal.TEN,
+            new ServiceTiming(0, 45, null, null, time("2026-12-08T12:00:00+01:00"),
+                time("2026-12-08T12:00:00+01:00")), List.of());
+        RouteDto selected = selected(2);
+        var segments = planner.plan(dashdoc, selected);
+        assertEquals(1, segments.size());
+        assertSame(selected, segments.getFirst().route());
+        assertEquals(time("2026-12-08T10:00:00+01:00"), departure(segments.getFirst()));
+        assertEquals(time("2026-12-08T12:00:00+01:00"), arrival(segments.getFirst()));
+        verifyNoInteractions(routing);
+    }
+
+    @Test
     void shouldSplitTenHoursFromFifteenWithLatestDepartureAtSevenAndArrivalAtNoon() {
         var segments = planner.plan(request("2026-11-03T15:00:00+01:00", "2026-11-04T12:00:00+01:00", 10), selected(10));
 

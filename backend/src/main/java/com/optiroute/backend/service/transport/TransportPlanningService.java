@@ -29,6 +29,8 @@ import com.optiroute.backend.repository.vehicle.SemiTrailerRepository;
 import com.optiroute.backend.repository.vehicle.TractorRepository;
 import com.optiroute.backend.service.cost.DriverCostService;
 import com.optiroute.backend.service.cost.VehicleCostService;
+import com.optiroute.backend.service.dashdoc.DashdocSnapshotService;
+import com.optiroute.backend.service.dashdoc.DashdocTransportMapper.SegmentTiming;
 
 import lombok.RequiredArgsConstructor;
 
@@ -45,6 +47,7 @@ public class TransportPlanningService {
     private final TractorRepository tractorRepository;
     private final SemiTrailerRepository semiTrailerRepository;
     private final VehicleCostService vehicleCostService;
+    private final DashdocSnapshotService dashdocSnapshots;
 
     // Récupére le planning des transports pour une plage de date
     private static final ZoneId PLANNING_ZONE = ZoneId.of("Europe/Paris");
@@ -67,11 +70,19 @@ public class TransportPlanningService {
             : driverIds.isEmpty() ? List.of()
             : routeRepository.findByDriverIdInAndDepartureStartGreaterThanEqualAndDepartureStartLessThan(driverIds, start, end);
         Map<Long, List<Route>> routesByServiceId = new HashMap<>();
+        Map<Long, Map<String, SegmentTiming>> snapshots = new HashMap<>();
         if (!routes.isEmpty()) {
             List<Long> serviceIds = routes.stream().map(route -> route.getService().getId()).distinct().toList();
             routeRepository.findByServiceIdIn(serviceIds).stream()
-                .sorted(Comparator.comparing(Route::getId))
                 .forEach(route -> routesByServiceId.computeIfAbsent(route.getService().getId(), ignored -> new ArrayList<>()).add(route));
+            routesByServiceId.forEach((serviceId, serviceRoutes) -> {
+                var service = serviceRoutes.getFirst().getService();
+                Map<String, SegmentTiming> snapshot = "DASHDOC".equalsIgnoreCase(service.getExternalSource())
+                    && serviceRoutes.stream().anyMatch(route -> route.getSegmentUid() != null)
+                        ? dashdocSnapshots.latest(service.getExternalId()) : Map.of();
+                snapshots.put(serviceId, snapshot);
+                serviceRoutes.sort(DashdocRouteWarnings.order(snapshot));
+            });
         }
 
         List<TransportCostDetailsResponse> routeCosts = routes.isEmpty() ? List.of() : transportCostService.calculateAll(routes);
@@ -116,7 +127,8 @@ public class TransportPlanningService {
                 driver != null ? driver.getFirstName() + " " + driver.getLastName() : null, tractorRegistration, semiTrailerRegistration,
                 route.getDepartureStart(), route.getArrivalStart(),
                 route.getOriginName(), route.getDestinationName(), route.isEmptyTrip(), costs.totalCost(), costs.driver().totalCost(), costs.structure().totalCost(),
-                costs.vehicle().totalCost(), revenue);
+                costs.vehicle().totalCost(), revenue, DashdocRouteWarnings.forRoute(route, serviceRoutes,
+                    snapshots.getOrDefault(service.getId(), Map.of())));
         }).toList();
 
         Map<Long, Set<LocalDate>> transportDatesByDriver = routes.stream().filter(route -> route.getDriverId() != null && route.getDepartureStart() != null)

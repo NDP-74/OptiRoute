@@ -262,6 +262,7 @@ const closeUserAction = () => {
                             <option value="">Tous les statuts</option>
                             <option value="PENDING">PENDING</option>
                             <option value="DONE">DONE</option>
+                            <option value="IGNORED">IGNORED</option>
                             <option value="SUPERSEDED">SUPERSEDED</option>
                             <option value="FAILED">FAILED</option>
                         </select>

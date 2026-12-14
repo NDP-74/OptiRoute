@@ -24,7 +24,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 @RestController
 @RequestMapping("/api/dashdoc")
 public class DashdocWebhookController {
-    private static final Set<String> TYPES = Set.of("transport.assigned", "transport.updated", "transport.deleted");
+    private static final Set<String> TYPES = Set.of("transport.updated", "transport.deleted");
 
     private final String authorization;
     private final ObjectMapper objectMapper;

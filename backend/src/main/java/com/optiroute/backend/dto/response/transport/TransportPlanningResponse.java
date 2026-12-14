@@ -2,6 +2,7 @@ package com.optiroute.backend.dto.response.transport;
 
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
+import java.util.List;
 
 public record TransportPlanningResponse(
 
@@ -21,5 +22,5 @@ public record TransportPlanningResponse(
 
         BigDecimal driverCost, BigDecimal structureCost, BigDecimal vehicleCost,
 
-        BigDecimal revenue) {
+        BigDecimal revenue, List<String> warnings) {
 }

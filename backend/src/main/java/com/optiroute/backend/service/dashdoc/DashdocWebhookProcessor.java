@@ -1,10 +1,7 @@
 package com.optiroute.backend.service.dashdoc;
 
 import java.time.OffsetDateTime;
-import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.List;
-import java.util.Objects;
 import java.util.concurrent.atomic.AtomicReference;
 
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -14,16 +11,11 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.optiroute.backend.dto.request.transport.TransportRequest;
-import com.optiroute.backend.entity.transport.Route;
 import com.optiroute.backend.entity.transport.Service;
-import com.optiroute.backend.model.Position;
 import com.optiroute.backend.repository.driver.DriverRepository;
-import com.optiroute.backend.repository.transport.RouteRepository;
 import com.optiroute.backend.repository.transport.ServiceRepository;
 import com.optiroute.backend.repository.vehicle.SemiTrailerRepository;
 import com.optiroute.backend.repository.vehicle.TractorRepository;
-import com.optiroute.backend.service.transport.ServiceRouteService;
 import com.optiroute.backend.service.transport.TransportFacadeService;
 
 import lombok.RequiredArgsConstructor;
@@ -40,13 +32,12 @@ public class DashdocWebhookProcessor {
     private final TransactionTemplate transactions;
     private final ObjectMapper objectMapper;
     private final DashdocTransportMapper mapper;
+    private final DashdocSnapshotService snapshots;
     private final ServiceRepository services;
-    private final RouteRepository routes;
     private final DriverRepository drivers;
     private final TractorRepository tractors;
     private final SemiTrailerRepository trailers;
     private final TransportFacadeService transportFacade;
-    private final ServiceRouteService serviceRoutes;
     private final DashdocWebhookQueueState queueState;
 
     @Scheduled(fixedDelayString = "${dashdoc.webhook.poll-delay:5000}")
@@ -82,13 +73,20 @@ public class DashdocWebhookProcessor {
                 selected.set(job.id());
                 Integer newer = jdbc.queryForObject("""
                     select count(*) from dashdoc_webhook_event
-                    where transport_uid = ? and status = 'DONE'
+                    where transport_uid = ? and status in ('DONE', 'IGNORED')
                       and (event_created, id) > (?, ?)
                     """, Integer.class, job.uid(), job.created(), job.id());
-                if (newer == null || newer == 0) {
-                    process(job);
+                if (newer != null && newer > 0) {
+                    jdbc.update("update dashdoc_webhook_event set status = 'SUPERSEDED', last_error = null where id = ?", job.id());
+                    return true;
                 }
-                jdbc.update("update dashdoc_webhook_event set status = 'DONE', last_error = null where id = ?", job.id());
+                try {
+                    process(job);
+                    jdbc.update("update dashdoc_webhook_event set status = 'DONE', last_error = null where id = ?", job.id());
+                } catch (DashdocTransportMapper.IgnoredException ex) {
+                    jdbc.update("update dashdoc_webhook_event set status = 'IGNORED', last_error = ? where id = ?",
+                        ex.getMessage(), job.id());
+                }
                 if ("transport.deleted".equals(job.type()) || "transport.assigned".equals(job.type())) {
                     jdbc.update("""
                         update dashdoc_webhook_event set status = 'SUPERSEDED'
@@ -106,6 +104,13 @@ public class DashdocWebhookProcessor {
                 return false;
             }
             log.error("Échec du traitement du webhook Dashdoc {}", id, ex);
+            if (ex instanceof DashdocTransportMapper.MissingDateException || ex instanceof DashdocConflictException) {
+                jdbc.update("""
+                    update dashdoc_webhook_event set attempts = attempts + 1, status = 'FAILED', last_error = ?
+                    where id = ? and status = 'PENDING'
+                    """, ex.getMessage(), id);
+                return true;
+            }
             jdbc.update("""
                 update dashdoc_webhook_event
                 set attempts = attempts + 1,
@@ -135,91 +140,11 @@ public class DashdocWebhookProcessor {
         if (existing.size() > 1) {
             throw new DashdocTransportMappingException("Plusieurs services utilisent le même identifiant Dashdoc");
         }
-        if ("transport.updated".equals(type) && existing.isEmpty()) {
-            log.info("Mise à jour Dashdoc ignorée : transport {} absent", job.uid());
-            return;
-        }
         Service service = existing.isEmpty() ? null : existing.getFirst();
         int loading = service == null || service.getLoadingDurationMinutes() == null ? 45 : service.getLoadingDurationMinutes();
         int unloading = service == null || service.getUnloadingDurationMinutes() == null ? 45 : service.getUnloadingDurationMinutes();
-        TransportRequest mapped = mapper.mapWebhook(data, drivers.findAll(), tractors.findAll(), trailers.findAll(), loading, unloading);
-        if (service == null) {
-            transportFacade.createTransport(mapped);
-            return;
-        }
-        List<Route> current = routes.findByServiceIdOrderByIdAsc(service.getId());
-        if (current.isEmpty()) {
-            throw new IllegalStateException("Service Dashdoc sans trajet");
-        }
-        Route first = current.getFirst();
-        Route last = current.getLast();
-        JsonNode previous = previousPayload(job);
-        boolean locationChanged = Double.compare(first.getOriginLat(), mapped.originLat()) != 0
-            || Double.compare(first.getOriginLng(), mapped.originLng()) != 0
-            || Double.compare(last.getDestinationLat(), mapped.destinationLat()) != 0
-            || Double.compare(last.getDestinationLng(), mapped.destinationLng()) != 0;
-        OffsetDateTime previousDeparture = previousScheduledDeparture(previous, first.getDepartureStart());
-        boolean timesChanged = !Objects.equals(service.getDepartureStart(), mapped.serviceTiming().departureStart())
-            || !Objects.equals(service.getDepartureEnd(), mapped.serviceTiming().departureEnd())
-            || !Objects.equals(service.getArrivalStart(), mapped.serviceTiming().arrivalStart())
-            || !Objects.equals(service.getArrivalEnd(), mapped.serviceTiming().arrivalEnd())
-            || previousDeparture == null || !previousDeparture.isEqual(mapped.routeTime());
-        List<Position> waypoints = new ArrayList<>();
-        current.forEach(route -> {
-            if (route.getWaypoints() != null) {
-                waypoints.addAll(route.getWaypoints());
-            }
-        });
-        TransportRequest request = new TransportRequest(mapped.name(), mapped.driverId(), mapped.tractorId(),
-            mapped.semiTrailerId(), service.getCustomerId(), mapped.emptyTrip(), mapped.externalId(), mapped.externalSource(),
-            mapped.routeTime(), mapped.timeMode(), mapped.originName(), mapped.originAddress(), mapped.originLat(),
-            mapped.originLng(), mapped.destinationName(), mapped.destinationAddress(), mapped.destinationLat(),
-            mapped.destinationLng(), mapped.revenue(), mapped.serviceTiming(), waypoints);
-        if (locationChanged) {
-            transportFacade.updateTransport(service.getId(), request);
-        } else {
-            serviceRoutes.updateDashdocWithoutRouting(service.getId(), request, timesChanged, previousDeparture);
-        }
-    }
-
-    private JsonNode previousPayload(Job job) {
-        List<String> previous = jdbc.query("""
-            select payload from dashdoc_webhook_event
-            where transport_uid = ? and status = 'DONE'
-              and (event_created, id) < (?, ?)
-            order by event_created desc, id desc limit 1
-            """, (rs, row) -> rs.getString(1), job.uid(), job.created(), job.id());
-        if (previous.isEmpty()) {
-            return null;
-        }
-        try {
-            return objectMapper.readTree(previous.getFirst());
-        } catch (java.io.IOException ex) {
-            throw new IllegalStateException("Impossible de lire le précédent webhook Dashdoc", ex);
-        }
-    }
-
-    private OffsetDateTime previousScheduledDeparture(JsonNode previous, OffsetDateTime existing) {
-        if (previous == null) {
-            return existing;
-        }
-        try {
-            JsonNode segments = previous.path("data").path("segments");
-            List<JsonNode> sorted = new ArrayList<>();
-            segments.forEach(sorted::add);
-            sorted.sort(Comparator.comparingInt(segment -> segment.path("sort_order").asInt(Integer.MAX_VALUE)));
-            if (sorted.isEmpty()) {
-                return existing;
-            }
-            JsonNode first = sorted.getFirst();
-            String start = first.path("scheduled_start").asText("");
-            if (start.isBlank()) {
-                start = first.path("scheduled_start_range").path("start").asText();
-            }
-            return OffsetDateTime.parse(start);
-        } catch (java.time.format.DateTimeParseException ex) {
-            throw new IllegalStateException("Impossible de lire le départ du précédent webhook Dashdoc", ex);
-        }
+        var mapped = mapper.mapSegments(data, drivers.findAll(), tractors.findAll(), trailers.findAll(), loading, unloading);
+        transportFacade.synchronizeDashdoc(service, mapped, service == null ? java.util.Map.of() : snapshots.latest(job.uid()));
     }
 
     private record Job(long id, String uid, OffsetDateTime created, String payload, String type) {

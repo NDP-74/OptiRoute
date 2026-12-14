@@ -24,6 +24,92 @@ class DashdocTransportMapperTest {
     private final JsonMapper jsonMapper = JsonMapper.builder().build();
 
     @Test
+    void mapsSegmentsIndependentlyAndUsesSiteSlotsAndRealLoading() throws Exception {
+        ObjectNode transport = webhookTransport();
+        ObjectNode first = (ObjectNode) transport.withArray("segments").get(0);
+        first.put("uid", "one");
+        first.put("sort_order", 0);
+        ObjectNode origin = (ObjectNode) first.path("origin");
+        origin.put("category", "loading");
+        origin.put("real_start", "2026-11-20T09:39:00+01:00");
+        origin.put("real_end", "2026-11-20T10:31:00+01:00");
+        ((ObjectNode) first.path("destination")).putArray("slots").addObject()
+            .put("start", "2026-11-20T12:00:00+01:00").put("end", "2026-11-20T15:00:00+01:00");
+        ObjectNode second = first.deepCopy();
+        second.put("uid", "two");
+        second.put("sort_order", 1);
+        ((ObjectNode) second.path("origin")).put("category", "breaking");
+        ((ObjectNode) second.path("trucker")).put("display_name", "Alex Durand");
+        ((ObjectNode) second.path("vehicle")).put("license_plate", "ZZ999YY");
+        transport.withArray("segments").add(second);
+        Driver driver = new Driver();
+        driver.setId(7L); driver.setFirstName("Camille"); driver.setLastName("Martin");
+        Driver secondDriver = new Driver();
+        secondDriver.setId(8L); secondDriver.setFirstName("Alex"); secondDriver.setLastName("Durand");
+        Tractor tractor = new Tractor();
+        tractor.setId(9L); tractor.setRegistration("AB123CD");
+        Tractor secondTractor = new Tractor();
+        secondTractor.setId(10L); secondTractor.setRegistration("ZZ999YY");
+
+        var segments = mapper.mapSegments(transport, List.of(driver, secondDriver), List.of(tractor, secondTractor), List.of(), 45, 45);
+
+        assertEquals(2, segments.size());
+        assertEquals(OffsetDateTime.parse("2026-11-20T09:39:00+01:00"), segments.getFirst().loadingStart());
+        assertNull(segments.getLast().loadingStart());
+        assertEquals(8L, segments.getLast().request().driverId());
+        assertEquals(10L, segments.getLast().request().tractorId());
+        assertEquals(OffsetDateTime.parse("2026-11-20T12:00:00+01:00"), segments.getFirst().request().routeTime());
+        assertEquals(OffsetDateTime.parse("2026-11-20T15:00:00+01:00"), segments.getFirst().request().serviceTiming().arrivalEnd());
+    }
+
+    @Test
+    void usesNeighbouringDatesOrFailsImmediatelyWhenNoReferenceExists() throws Exception {
+        ObjectNode transport = webhookTransport();
+        ObjectNode first = (ObjectNode) transport.withArray("segments").get(0);
+        first.put("uid", "one");
+        first.remove(List.of("scheduled_start_range", "scheduled_end_range"));
+        ObjectNode second = first.deepCopy();
+        second.put("uid", "two");
+        second.putObject("scheduled_start_range").put("start", "2026-11-20T14:00:00Z");
+        transport.withArray("segments").add(second);
+        Driver driver = new Driver();
+        driver.setId(7L); driver.setFirstName("Camille"); driver.setLastName("Martin");
+        Tractor tractor = new Tractor();
+        tractor.setId(9L); tractor.setRegistration("AB123CD");
+        var segments = mapper.mapSegments(transport, List.of(driver), List.of(tractor), List.of(), 45, 45);
+        assertEquals(RouteTimeMode.ARRIVAL, segments.getFirst().request().timeMode());
+        assertEquals(OffsetDateTime.parse("2026-11-20T14:00:00Z"), segments.getFirst().request().routeTime());
+        assertEquals(RouteTimeMode.DEPARTURE, segments.getLast().request().timeMode());
+        second.remove("scheduled_start_range");
+        assertThrows(DashdocTransportMapper.MissingDateException.class,
+            () -> mapper.mapSegments(transport, List.of(driver), List.of(tractor), List.of(), 45, 45));
+    }
+
+    @Test
+    void missingAssignmentOnAnySegmentIsIgnored() throws Exception {
+        ObjectNode transport = webhookTransport();
+        ObjectNode second = ((ObjectNode) transport.withArray("segments").get(0)).deepCopy();
+        second.put("uid", "two");
+        second.remove("vehicle");
+        transport.withArray("segments").add(second);
+        Driver driver = new Driver();
+        driver.setId(7L); driver.setFirstName("Camille"); driver.setLastName("Martin");
+        Tractor tractor = new Tractor();
+        tractor.setId(9L); tractor.setRegistration("AB123CD");
+        assertThrows(DashdocTransportMapper.IgnoredException.class,
+            () -> mapper.mapSegments(transport, List.of(driver), List.of(tractor), List.of(), 45, 45));
+    }
+
+    @Test
+    void emptyFirstSiteSlotFallsBackToSegmentSchedule() throws Exception {
+        ObjectNode transport = webhookTransport();
+        ObjectNode segment = (ObjectNode) transport.withArray("segments").get(0);
+        ((ObjectNode) segment.path("destination")).putArray("slots").addObject();
+        assertEquals(OffsetDateTime.parse("2026-11-20T15:00:00Z"),
+            mapWebhook(transport, List.of()).routeTime());
+    }
+
+    @Test
     void usesShipperNameAndMatchesTrailerByNormalizedPlate() throws Exception {
         ObjectNode transport = webhookTransport();
         ((ObjectNode) transport.withArray("deliveries").get(0))
@@ -70,6 +156,7 @@ class DashdocTransportMapperTest {
               "uid": "dashdoc-test",
               "deliveries": [{}],
               "segments": [{
+                "uid": "segment-1",
                 "trucker": {"display_name": "Camille Martin"},
                 "vehicle": {"license_plate": "AB123CD"},
                 "trailers": [],
@@ -91,7 +178,7 @@ class DashdocTransportMapperTest {
         Tractor tractor = new Tractor();
         tractor.setId(9L);
         tractor.setRegistration("AB-123-CD");
-        return mapper.mapWebhook(transport, List.of(driver), List.of(tractor), trailers, 45, 45);
+        return mapper.mapSegments(transport, List.of(driver), List.of(tractor), trailers, 45, 45).getFirst().request();
     }
 
     private SemiTrailer trailer(Long id, String registration) {
@@ -120,6 +207,7 @@ class DashdocTransportMapperTest {
                 }
               }],
               "segments": [{
+                "uid": "segment-1",
                 "trucker": {"display_name": " ELODIE  DUPONT "},
                 "vehicle": {"license_plate": "ab 123 cd"},
                 "trailers": [],
@@ -144,21 +232,21 @@ class DashdocTransportMapperTest {
         tractor.setId(9L);
         tractor.setRegistration("AB-123-CD");
 
-        var request = mapper.mapWebhook(
+        var request = mapper.mapSegments(
             transport,
             List.of(driver),
             List.of(tractor),
             List.of(),
             45,
-            45);
+            45).getFirst().request();
 
         assertEquals("dashdoc-uid-1", request.externalId());
         assertEquals("DASHDOC", request.externalSource());
         assertEquals(7L, request.driverId());
         assertEquals(9L, request.tractorId());
         assertNull(request.semiTrailerId());
-        assertEquals(RouteTimeMode.DEPARTURE, request.timeMode());
-        assertEquals(OffsetDateTime.parse("2026-11-20T08:00:00Z"), request.routeTime());
+        assertEquals(RouteTimeMode.ARRIVAL, request.timeMode());
+        assertEquals(OffsetDateTime.parse("2026-11-20T10:00:00Z"), request.routeTime());
         assertEquals(912.34, request.revenue().doubleValue());
         assertEquals("3 rue C, Avignon", request.originAddress());
         assertEquals(44.12312, request.originLat());
@@ -183,6 +271,7 @@ class DashdocTransportMapperTest {
                 "destination": {"address": {"latitude": 48, "longitude": 2}, "slots": [{"start": "2026-11-20T15:00:00Z", "end": "2026-11-20T16:00:00Z"}]}
               }],
               "segments": [{
+                "uid": "segment-1",
                 "trucker": {"display_name": "Inconnu"},
                 "vehicle": {"license_plate": "AB123CD"},
                 "trailers": [],
@@ -199,28 +288,21 @@ class DashdocTransportMapperTest {
 
         DashdocTransportMappingException exception = assertThrows(
             DashdocTransportMappingException.class,
-            () -> mapper.mapWebhook(transport,
+            () -> mapper.mapSegments(transport,
                 List.of(), List.of(tractor), List.of(), 45, 45));
 
         assertEquals("Correspondance conducteur introuvable ou ambiguë", exception.getMessage());
     }
 
     @Test
-    void skipsTransportsWithMultipleDeliveries() throws Exception {
-        JsonNode transport = jsonMapper.readTree("""
-            {"uid": "dashdoc-uid-3", "deliveries": [{}, {}], "segments": []}
-            """);
-
-        DashdocTransportMappingException exception = assertThrows(
-            DashdocTransportMappingException.class,
-            () -> mapper.mapWebhook(transport,
-                List.of(), List.of(), List.of(), 45, 45));
-
-        assertEquals("Le transport ne contient pas exactement une livraison", exception.getMessage());
+    void acceptsTransportsWithMultipleDeliveries() throws Exception {
+        ObjectNode transport = webhookTransport();
+        transport.withArray("deliveries").addObject();
+        assertEquals("dashdoc-test", mapWebhook(transport, List.of()).externalId());
     }
 
     @Test
-    void preservesScheduledDepartureAcrossDaylightSavingChanges() throws Exception {
+    void preservesArrivalInstantAcrossDaylightSavingChanges() throws Exception {
         JsonNode transport = jsonMapper.readTree("""
             {
               "uid": "dashdoc-dst",
@@ -229,6 +311,7 @@ class DashdocTransportMapperTest {
                 "destination": {"address": {"latitude": 48, "longitude": 2}}
               }],
               "segments": [{
+                "uid": "segment-1",
                 "sort_order": 0,
                 "origin": {"address": {"latitude": 45, "longitude": 4}},
                 "destination": {"address": {"latitude": 48, "longitude": 2}},
@@ -249,16 +332,16 @@ class DashdocTransportMapperTest {
         tractor.setId(9L);
         tractor.setRegistration("AB123CD");
 
-        var request = mapper.mapWebhook(
+        var request = mapper.mapSegments(
             transport,
             List.of(driver),
             List.of(tractor),
             List.of(),
             45,
-            45);
+            45).getFirst().request();
 
-        assertEquals(OffsetDateTime.parse("2026-03-29T01:15:00Z"), request.routeTime());
-        assertEquals(OffsetDateTime.parse("2026-03-29T03:15+02:00"), request.routeTime().atZoneSameInstant(
+        assertEquals(OffsetDateTime.parse("2026-03-29T02:00:00Z"), request.routeTime());
+        assertEquals(OffsetDateTime.parse("2026-03-29T04:00+02:00"), request.routeTime().atZoneSameInstant(
             java.time.ZoneId.of("Europe/Paris")).toOffsetDateTime());
     }
 }

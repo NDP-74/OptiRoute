@@ -38,6 +38,8 @@ public class Route extends EntityUtils {
     @Column(name = "end_date")
     private OffsetDateTime arrivalStart;
 
+    private String segmentUid;
+
     @JdbcTypeCode(SqlTypes.JSON)
     @Column(columnDefinition = "jsonb")
     private List<Position> waypoints = new ArrayList<>();

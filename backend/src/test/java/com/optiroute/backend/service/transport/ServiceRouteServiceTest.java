@@ -6,6 +6,7 @@ import static org.mockito.Mockito.*;
 
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 import org.junit.jupiter.api.Test;
@@ -40,6 +41,8 @@ import com.optiroute.backend.repository.transport.ServiceRepository;
 import com.optiroute.backend.repository.vehicle.SemiTrailerRepository;
 import com.optiroute.backend.repository.vehicle.TractorRepository;
 import com.optiroute.backend.service.route.RouteCostService;
+import com.optiroute.backend.service.dashdoc.DashdocTransportMapper;
+import com.optiroute.backend.service.dashdoc.DashdocConflictException;
 import com.optiroute.backend.type.GpsModeType;
 import com.optiroute.backend.type.RouteTimeMode;
 
@@ -53,6 +56,197 @@ class ServiceRouteServiceTest {
     private final SemiTrailerRepository semiTrailers = mock(SemiTrailerRepository.class);
     private final ServiceRouteService subject = new ServiceRouteService(services, routes, events, tractors, semiTrailers);
     private final JsonMapper mapper = JsonMapper.builder().addModule(new JavaTimeModule()).build();
+
+    @Test
+    void dashdocArrivalShiftsForLoadingAndTimeUpdatesReuseGps() throws Exception {
+        when(services.save(any())).thenAnswer(invocation -> {
+            Service service = invocation.getArgument(0);
+            service.setId(3L);
+            return service;
+        });
+        List<Route> saved = new java.util.ArrayList<>();
+        when(routes.save(any())).thenAnswer(invocation -> {
+            Route route = invocation.getArgument(0);
+            if (route.getId() == null) {
+                route.setId(10L);
+                saved.add(route);
+            }
+            return route;
+        });
+        TransportRequest request = mapper.readValue("""
+            {"name":"Dashdoc","driverId":1,"tractorId":2,"externalId":"uid","externalSource":"DASHDOC",
+             "routeTime":"2026-12-08T12:00:00+01:00","timeMode":"ARRIVAL",
+             "originLat":44,"originLng":4,"destinationLat":43,"destinationLng":5,
+             "serviceTiming":{"loadingDurationMinutes":45,"unloadingDurationMinutes":45,
+                              "arrivalEnd":"2026-12-08T12:15:00+01:00"}}
+            """, TransportRequest.class);
+        var loadingStart = java.time.OffsetDateTime.parse("2026-12-08T09:39:00+01:00");
+        var segment = new DashdocTransportMapper.Segment("segment", 0, request, loadingStart);
+        var calculations = new java.util.concurrent.atomic.AtomicInteger();
+        java.util.function.BiFunction<TransportRequest, GpsModeType, List<TransportRouteSegment>> plan = (source, mode) -> {
+            calculations.incrementAndGet();
+            RouteDto dto = new RouteDto();
+            dto.setDuration(7200); dto.setDistanceMeters(100_000); dto.setPolyline("gps");
+            dto.setCosts(new RouteCostDetailsDto());
+            return List.of(new TransportRouteSegment(source, dto, true));
+        };
+
+        Service service = subject.synchronizeDashdoc(null, List.of(segment), Map.of(), plan);
+        Route route = saved.getFirst();
+        assertEquals(loadingStart.plusMinutes(45).toInstant(), route.getDepartureStart().toInstant());
+        assertEquals(java.time.OffsetDateTime.parse("2026-12-08T12:24:00+01:00").toInstant(), route.getArrivalStart().toInstant());
+        var oldTiming = timing(segment);
+        assertEquals(1, DashdocRouteWarnings.forRoute(route, saved, Map.of("segment", oldTiming)).size());
+
+        when(routes.findByServiceIdOrderByIdAsc(3L)).thenReturn(saved);
+        TransportRequest changed = mapper.readValue("""
+            {"name":"Dashdoc","driverId":1,"tractorId":2,"externalId":"uid","externalSource":"DASHDOC",
+             "routeTime":"2026-12-08T12:20:00+01:00","timeMode":"ARRIVAL",
+             "originLat":44,"originLng":4,"destinationLat":43,"destinationLng":5,
+             "serviceTiming":{"loadingDurationMinutes":45,"unloadingDurationMinutes":45,
+                              "arrivalEnd":"2026-12-08T15:00:00+01:00"}}
+            """, TransportRequest.class);
+        var changedSegment = new DashdocTransportMapper.Segment("segment", 0, changed, loadingStart);
+        subject.synchronizeDashdoc(service, List.of(changedSegment), Map.of("segment", oldTiming), plan);
+        assertEquals(1, calculations.get());
+        assertEquals(loadingStart.plusMinutes(45).toInstant(), route.getDepartureStart().toInstant());
+        assertEquals(java.time.OffsetDateTime.parse("2026-12-08T12:24:00+01:00").toInstant(), route.getArrivalStart().toInstant());
+        assertEquals("gps", route.getPolyline());
+        assertTrue(DashdocRouteWarnings.forRoute(route, saved, Map.of("segment", timing(changedSegment))).isEmpty());
+
+        subject.synchronizeDashdoc(service, List.of(new DashdocTransportMapper.Segment("segment", 0, changed,
+            loadingStart.minusHours(1))), Map.of("segment", timing(changedSegment)), plan);
+        assertEquals(java.time.OffsetDateTime.parse("2026-12-08T10:20:00+01:00").toInstant(), route.getDepartureStart().toInstant());
+        assertEquals(1, calculations.get());
+    }
+
+    @Test
+    void dashdocRemovalWithInternalEventsFailsBeforeDeleting() throws Exception {
+        Service service = new Service(); service.setId(3L);
+        Route removed = new Route(); removed.setId(8L); removed.setSegmentUid("old");
+        when(routes.findByServiceIdOrderByIdAsc(3L)).thenReturn(List.of(removed));
+        when(events.findByRouteIdInOrderByRouteIdAscIdAsc(List.of(8L))).thenReturn(List.of(new Event()));
+        TransportRequest request = mapper.readValue("""
+            {"driverId":1,"serviceTiming":{"loadingDurationMinutes":45}}
+            """, TransportRequest.class);
+        var segment = new DashdocTransportMapper.Segment("new", 0, request, null);
+        assertThrows(DashdocConflictException.class,
+            () -> subject.synchronizeDashdoc(service, List.of(segment), Map.of(), (ignored, mode) -> List.of()));
+        verify(routes, never()).deleteAll(any());
+        verify(services, never()).save(any());
+    }
+
+    @Test
+    void dashdocReconcilesSegmentsByUidWithoutRecalculatingUnchangedGeometry() throws Exception {
+        when(services.save(any())).thenAnswer(invocation -> {
+            Service service = invocation.getArgument(0);
+            service.setId(3L);
+            return service;
+        });
+        List<Route> saved = new java.util.ArrayList<>();
+        when(routes.save(any())).thenAnswer(invocation -> {
+            Route route = invocation.getArgument(0);
+            if (route.getId() == null) {
+                route.setId((long) saved.size() + 1);
+                saved.add(route);
+            }
+
+            return route;
+        });
+        TransportRequest first = mapper.readValue("""
+            {"driverId":1,"tractorId":2,"externalId":"uid","externalSource":"DASHDOC",
+             "routeTime":"2026-12-08T12:00:00Z","timeMode":"ARRIVAL",
+             "originLat":44,"originLng":4,"destinationLat":43,"destinationLng":5,
+             "serviceTiming":{"loadingDurationMinutes":45}}
+            """, TransportRequest.class);
+        TransportRequest second = mapper.readValue("""
+            {"driverId":3,"tractorId":4,"externalId":"uid","externalSource":"DASHDOC",
+             "routeTime":"2026-12-08T15:00:00Z","timeMode":"ARRIVAL",
+             "originLat":43,"originLng":5,"destinationLat":42,"destinationLng":6,
+             "serviceTiming":{"loadingDurationMinutes":45}}
+            """, TransportRequest.class);
+        var calculations = new java.util.concurrent.atomic.AtomicInteger();
+        java.util.function.BiFunction<TransportRequest, GpsModeType, List<TransportRouteSegment>> plan = (source, mode) -> {
+            calculations.incrementAndGet();
+            RouteDto dto = new RouteDto();
+            dto.setDuration(3600); dto.setDistanceMeters(100_000); dto.setPolyline("gps");
+            dto.setCosts(new RouteCostDetailsDto());
+            return List.of(new TransportRouteSegment(source, dto, true));
+        };
+        var firstSegment = new DashdocTransportMapper.Segment("first", 0, first, null);
+        var secondSegment = new DashdocTransportMapper.Segment("second", 1, second, null);
+        Service service = subject.synchronizeDashdoc(null, List.of(firstSegment, secondSegment), Map.of(), plan);
+        service.setRevenue(new BigDecimal("125.00"));
+        when(routes.findByServiceIdOrderByIdAsc(3L)).thenReturn(saved);
+        subject.synchronizeDashdoc(service, List.of(
+            new DashdocTransportMapper.Segment("second", 0, second, null),
+            new DashdocTransportMapper.Segment("first", 1, first, null)),
+            Map.of("first", timing(firstSegment), "second", timing(secondSegment)), plan);
+
+        assertEquals(2, calculations.get());
+        assertEquals(1L, saved.getFirst().getId());
+        assertEquals("first", saved.getFirst().getSegmentUid());
+        assertEquals(2L, saved.getLast().getId());
+        assertEquals("second", saved.getLast().getSegmentUid());
+        assertEquals(3L, saved.getLast().getDriverId());
+        assertEquals(new BigDecimal("125.00"), service.getRevenue());
+        var reordered = Map.of("first", timing(new DashdocTransportMapper.Segment("first", 1, first, null)),
+            "second", timing(new DashdocTransportMapper.Segment("second", 0, second, null)));
+        assertEquals(List.of(saved.getLast(), saved.getFirst()), saved.stream().sorted(DashdocRouteWarnings.order(reordered)).toList());
+    }
+
+    @Test
+    void dashdocCoordinateChangeRecalculatesWithSavedModeAndEmptyTrip() throws Exception {
+        Service service = new Service();
+        service.setId(3L);
+        Route route = new Route();
+        route.setId(8L);
+        route.setSegmentUid("segment");
+        route.setService(service);
+        route.setOriginLat(44); route.setOriginLng(4);
+        route.setDestinationLat(43); route.setDestinationLng(5);
+        route.setRouteType(GpsModeType.CHEAPEST);
+        route.setEmptyTrip(true);
+        when(routes.findByServiceIdOrderByIdAsc(3L)).thenReturn(List.of(route));
+        when(services.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
+        when(routes.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
+        TransportRequest changed = mapper.readValue("""
+            {"driverId":1,"tractorId":2,"externalId":"uid","externalSource":"DASHDOC",
+             "routeTime":"2026-12-08T12:00:00Z","timeMode":"ARRIVAL",
+             "originLat":45,"originLng":4,"destinationLat":43,"destinationLng":5,
+             "serviceTiming":{"loadingDurationMinutes":45}}
+            """, TransportRequest.class);
+        var segment = new DashdocTransportMapper.Segment("segment", 0, changed, null);
+        subject.synchronizeDashdoc(service, List.of(segment), Map.of("segment", timing(segment)), (request, mode) -> {
+            assertEquals(GpsModeType.CHEAPEST, mode);
+            assertTrue(request.emptyTrip());
+            RouteDto dto = new RouteDto();
+            dto.setType(mode); dto.setDuration(3600); dto.setDistanceMeters(100_000);
+            dto.setPolyline("economic"); dto.setCosts(new RouteCostDetailsDto());
+            return List.of(new TransportRouteSegment(request, dto, true));
+        });
+        assertEquals(GpsModeType.CHEAPEST, route.getRouteType());
+        assertEquals("economic", route.getPolyline());
+        assertTrue(route.isEmptyTrip());
+    }
+
+    @Test
+    void dashdocDeadlineWarningUsesTheLastPortionOfItsOwnSegment() {
+        var target = java.time.OffsetDateTime.parse("2026-12-08T12:00:00+01:00");
+        Route first = new Route(); first.setId(1L); first.setSegmentUid("a");
+        first.setDepartureStart(target.minusHours(5)); first.setArrivalStart(target.plusMinutes(5));
+        Route last = new Route(); last.setId(2L); last.setSegmentUid("a");
+        last.setDepartureStart(target.plusMinutes(10)); last.setArrivalStart(target.plusMinutes(30));
+        var timing = new DashdocTransportMapper.SegmentTiming("a", 0, target, RouteTimeMode.ARRIVAL, null, target);
+        assertTrue(DashdocRouteWarnings.forRoute(first, List.of(first, last), Map.of("a", timing)).isEmpty());
+        assertEquals(List.of("Arrivée après la fin du créneau de livraison."),
+            DashdocRouteWarnings.forRoute(last, List.of(first, last), Map.of("a", timing)));
+    }
+
+    private static DashdocTransportMapper.SegmentTiming timing(DashdocTransportMapper.Segment segment) {
+        return new DashdocTransportMapper.SegmentTiming(segment.uid(), segment.order(), segment.request().routeTime(),
+            segment.request().timeMode(), segment.loadingStart(), segment.request().serviceTiming().arrivalEnd());
+    }
 
     @Test
     void manualUpdateShiftsAllSegmentsAndPreservesGeometryAndCosts() throws Exception {
@@ -303,7 +497,7 @@ class ServiceRouteServiceTest {
         TransportCostService costs = mock(TransportCostService.class);
         CostCategoryResponse emptyCosts = new CostCategoryResponse(List.of(), BigDecimal.valueOf(0));
         when(costs.calculate(any(Route.class))).thenReturn(new TransportCostDetailsResponse(emptyCosts, emptyCosts, emptyCosts, BigDecimal.valueOf(0)));
-        TransportDetailService details = new TransportDetailService(services, routes, null, null, null, null, costs);
+        TransportDetailService details = new TransportDetailService(services, routes, null, null, null, null, costs, null);
 
         var response = details.getDetail(1L);
 
@@ -333,7 +527,7 @@ class ServiceRouteServiceTest {
         TransportCostService costs = mock(TransportCostService.class);
         when(costs.calculate(first)).thenReturn(new TransportCostDetailsResponse(firstVehicle, noCosts, noCosts, BigDecimal.valueOf(100)));
         when(costs.calculate(second)).thenReturn(new TransportCostDetailsResponse(secondVehicle, noCosts, noCosts, BigDecimal.valueOf(200)));
-        TransportDetailService details = new TransportDetailService(services, routes, null, null, null, null, costs);
+        TransportDetailService details = new TransportDetailService(services, routes, null, null, null, null, costs, null);
 
         var response = details.getDetail(1L,12L);
 
@@ -367,7 +561,7 @@ class ServiceRouteServiceTest {
         CostCategoryResponse emptyCosts = new CostCategoryResponse(List.of(), BigDecimal.ZERO);
         TransportCostService costs = mock(TransportCostService.class);
         when(costs.calculate(any(Route.class))).thenReturn(new TransportCostDetailsResponse(emptyCosts, emptyCosts, emptyCosts, BigDecimal.ZERO));
-        TransportDetailService details = new TransportDetailService(services, routes, null, null, null, null, costs);
+        TransportDetailService details = new TransportDetailService(services, routes, null, null, null, null, costs, null);
 
         var response = details.getDetail(1L,12L);
 

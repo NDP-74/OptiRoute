@@ -32,12 +32,44 @@ import com.optiroute.backend.model.RouteTimeline;
 import com.optiroute.backend.repository.transport.RouteRepository;
 import com.optiroute.backend.repository.transport.ServiceRepository;
 import com.optiroute.backend.service.driver.DriverService;
+import com.optiroute.backend.service.dashdoc.DashdocTransportMapper;
 import com.optiroute.backend.service.route.RouteOptimizationService;
 import com.optiroute.backend.type.RouteTimeMode;
 import com.optiroute.backend.type.GpsModeType;
 import com.optiroute.backend.type.driver.DriverType;
 
 class TransportFacadeServiceTest {
+
+    @Test
+    void dashdocRecalculationRequestsOnlyTheSavedEconomicMode() {
+        RouteOptimizationService routing = mock(RouteOptimizationService.class);
+        ServiceRouteService services = mock(ServiceRouteService.class);
+        TransportRoutePlanner planner = mock(TransportRoutePlanner.class);
+        TransportFacadeService facade = new TransportFacadeService(services, new RouteRequestFactory(), routing, planner,
+            mock(TransportCreationService.class));
+        OffsetDateTime arrival = OffsetDateTime.parse("2026-12-08T12:00:00+01:00");
+        TransportRequest request = new TransportRequest("Mission", 7L, 2L, null, null, true, "uid", "DASHDOC",
+            arrival, RouteTimeMode.ARRIVAL, "Origine", null, 48, 2, "Livraison", null, 46, 4,
+            null, new ServiceTiming(0, 45, null, null, arrival, arrival), List.of());
+        var segment = new DashdocTransportMapper.Segment("segment", 0, request, null);
+        RouteDto economic = route(3600);
+        economic.setType(GpsModeType.CHEAPEST);
+        RoutesResponse response = new RoutesResponse();
+        response.setRoutes(List.of(economic));
+        when(routing.calculateRoute(any(), eq(GpsModeType.CHEAPEST))).thenReturn(response);
+        when(services.synchronizeDashdoc(any(), anyList(), anyMap(), any())).thenAnswer(invocation -> {
+            java.util.function.BiFunction<TransportRequest, GpsModeType, List<TransportRouteSegment>> calculate =
+                invocation.getArgument(3);
+            calculate.apply(request, GpsModeType.CHEAPEST);
+            return invocation.getArgument(0);
+        });
+
+        facade.synchronizeDashdoc(new Service(), List.of(segment), java.util.Map.of());
+
+        verify(routing).calculateRoute(any(), eq(GpsModeType.CHEAPEST));
+        verify(routing, never()).calculateRoute(any(), eq(GpsModeType.FASTEST));
+        verify(planner).plan(eq(request), eq(economic), any(RouteRequest.class));
+    }
 
     @ParameterizedTest
     @CsvSource({"DASHDOC,0", "MANUAL,45"})

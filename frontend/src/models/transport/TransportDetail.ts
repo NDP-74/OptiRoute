@@ -46,6 +46,7 @@ export interface TransportRouteDetail {
     costs: TransportCosts;
     routingCosts: RouteCostDetailsDto;
     revenue: number;
+    warnings: string[];
 }
 
 export interface TransportDetail {

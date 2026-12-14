@@ -7,7 +7,6 @@ import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
-import java.util.Objects;
 import java.util.regex.Pattern;
 
 import org.springframework.stereotype.Component;
@@ -26,6 +25,161 @@ public class DashdocTransportMapper {
     private static final Pattern DIACRITICS = Pattern.compile("\\p{M}+");
     private static final Pattern NON_ALPHANUMERIC = Pattern.compile("[^\\p{Alnum}]");
 
+    public record Segment(String uid, int order, TransportRequest request, OffsetDateTime loadingStart) {}
+    public record SegmentTiming(String uid, int order, OffsetDateTime reference, RouteTimeMode mode,
+            OffsetDateTime loadingStart, OffsetDateTime arrivalEnd) {}
+
+    public static class IgnoredException extends DashdocTransportMappingException {
+        IgnoredException(String message) { super(message); }
+    }
+
+    public static class MissingDateException extends DashdocTransportMappingException {
+        MissingDateException(String message) { super(message); }
+    }
+
+    public List<Segment> mapSegments(JsonNode transport, List<Driver> drivers, List<Tractor> tractors,
+            List<SemiTrailer> trailers, int loadingMinutes, int unloadingMinutes) {
+        String transportId = externalId(transport);
+        List<JsonNode> sorted = sortedSegments(transport);
+        List<Assignment> assignments = new ArrayList<>();
+        for (JsonNode node : sorted) {
+            Driver driver;
+            Tractor tractor;
+            try {
+                driver = findDriver(text(node.path("trucker"), "display_name"), drivers);
+                tractor = findTractor(text(node.path("vehicle"), "license_plate"), tractors);
+            } catch (DashdocTransportMappingException ex) {
+                throw new IgnoredException(ex.getMessage());
+            }
+            assignments.add(new Assignment(driver, tractor, findSemiTrailer(node.path("trailers"), trailers)));
+        }
+        List<SegmentTiming> times = readTimings(sorted);
+        JsonNode shipper = transport.path("deliveries").path(0).path("shipper_address");
+        String name = text(shipper, "name");
+        if (name == null) name = text(shipper.path("company"), "name");
+        JsonNode revenueNode = transport.path("pricing_total_price");
+        String revenueText = revenueNode.asText(null);
+        BigDecimal revenue = revenueNode.isNumber() ? revenueNode.decimalValue()
+            : revenueText == null || revenueText.isBlank() ? null : parseDecimal(revenueText);
+        List<Segment> result = new ArrayList<>();
+        for (int i = 0; i < sorted.size(); i++) {
+            JsonNode node = sorted.get(i);
+            Address origin = readAddress(node.path("origin").path("address"), "chargement");
+            Address destination = readAddress(node.path("destination").path("address"), "livraison");
+            TimeWindow start = siteWindow(node.path("origin"), node.path("scheduled_start_range"),
+                text(node, "scheduled_start"), "départ");
+            TimeWindow end = siteWindow(node.path("destination"), node.path("scheduled_end_range"),
+                text(node, "scheduled_end"), "arrivée");
+            SegmentTiming time = times.get(i);
+            Assignment assignment = assignments.get(i);
+            ServiceTiming timing = new ServiceTiming(loadingMinutes, unloadingMinutes,
+                start == null ? null : start.start(), start == null ? null : start.end(),
+                end == null ? null : end.start(), end == null ? null : end.end());
+            String segmentName = name == null ? origin.name() + " - " + destination.name() : name;
+            TransportRequest request = new TransportRequest(segmentName, assignment.driver().getId(),
+                assignment.tractor().getId(), assignment.semiTrailer() == null ? null : assignment.semiTrailer().getId(),
+                null, false, transportId, "DASHDOC", time.reference(), time.mode(),
+                origin.name(), origin.address(), origin.latitude(), origin.longitude(),
+                destination.name(), destination.address(), destination.latitude(), destination.longitude(),
+                revenue, timing, List.of());
+            result.add(new Segment(time.uid(), i, request, time.loadingStart()));
+        }
+        return result;
+    }
+
+    public List<SegmentTiming> segmentTimings(JsonNode transport) {
+        return readTimings(sortedSegments(transport));
+    }
+
+    private static List<JsonNode> sortedSegments(JsonNode transport) {
+        JsonNode nodes = transport.path("segments");
+        if (!nodes.isArray() || nodes.isEmpty()) {
+            throw new DashdocTransportMappingException("Segments Dashdoc absents");
+        }
+        List<JsonNode> sorted = new ArrayList<>();
+        nodes.forEach(sorted::add);
+        sorted.sort(Comparator.comparingInt(node -> node.path("sort_order").asInt(Integer.MAX_VALUE)));
+        return sorted;
+    }
+
+    private static List<SegmentTiming> readTimings(List<JsonNode> sorted) {
+        List<TimeWindow> starts = new ArrayList<>();
+        List<TimeWindow> ends = new ArrayList<>();
+        List<OffsetDateTime> loadingStarts = new ArrayList<>();
+        List<OffsetDateTime> departures = new ArrayList<>();
+        List<String> ids = new ArrayList<>();
+        for (JsonNode node : sorted) {
+            String uid = text(node, "uid");
+            if (uid == null || ids.contains(uid)) {
+                throw new DashdocTransportMappingException("Identifiant de segment Dashdoc absent ou dupliqué");
+            }
+            ids.add(uid);
+        }
+        for (JsonNode node : sorted) {
+            TimeWindow start = siteWindow(node.path("origin"), node.path("scheduled_start_range"),
+                text(node, "scheduled_start"), "départ");
+            starts.add(start);
+            ends.add(siteWindow(node.path("destination"), node.path("scheduled_end_range"),
+                text(node, "scheduled_end"), "arrivée"));
+            boolean loading = "loading".equalsIgnoreCase(text(node.path("origin"), "category"));
+            OffsetDateTime realStart = loading ? optionalDate(text(node.path("origin"), "real_start"), "début réel") : null;
+            OffsetDateTime departure = realStart != null ? realStart : start == null ? null : start.start();
+            departures.add(departure);
+            loadingStarts.add(loading ? departure : null);
+        }
+        List<SegmentTiming> result = new ArrayList<>();
+        for (int i = 0; i < sorted.size(); i++) {
+            TimeWindow end = ends.get(i);
+            OffsetDateTime reference;
+            RouteTimeMode mode;
+            if (end != null && end.start() != null) {
+                reference = end.start();
+                mode = RouteTimeMode.ARRIVAL;
+            } else if (departures.get(i) != null) {
+                reference = departures.get(i);
+                mode = RouteTimeMode.DEPARTURE;
+            } else if (i + 1 < sorted.size() && departures.get(i + 1) != null) {
+                reference = departures.get(i + 1);
+                mode = RouteTimeMode.ARRIVAL;
+            } else if (i > 0 && ends.get(i - 1) != null && ends.get(i - 1).start() != null) {
+                reference = ends.get(i - 1).start();
+                mode = RouteTimeMode.DEPARTURE;
+            } else {
+                throw new MissingDateException("Aucune date de référence pour le segment Dashdoc " + ids.get(i));
+            }
+            result.add(new SegmentTiming(ids.get(i), i, reference, mode, loadingStarts.get(i),
+                end == null ? null : end.end()));
+        }
+        return result;
+    }
+
+    private static TimeWindow siteWindow(JsonNode site, JsonNode scheduled, String point, String label) {
+        JsonNode slots = site.path("slots");
+        JsonNode range = slots.isArray() && !slots.isEmpty() ? slots.get(0) : scheduled;
+        OffsetDateTime start = optionalDate(text(range, "start"), label);
+        OffsetDateTime end = optionalDate(text(range, "end"), label);
+        if (start == null && end == null && range != scheduled) {
+            start = optionalDate(text(scheduled, "start"), label);
+            end = optionalDate(text(scheduled, "end"), label);
+        }
+        if (start == null && end == null) {
+            start = optionalDate(point, label);
+        }
+        if (start != null && end != null && start.isAfter(end)) {
+            throw new DashdocTransportMappingException("Plage horaire Dashdoc invalide (" + label + ")");
+        }
+        return start == null && end == null ? null : new TimeWindow(start, end);
+    }
+
+    private static OffsetDateTime optionalDate(String value, String label) {
+        if (value == null) return null;
+        try {
+            return OffsetDateTime.parse(value);
+        } catch (DateTimeParseException ex) {
+            throw new DashdocTransportMappingException("Date Dashdoc invalide (" + label + ")");
+        }
+    }
+
     public String externalId(JsonNode transport) {
         String uid = text(transport, "uid");
         String remoteId = text(transport, "remote_id");
@@ -34,126 +188,6 @@ public class DashdocTransportMapper {
             throw new DashdocTransportMappingException("Identifiant Dashdoc absent");
         }
         return externalId;
-    }
-
-    public TransportRequest mapWebhook(
-            JsonNode transport,
-            List<Driver> drivers,
-            List<Tractor> tractors,
-            List<SemiTrailer> semiTrailers,
-            Integer loadingDurationMinutes,
-            Integer unloadingDurationMinutes) {
-        externalId(transport);
-
-        JsonNode deliveries = transport.path("deliveries");
-        if (!deliveries.isArray() || deliveries.size() != 1) {
-            throw new DashdocTransportMappingException("Le transport ne contient pas exactement une livraison");
-        }
-
-        List<ScheduledSegment> scheduledSegments = readScheduledSegments(transport.path("segments"));
-        ScheduledSegment firstSegment = scheduledSegments.getFirst();
-        ScheduledSegment lastSegment = scheduledSegments.getLast();
-        OffsetDateTime scheduledDeparture = readScheduledDeparture(firstSegment);
-
-        Address start = readAddress(firstSegment.source().path("origin").path("address"), "chargement");
-        Address end = readAddress(lastSegment.source().path("destination").path("address"), "livraison");
-        Assignment assignment = readAssignment(transport.path("segments"), drivers, tractors, semiTrailers);
-
-        JsonNode shipper = deliveries.get(0).path("shipper_address");
-        String name = text(shipper, "name");
-        if (name == null) {
-            name = text(shipper.path("company"), "name");
-        }
-        if (name == null) {
-            name = (start.name().isBlank() ? "Départ" : start.name())
-                + " - " + (end.name().isBlank() ? "Arrivée" : end.name());
-        }
-
-        JsonNode revenueNode = transport.path("pricing_total_price");
-        BigDecimal revenue = revenueNode.isNumber()
-            ? revenueNode.decimalValue()
-            : parseDecimal(revenueNode.asText(null));
-
-        ServiceTiming timing = new ServiceTiming(
-            loadingDurationMinutes,
-            unloadingDurationMinutes,
-            firstSegment.startRange().start(),
-            firstSegment.startRange().end(),
-            lastSegment.endRange().start(),
-            lastSegment.endRange().end());
-
-        return new TransportRequest(
-            name,
-            assignment.driver().getId(),
-            assignment.tractor().getId(),
-            assignment.semiTrailer() == null ? null : assignment.semiTrailer().getId(),
-            null,
-            false,
-            externalId(transport),
-            "DASHDOC",
-            scheduledDeparture,
-            RouteTimeMode.DEPARTURE,
-            start.name(),
-            start.address(),
-            start.latitude(),
-            start.longitude(),
-            end.name(),
-            end.address(),
-            end.latitude(),
-            end.longitude(),
-            revenue,
-            timing,
-            List.of());
-    }
-
-    private static List<ScheduledSegment> readScheduledSegments(JsonNode segments) {
-        if (!segments.isArray() || segments.isEmpty()) {
-            throw new DashdocTransportMappingException("Plages horaires planifiées Dashdoc absentes");
-        }
-
-        List<ScheduledSegment> result = new ArrayList<>();
-        int index = 0;
-        for (JsonNode segment : segments) {
-            TimeWindow startRange = readScheduledRange(segment.path("scheduled_start_range"), "début");
-            TimeWindow endRange = readScheduledRange(segment.path("scheduled_end_range"), "fin");
-            int sortOrder = segment.path("sort_order").canConvertToInt()
-                ? segment.path("sort_order").asInt()
-                : index;
-            result.add(new ScheduledSegment(segment, startRange, endRange, sortOrder));
-            index++;
-        }
-        result.sort(Comparator.comparingInt(ScheduledSegment::sortOrder));
-        return result;
-    }
-
-    private static TimeWindow readScheduledRange(JsonNode range, String label) {
-        try {
-            TimeWindow result = new TimeWindow(
-                OffsetDateTime.parse(range.path("start").asText()),
-                OffsetDateTime.parse(range.path("end").asText()));
-            if (result.start().isAfter(result.end())) {
-                throw new DashdocTransportMappingException("Plage horaire planifiée Dashdoc invalide (" + label + ")");
-            }
-            return result;
-        } catch (DateTimeParseException exception) {
-            throw new DashdocTransportMappingException("Plage horaire planifiée Dashdoc invalide (" + label + ")");
-        }
-    }
-
-    private static OffsetDateTime readScheduledDeparture(ScheduledSegment segment) {
-        String scheduledStart = text(segment.source(), "scheduled_start");
-        if (scheduledStart == null) {
-            return segment.startRange().start();
-        }
-        try {
-            OffsetDateTime departure = OffsetDateTime.parse(scheduledStart);
-            if (departure.isBefore(segment.startRange().start()) || departure.isAfter(segment.startRange().end())) {
-                throw new DashdocTransportMappingException("scheduled_start est hors de sa plage planifiée");
-            }
-            return departure;
-        } catch (DateTimeParseException exception) {
-            throw new DashdocTransportMappingException("Heure scheduled_start invalide");
-        }
     }
 
     private static Address readAddress(JsonNode address, String label) {
@@ -183,29 +217,6 @@ public class DashdocTransportMapper {
             fullAddress.isEmpty() ? null : fullAddress.toString(),
             lat,
             lng);
-    }
-
-    private static Assignment readAssignment(
-            JsonNode segments,
-            List<Driver> drivers,
-            List<Tractor> tractors,
-            List<SemiTrailer> semiTrailers) {
-        if (!segments.isArray() || segments.isEmpty()) {
-            throw new DashdocTransportMappingException("Conducteur ou véhicule Dashdoc absent");
-        }
-
-        Assignment assignment = null;
-        for (JsonNode segment : segments) {
-            Driver driver = findDriver(text(segment.path("trucker"), "display_name"), drivers);
-            Tractor tractor = findTractor(text(segment.path("vehicle"), "license_plate"), tractors);
-            SemiTrailer semiTrailer = findSemiTrailer(segment.path("trailers"), semiTrailers);
-            Assignment current = new Assignment(driver, tractor, semiTrailer);
-            if (assignment != null && !sameAssignment(assignment, current)) {
-                throw new DashdocTransportMappingException("Le transport a plusieurs affectations différentes");
-            }
-            assignment = current;
-        }
-        return Objects.requireNonNull(assignment);
     }
 
     private static Driver findDriver(String displayName, List<Driver> drivers) {
@@ -248,14 +259,6 @@ public class DashdocTransportMapper {
             throw new DashdocTransportMappingException("Correspondance semi-remorque introuvable ou ambiguë");
         }
         return matches.getFirst();
-    }
-
-    private static boolean sameAssignment(Assignment first, Assignment second) {
-        return first.driver().getId().equals(second.driver().getId())
-            && first.tractor().getId().equals(second.tractor().getId())
-            && Objects.equals(
-                first.semiTrailer() == null ? null : first.semiTrailer().getId(),
-                second.semiTrailer() == null ? null : second.semiTrailer().getId());
     }
 
     private static String normalizeName(String value) {
@@ -307,9 +310,6 @@ public class DashdocTransportMapper {
     }
 
     private record Assignment(Driver driver, Tractor tractor, SemiTrailer semiTrailer) {
-    }
-
-    private record ScheduledSegment(JsonNode source, TimeWindow startRange, TimeWindow endRange, int sortOrder) {
     }
 
     private record TimeWindow(OffsetDateTime start, OffsetDateTime end) {
