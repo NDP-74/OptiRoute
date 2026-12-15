@@ -48,7 +48,7 @@ onMounted(loadSettings)
 
 <template>
     <div class="h-full overflow-y-auto p-6">
-        <section class="mx-auto max-w-3xl space-y-6">
+        <section class="w-full max-w-3xl space-y-6">
             <header>
                 <h1 class="text-2xl font-semibold tracking-tight text-slate-900">Paramètres de planification</h1>
                 <p class="mt-2 text-sm text-slate-600">
