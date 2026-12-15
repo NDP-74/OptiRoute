@@ -48,6 +48,7 @@ public class TransportPlanningService {
     private final SemiTrailerRepository semiTrailerRepository;
     private final VehicleCostService vehicleCostService;
     private final DashdocSnapshotService dashdocSnapshots;
+    private final PlanningSettingsService planningSettings;
 
     // Récupére le planning des transports pour une plage de date
     private static final ZoneId PLANNING_ZONE = ZoneId.of("Europe/Paris");
@@ -57,6 +58,7 @@ public class TransportPlanningService {
     }
 
     public PlanningResponse getPlanning(LocalDate startDate, LocalDate endDate, List<Long> driverIds, boolean includeUnusedVehicles) {
+        var settings = planningSettings.current();
 
         if (endDate.isBefore(startDate) || endDate.isEqual(startDate)) {
             throw new IllegalArgumentException("endDate must be after startDate");
@@ -128,7 +130,7 @@ public class TransportPlanningService {
                 route.getDepartureStart(), route.getArrivalStart(),
                 route.getOriginName(), route.getDestinationName(), route.isEmptyTrip(), costs.totalCost(), costs.driver().totalCost(), costs.structure().totalCost(),
                 costs.vehicle().totalCost(), revenue, DashdocRouteWarnings.forRoute(route, serviceRoutes,
-                    snapshots.getOrDefault(service.getId(), Map.of())));
+                    snapshots.getOrDefault(service.getId(), Map.of()), settings));
         }).toList();
 
         Map<Long, Set<LocalDate>> transportDatesByDriver = routes.stream().filter(route -> route.getDriverId() != null && route.getDepartureStart() != null)

@@ -4,11 +4,11 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
-import java.time.LocalTime;
 import java.time.ZoneId;
 
 import com.optiroute.backend.entity.transport.Route;
 import com.optiroute.backend.service.dashdoc.DashdocTransportMapper.SegmentTiming;
+import com.optiroute.backend.service.transport.PlanningSettingsService.PlanningSettingsValues;
 
 final class DashdocRouteWarnings {
     static Comparator<Route> order(Map<String, SegmentTiming> snapshot) {
@@ -20,7 +20,8 @@ final class DashdocRouteWarnings {
 
     private DashdocRouteWarnings() {}
 
-    static List<String> forRoute(Route route, List<Route> ordered, Map<String, SegmentTiming> snapshot) {
+    static List<String> forRoute(Route route, List<Route> ordered, Map<String, SegmentTiming> snapshot,
+            PlanningSettingsValues settings) {
         List<String> warnings = new ArrayList<>();
         if (route.getSegmentUid() == null) return warnings;
         int index = -1;
@@ -47,10 +48,11 @@ final class DashdocRouteWarnings {
         if (route.getDepartureStart() != null && route.getArrivalStart() != null) {
             var start = route.getDepartureStart().atZoneSameInstant(ZoneId.of("Europe/Paris"));
             var end = route.getArrivalStart().atZoneSameInstant(ZoneId.of("Europe/Paris"));
-            if (start.toLocalTime().isBefore(LocalTime.of(5, 0))
-                    || end.toLocalTime().isAfter(LocalTime.of(20, 0))
+            if (start.toLocalTime().isBefore(settings.dayStartTime())
+                    || end.toLocalTime().isAfter(settings.dayEndTime())
                     || !start.toLocalDate().equals(end.toLocalDate())) {
-                warnings.add("Horaires hors de la plage habituelle de 5 h à 20 h.");
+                warnings.add("Horaires hors de la plage habituelle de " + settings.dayStartTime()
+                    + " à " + settings.dayEndTime() + ".");
             }
         }
         return warnings;

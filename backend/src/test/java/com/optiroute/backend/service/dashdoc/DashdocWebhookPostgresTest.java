@@ -46,8 +46,11 @@ class DashdocWebhookPostgresTest {
         var manager = new DataSourceTransactionManager(dataSource);
         var services = mock(ServiceRepository.class);
         var routes = mock(RouteRepository.class);
+        var planningSettings = mock(com.optiroute.backend.service.transport.PlanningSettingsService.class);
+        when(planningSettings.current()).thenReturn(new com.optiroute.backend.service.transport.PlanningSettingsService.PlanningSettingsValues(
+            java.time.LocalTime.of(5, 0), java.time.LocalTime.of(20, 0), 50));
         var target = new ServiceRouteService(services, routes, mock(EventRepository.class),
-            mock(TractorRepository.class), mock(SemiTrailerRepository.class));
+            mock(TractorRepository.class), mock(SemiTrailerRepository.class), planningSettings);
         var proxyFactory = new ProxyFactory(target);
         proxyFactory.setProxyTargetClass(true);
         proxyFactory.addAdvice(new TransactionInterceptor(manager, new AnnotationTransactionAttributeSource()));

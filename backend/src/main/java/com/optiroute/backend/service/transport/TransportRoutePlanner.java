@@ -22,6 +22,7 @@ import com.optiroute.backend.model.Position;
 import com.optiroute.backend.model.RouteTimeline;
 import com.optiroute.backend.service.driver.DriverService;
 import com.optiroute.backend.service.route.RouteOptimizationService;
+import com.optiroute.backend.service.transport.PlanningSettingsService.PlanningSettingsValues;
 import com.optiroute.backend.type.GpsModeType;
 import com.optiroute.backend.type.RouteTimeMode;
 import com.optiroute.backend.type.driver.DriverType;
@@ -43,18 +44,24 @@ class TransportRoutePlanner {
     private final DriverService driverService;
     private final RouteRequestFactory routeRequestFactory;
     private final RouteOptimizationService routeOptimizationService;
+    private final PlanningSettingsService planningSettings;
 
     List<TransportRouteSegment> plan(TransportRequest transport, RouteDto selectedRoute) {
         return plan(transport, selectedRoute, null);
     }
 
     List<TransportRouteSegment> plan(TransportRequest transport, RouteDto selectedRoute, RouteRequest initialRequest) {
+        return plan(transport, selectedRoute, initialRequest, planningSettings.current());
+    }
+
+    private List<TransportRouteSegment> plan(TransportRequest transport, RouteDto selectedRoute,
+            RouteRequest initialRequest, PlanningSettingsValues settings) {
         if ("DASHDOC".equalsIgnoreCase(transport.externalSource())
                 && transport.timeMode() == RouteTimeMode.ARRIVAL && transport.routeTime() != null) {
             OffsetDateTime start = transport.routeTime().minusSeconds(selectedRoute.getDuration());
             if (date(start).equals(date(transport.routeTime()))
-                    && !start.isBefore(at(date(start), 5))
-                    && !transport.routeTime().isAfter(at(date(start), 20))) {
+                    && !start.isBefore(at(date(start), settings.dayStartTime()))
+                    && !transport.routeTime().isAfter(at(date(start), settings.dayEndTime()))) {
                 return List.of(new TransportRouteSegment(transport, selectedRoute, true));
             }
         }
@@ -71,11 +78,11 @@ class TransportRoutePlanner {
         } else if (transport.routeTime() != null && transport.timeMode() != RouteTimeMode.ARRIVAL) {
             departure = transport.routeTime();
         } else if (deadline != null) {
-            departure = latestDeparture(deadline, selectedRoute.getDuration());
+            departure = latestDeparture(deadline, selectedRoute.getDuration(), settings);
         } else {
             return List.of(new TransportRouteSegment(transport, selectedRoute, false));
         }
-        departure = normalizeDeparture(departure, deadline, selectedRoute.getDuration());
+        departure = normalizeDeparture(departure, deadline, selectedRoute.getDuration(), settings);
         boolean departureIsFixed = dashdocScheduledDeparture
             || (timing != null && timing.departureStart() != null)
             || (transport.routeTime() != null && transport.timeMode() != RouteTimeMode.ARRIVAL);
@@ -87,7 +94,7 @@ class TransportRoutePlanner {
         List<TransportRouteSegment> segments = new ArrayList<>();
 
         if (regional && deadline != null && date(deadline).isAfter(date(departure))) {
-            current = returnToParking(current, driver, deadline, mode, segments);
+            current = returnToParking(current, driver, deadline, mode, segments, settings);
             availableFrom = parkingAvailability(segments.getLast());
         }
 
@@ -110,7 +117,7 @@ class TransportRoutePlanner {
             if (startsTooEarly(start, availableFrom)) {
                 throw conflict("le départ recalculé précède la disponibilité du conducteur après la coupure.");
             }
-            OffsetDateTime cutoff = at(date(start), 20);
+            OffsetDateTime cutoff = at(date(start), settings.dayEndTime());
             OffsetDateTime arrival = start.plusSeconds(route.getDuration());
             if (!arrival.isAfter(cutoff) && deadline != null && arrival.isAfter(deadline)) {
                 current = timedRequest(current, deadline, RouteTimeMode.ARRIVAL);
@@ -119,7 +126,7 @@ class TransportRoutePlanner {
                 if (startsTooEarly(start, availableFrom)) {
                     throw conflict("le départ recalculé précède la disponibilité du conducteur après la coupure.");
                 }
-                cutoff = at(date(start), 20);
+                cutoff = at(date(start), settings.dayEndTime());
                 arrival = start.plusSeconds(route.getDuration());
             }
             boolean overnight = arrival.isAfter(cutoff)
@@ -129,7 +136,7 @@ class TransportRoutePlanner {
                     && driver.getLocationLatitude() != null && driver.getLocationLongitude() != null) {
                 timeline = routeOptimizationService.calculateTimeline(calculationRequest(current, mode));
                 List<TransportRouteSegment> parkingSegments = planOptionalParking(
-                    timedRequest(current, start, RouteTimeMode.DEPARTURE), driver, deadline, mode, timeline);
+                    timedRequest(current, start, RouteTimeMode.DEPARTURE), driver, deadline, mode, timeline, settings);
                 if (!parkingSegments.isEmpty()) {
                     segments.addAll(parkingSegments);
                     return segments;
@@ -141,18 +148,19 @@ class TransportRoutePlanner {
                     throw conflict("la livraison ne peut pas être réalisée dans la fenêtre prévue.");
                 }
                 if (deliveredOnLaterDay) {
-                    current = stopBeforeDestination(current, start, cutoff, timeline, deadline, mode, segments);
-                    availableFrom = at(date(start).plusDays(1), 0);
+                    current = stopBeforeDestination(current, start, cutoff, timeline, deadline, mode, segments, settings);
+                    availableFrom = at(date(start).plusDays(1), LocalTime.MIDNIGHT);
                     continue;
                 }
                 segments.add(new TransportRouteSegment(current, route, true));
                 return segments;
             }
             if (regional && !segments.isEmpty()) {
-                throw conflict("la destination est inaccessible avant 20 h depuis le stationnement du régional.");
+                throw conflict("la destination est inaccessible avant " + settings.dayEndTime()
+                    + " depuis le stationnement du régional.");
             }
             if (regional) {
-                current = returnToParking(current, driver, deadline, mode, segments);
+                current = returnToParking(current, driver, deadline, mode, segments, settings);
                 availableFrom = parkingAvailability(segments.getLast());
                 continue;
             }
@@ -164,10 +172,10 @@ class TransportRoutePlanner {
             double elapsed = interval.getSeconds() + interval.getNano() / 1_000_000_000.0;
             if (elapsed >= timeline.durationSeconds() && !arrival.isAfter(cutoff.plus(HERE_TOLERANCE))
                     && (deadline == null || !arrival.isAfter(deadline))) {
-                // La chronologie HERE termine le trajet avant 20 h : le dépassement du calcul principal est dans la tolérance
+                // La chronologie HERE termine le trajet avant la fin de journée configurée.
                 if (deliveredOnLaterDay) {
-                    current = stopBeforeDestination(current, start, cutoff, timeline, deadline, mode, segments);
-                    availableFrom = at(date(start).plusDays(1), 0);
+                    current = stopBeforeDestination(current, start, cutoff, timeline, deadline, mode, segments, settings);
+                    availableFrom = at(date(start).plusDays(1), LocalTime.MIDNIGHT);
                     continue;
                 }
                 segments.add(new TransportRouteSegment(current, route, true));
@@ -182,21 +190,23 @@ class TransportRoutePlanner {
                 throw conflict("les sections HERE ne correspondent pas aux points de passage.");
             }
             Position stop = cut.position();
+            String stopLabel = "Arrêt de nuit à " + settings.dayEndTime();
             TransportRequest first = segmentRequest(current, current.originName(), current.originAddress(),
-                current.originLat(), current.originLng(), "Arrêt de nuit à 20 h", null, stop.getLat(), stop.getLng(),
+                current.originLat(), current.originLng(), stopLabel, null, stop.getLat(), stop.getLng(),
                 waypoints.subList(0, cut.firstWaypointCount()), cutoff, RouteTimeMode.ARRIVAL);
             RouteDto firstRoute = calculate(first, mode);
             OffsetDateTime firstDeparture = cutoff.minusSeconds(firstRoute.getDuration());
             if (firstDeparture.isBefore(start.minus(HERE_TOLERANCE)) || !date(firstDeparture).equals(date(start))) {
-                throw conflict("rejoindre le point d'arrêt à 20 h impose un départ avant l'heure disponible.");
+                throw conflict("rejoindre le point d'arrêt à " + settings.dayEndTime()
+                    + " impose un départ avant l'heure disponible.");
             }
             segments.add(new TransportRouteSegment(first, firstRoute, true));
-            TransportRequest remaining = segmentRequest(current, "Arrêt de nuit à 20 h", null,
+            TransportRequest remaining = segmentRequest(current, stopLabel, null,
                 stop.getLat(), stop.getLng(), current.destinationName(), current.destinationAddress(),
                 current.destinationLat(), current.destinationLng(),
                 waypoints.subList(cut.remainingWaypointIndex(), waypoints.size()), cutoff, RouteTimeMode.DEPARTURE);
-            current = resume(remaining, cutoff, date(cutoff).plusDays(1), deadline, mode);
-            availableFrom = at(date(cutoff).plusDays(1), 0);
+            current = resume(remaining, cutoff, date(cutoff).plusDays(1), deadline, mode, settings);
+            availableFrom = at(date(cutoff).plusDays(1), LocalTime.MIDNIGHT);
         }
     }
 
@@ -204,7 +214,7 @@ class TransportRoutePlanner {
     // arrêt à 20 km (sinon 10 km) de la destination, le reste est parcouru le jour de la livraison.
     private TransportRequest stopBeforeDestination(TransportRequest current, OffsetDateTime start,
             OffsetDateTime cutoff, RouteTimeline timeline, OffsetDateTime deadline, GpsModeType mode,
-            List<TransportRouteSegment> segments) {
+            List<TransportRouteSegment> segments, PlanningSettingsValues settings) {
         TransportRequest departing = timedRequest(current, start, RouteTimeMode.DEPARTURE);
         if (timeline == null) {
             timeline = routeOptimizationService.calculateTimeline(calculationRequest(departing, mode));
@@ -231,26 +241,26 @@ class TransportRoutePlanner {
         RouteDto firstRoute = calculate(first, mode);
         OffsetDateTime firstArrival = start.plusSeconds(firstRoute.getDuration());
         if (firstArrival.isAfter(cutoff.plus(HERE_TOLERANCE))) {
-            throw conflict("l'arrêt avant livraison ne peut pas être atteint avant 20 h.");
+            throw conflict("l'arrêt avant livraison ne peut pas être atteint avant " + settings.dayEndTime() + ".");
         }
         segments.add(new TransportRouteSegment(first, firstRoute, true));
         TransportRequest remaining = segmentRequest(departing, label, null, stop.getLat(), stop.getLng(),
             current.destinationName(), current.destinationAddress(), current.destinationLat(), current.destinationLng(),
             waypoints.subList(cut.remainingWaypointIndex(), waypoints.size()), firstArrival, RouteTimeMode.DEPARTURE);
-        return resume(remaining, firstArrival, date(start).plusDays(1), deadline, mode);
+        return resume(remaining, firstArrival, date(start).plusDays(1), deadline, mode, settings);
     }
 
     private List<TransportRouteSegment> planOptionalParking(TransportRequest current, Driver driver,
-            OffsetDateTime deadline, GpsModeType mode, RouteTimeline timeline) {
+            OffsetDateTime deadline, GpsModeType mode, RouteTimeline timeline, PlanningSettingsValues settings) {
         double lat = driver.getLocationLatitude().doubleValue();
         double lng = driver.getLocationLongitude().doubleValue();
         RouteTimeline.Proximity proximity = timeline.proximityTo(new Position(lat, lng));
-        if (proximity.distanceMeters() >= 50_000) {
+        if (proximity.distanceMeters() >= settings.shortDistanceParkingMaxDistanceKm() * 1000L) {
             return List.of();
         }
         LocalDate nextDay = date(current.routeTime()).plusDays(1);
-        OffsetDateTime morning = at(nextDay, 5);
-        OffsetDateTime evening = at(nextDay, 20);
+        OffsetDateTime morning = at(nextDay, settings.dayStartTime());
+        OffsetDateTime evening = at(nextDay, settings.dayEndTime());
         // Le stationnement n'est retenu que si la livraison devient réalisable le lendemain :
         // une fenêtre de livraison qui ouvre après le lendemain 20 h impose de réévaluer la nuit suivante.
         ServiceTiming timing = current.serviceTiming();
@@ -283,7 +293,7 @@ class TransportRoutePlanner {
                 || secondArrival.isAfter(evening) || (deadline != null && secondArrival.isAfter(deadline))) {
             return List.of();
         }
-        TransportRequest preferred = preferredResume(remaining, parkingArrival, nextDay, deadline, mode);
+        TransportRequest preferred = preferredResume(remaining, parkingArrival, nextDay, deadline, mode, settings);
         if (preferred != null) {
             RouteDto preferredRoute = calculate(preferred, mode);
             OffsetDateTime preferredDeparture = preferred.timeMode() == RouteTimeMode.ARRIVAL
@@ -300,7 +310,7 @@ class TransportRoutePlanner {
     }
 
     private TransportRequest returnToParking(TransportRequest current, Driver driver, OffsetDateTime deadline,
-            GpsModeType mode, List<TransportRouteSegment> segments) {
+            GpsModeType mode, List<TransportRouteSegment> segments, PlanningSettingsValues settings) {
         if (driver.getLocationLatitude() == null || driver.getLocationLongitude() == null) {
             throw conflict("le lieu de stationnement du régional est manquant.");
         }
@@ -315,36 +325,38 @@ class TransportRoutePlanner {
         TransportRequest remaining = segmentRequest(current, driver.getLocationLabel(), driver.getLocationLabel(),
             lat, lng, current.destinationName(), current.destinationAddress(), current.destinationLat(),
             current.destinationLng(), List.of(), arrival, RouteTimeMode.DEPARTURE);
-        return resume(remaining, arrival, date(parking.routeTime()).plusDays(1), deadline, mode);
+        return resume(remaining, arrival, date(parking.routeTime()).plusDays(1), deadline, mode, settings);
     }
 
     private TransportRequest resume(TransportRequest remaining, OffsetDateTime lastArrival,
-            LocalDate nextDay, OffsetDateTime deadline, GpsModeType mode) {
-        OffsetDateTime morning = at(nextDay, 5);
+            LocalDate nextDay, OffsetDateTime deadline, GpsModeType mode, PlanningSettingsValues settings) {
+        OffsetDateTime morning = at(nextDay, settings.dayStartTime());
         if (deadline == null) {
             if (lastArrival.isAfter(morning)) {
-                morning = normalizeDeparture(lastArrival, null, 0);
+                morning = normalizeDeparture(lastArrival, null, 0, settings);
             }
             return timedRequest(remaining, morning, RouteTimeMode.DEPARTURE);
         }
-        TransportRequest preferred = preferredResume(remaining, lastArrival, nextDay, deadline, mode);
+        TransportRequest preferred = preferredResume(remaining, lastArrival, nextDay, deadline, mode, settings);
         if (preferred != null) {
             return preferred;
         }
-        OffsetDateTime target = deadline.isAfter(at(date(deadline), 20)) ? at(date(deadline), 20) : deadline;
+        OffsetDateTime target = deadline.isAfter(at(date(deadline), settings.dayEndTime()))
+            ? at(date(deadline), settings.dayEndTime()) : deadline;
         if (date(target).isBefore(nextDay)) {
             throw conflict("la livraison est prévue avant la reprise du lendemain.");
         }
         RouteDto estimate = calculate(timedRequest(remaining, target, RouteTimeMode.ARRIVAL), mode);
-        long available = availableDriving(morning, target);
+        long available = availableDriving(morning, target, settings);
         OffsetDateTime departure;
         if (estimate.getDuration() <= available) {
-            departure = latestDeparture(target, estimate.getDuration());
+            departure = latestDeparture(target, estimate.getDuration(), settings);
         } else {
             OffsetDateTime earlyReference = target.isBefore(morning) ? target : morning;
             departure = earlyReference.minusSeconds(estimate.getDuration() - available);
-            if (departure.isBefore(at(nextDay, 0))) {
-                throw conflict("la livraison impose une reprise avant le lendemain de la coupure à 20 h.");
+            if (departure.isBefore(at(nextDay, LocalTime.MIDNIGHT))) {
+                throw conflict("la livraison impose une reprise avant le lendemain de la coupure à "
+                    + settings.dayEndTime() + ".");
             }
         }
         if (!departure.isAfter(lastArrival) || !departure.isBefore(target)) {
@@ -356,18 +368,18 @@ class TransportRoutePlanner {
     }
 
     private TransportRequest preferredResume(TransportRequest remaining, OffsetDateTime lastArrival,
-            LocalDate nextDay, OffsetDateTime deadline, GpsModeType mode) {
+            LocalDate nextDay, OffsetDateTime deadline, GpsModeType mode, PlanningSettingsValues settings) {
         ServiceTiming timing = remaining.serviceTiming();
         if (deadline == null || timing == null || timing.arrivalStart() == null) {
             return null;
         }
         OffsetDateTime target = timing.arrivalStart();
         if (date(target).isBefore(nextDay) || target.isAfter(deadline)
-                || target.isAfter(at(date(target), 20))) {
+                || target.isAfter(at(date(target), settings.dayEndTime()))) {
             return null;
         }
         // Jour de livraison : arrivée à la borne minimale, sinon départ à 5 h le jour même dans la limite de la borne maximale
-        OffsetDateTime deliveryMorning = at(date(target), 5);
+        OffsetDateTime deliveryMorning = at(date(target), settings.dayStartTime());
         TransportRequest atMinimum = timedRequest(remaining, target, RouteTimeMode.ARRIVAL);
         RouteDto estimate = calculate(atMinimum, mode);
         OffsetDateTime direct = target.minusSeconds(estimate.getDuration());
@@ -377,14 +389,15 @@ class TransportRoutePlanner {
         if (deliveryMorning.isAfter(lastArrival)) {
             TransportRequest fromMorning = timedRequest(remaining, deliveryMorning, RouteTimeMode.DEPARTURE);
             OffsetDateTime arrival = deliveryMorning.plusSeconds(calculate(fromMorning, mode).getDuration());
-            if (!arrival.isBefore(target) && !arrival.isAfter(deadline) && !arrival.isAfter(at(date(target), 20))) {
+            if (!arrival.isBefore(target) && !arrival.isAfter(deadline)
+                    && !arrival.isAfter(at(date(target), settings.dayEndTime()))) {
                 return fromMorning;
             }
         }
         // Trajet restant trop long pour le seul jour de livraison : réparti sur les journées précédentes
-        OffsetDateTime morning = at(nextDay, 5);
-        if (estimate.getDuration() <= availableDriving(morning, target)) {
-            OffsetDateTime departure = latestDeparture(target, estimate.getDuration());
+        OffsetDateTime morning = at(nextDay, settings.dayStartTime());
+        if (estimate.getDuration() <= availableDriving(morning, target, settings)) {
+            OffsetDateTime departure = latestDeparture(target, estimate.getDuration(), settings);
             if (!departure.isBefore(morning) && departure.isAfter(lastArrival)) {
                 return date(departure).equals(date(target))
                     ? atMinimum
@@ -394,14 +407,15 @@ class TransportRoutePlanner {
         return null;
     }
 
-    private OffsetDateTime normalizeDeparture(OffsetDateTime departure, OffsetDateTime deadline, long duration) {
+    private OffsetDateTime normalizeDeparture(OffsetDateTime departure, OffsetDateTime deadline, long duration,
+            PlanningSettingsValues settings) {
         LocalTime time = departure.atZoneSameInstant(PLANNING_ZONE).toLocalTime();
-        if (!time.isBefore(LocalTime.of(20, 0))) {
-            return at(date(departure).plusDays(1), 5);
+        if (!time.isBefore(settings.dayEndTime())) {
+            return at(date(departure).plusDays(1), settings.dayStartTime());
         }
-        OffsetDateTime morning = at(date(departure), 5);
+        OffsetDateTime morning = at(date(departure), settings.dayStartTime());
         if (departure.isBefore(morning)) {
-            if (deadline != null && duration > availableDriving(morning, deadline)) {
+            if (deadline != null && duration > availableDriving(morning, deadline, settings)) {
                 return departure;
             }
             return morning;
@@ -409,26 +423,28 @@ class TransportRoutePlanner {
         return departure;
     }
 
-    private OffsetDateTime latestDeparture(OffsetDateTime arrival, long duration) {
-        OffsetDateTime end = arrival.isAfter(at(date(arrival), 20)) ? at(date(arrival), 20) : arrival;
+    private OffsetDateTime latestDeparture(OffsetDateTime arrival, long duration, PlanningSettingsValues settings) {
+        OffsetDateTime end = arrival.isAfter(at(date(arrival), settings.dayEndTime()))
+            ? at(date(arrival), settings.dayEndTime()) : arrival;
         long remaining = duration;
         while (remaining > 0) {
-            OffsetDateTime morning = at(date(end), 5);
+            OffsetDateTime morning = at(date(end), settings.dayStartTime());
             long available = Math.max(0, Duration.between(morning, end).getSeconds());
             if (remaining <= available) {
                 return end.minusSeconds(remaining);
             }
             remaining -= available;
-            end = at(date(end).minusDays(1), 20);
+            end = at(date(end).minusDays(1), settings.dayEndTime());
         }
         return end;
     }
 
-    private long availableDriving(OffsetDateTime start, OffsetDateTime deadline) {
+    private long availableDriving(OffsetDateTime start, OffsetDateTime deadline, PlanningSettingsValues settings) {
         long seconds = 0;
         for (LocalDate day = date(start); !day.isAfter(date(deadline)); day = day.plusDays(1)) {
-            OffsetDateTime from = day.equals(date(start)) ? start : at(day, 5);
-            OffsetDateTime end = at(day, 20).isAfter(deadline) ? deadline : at(day, 20);
+            OffsetDateTime from = day.equals(date(start)) ? start : at(day, settings.dayStartTime());
+            OffsetDateTime end = at(day, settings.dayEndTime()).isAfter(deadline)
+                ? deadline : at(day, settings.dayEndTime());
             seconds += Math.max(0, Duration.between(from, end).getSeconds());
         }
         return seconds;
@@ -480,8 +496,8 @@ class TransportRoutePlanner {
         return time.atZoneSameInstant(PLANNING_ZONE).toLocalDate();
     }
 
-    private static OffsetDateTime at(LocalDate date, int hour) {
-        return date.atTime(hour, 0).atZone(PLANNING_ZONE).toOffsetDateTime();
+    private static OffsetDateTime at(LocalDate date, LocalTime time) {
+        return date.atTime(time).atZone(PLANNING_ZONE).toOffsetDateTime();
     }
 
     private static int minutes(Integer value) {
@@ -494,7 +510,7 @@ class TransportRoutePlanner {
     }
 
     private static OffsetDateTime parkingAvailability(TransportRouteSegment segment) {
-        OffsetDateTime midnight = at(date(segment.request().routeTime()).plusDays(1), 0);
+        OffsetDateTime midnight = at(date(segment.request().routeTime()).plusDays(1), LocalTime.MIDNIGHT);
         OffsetDateTime arrival = arrival(segment);
         return arrival.isAfter(midnight) ? arrival : midnight;
     }

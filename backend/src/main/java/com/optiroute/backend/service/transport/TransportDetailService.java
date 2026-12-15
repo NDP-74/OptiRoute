@@ -44,12 +44,14 @@ public class TransportDetailService {
 
     private final TransportCostService transportCostService;
     private final DashdocSnapshotService dashdocSnapshots;
+    private final PlanningSettingsService planningSettings;
 
     public TransportDetailResponse getDetail(Long serviceId) {
         return getDetail(serviceId, null);
     }
 
     public TransportDetailResponse getDetail(Long serviceId, Long routeId) {
+        var settings = planningSettings.current();
         com.optiroute.backend.entity.transport.Service service = serviceRepository.findById(serviceId).orElseThrow(() -> new EntityNotFoundException("Service not found"));
         List<Route> allServiceRoutes = routeRepository.findByServiceIdOrderByIdAsc(serviceId);
         Map<String, SegmentTiming> snapshot = "DASHDOC".equalsIgnoreCase(service.getExternalSource())
@@ -86,7 +88,7 @@ public class TransportDetailService {
         }
         List<Route> orderedRoutes = allServiceRoutes;
         List<TransportRouteDetailResponse> routeDetails = allServiceRoutes.stream()
-            .map(serviceRoute -> toRouteDetail(serviceRoute, service, orderedRoutes, snapshot)).toList();
+            .map(serviceRoute -> toRouteDetail(serviceRoute, service, orderedRoutes, snapshot, settings)).toList();
         TransportRouteDetailResponse selectedRouteDetail = routeDetails.stream()
             .filter(routeDetail -> Objects.equals(routeDetail.routeId(), route.getId())).findFirst().orElseThrow();
         TransportCostDetailsResponse costs = routeId == null
@@ -124,7 +126,8 @@ public class TransportDetailService {
     }
 
     private TransportRouteDetailResponse toRouteDetail(Route route,
-        com.optiroute.backend.entity.transport.Service service, List<Route> serviceRoutes, Map<String, SegmentTiming> snapshot) {
+        com.optiroute.backend.entity.transport.Service service, List<Route> serviceRoutes,
+        Map<String, SegmentTiming> snapshot, PlanningSettingsService.PlanningSettingsValues settings) {
         int routeNumber = 1;
         for (int index = 0; index < serviceRoutes.size(); index++) {
             if (Objects.equals(serviceRoutes.get(index).getId(), route.getId())) {
@@ -141,7 +144,7 @@ public class TransportDetailService {
             route.getWaypoints() == null ? List.of() : route.getWaypoints(), transportCostService.calculate(route),
             routingCosts(route),
             ServiceRouteRevenueAllocator.allocate(service.getRevenue(), serviceRoutes, route),
-            DashdocRouteWarnings.forRoute(route, serviceRoutes, snapshot));
+            DashdocRouteWarnings.forRoute(route, serviceRoutes, snapshot, settings));
     }
 
     private RouteCostDetailsDto routingCosts(Route route) {

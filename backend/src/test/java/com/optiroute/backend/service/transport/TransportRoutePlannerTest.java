@@ -6,6 +6,7 @@ import static org.mockito.Mockito.*;
 
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
+import java.time.LocalTime;
 import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
@@ -40,11 +41,14 @@ class TransportRoutePlannerTest {
     private static final ZoneId PARIS = ZoneId.of("Europe/Paris");
     private final DriverService drivers = mock(DriverService.class);
     private final RouteOptimizationService routing = mock(RouteOptimizationService.class);
-    private final TransportRoutePlanner planner = new TransportRoutePlanner(drivers, new RouteRequestFactory(), routing);
+    private final PlanningSettingsService settings = mock(PlanningSettingsService.class);
+    private final TransportRoutePlanner planner = new TransportRoutePlanner(drivers, new RouteRequestFactory(), routing, settings);
     private Driver driver;
 
     @BeforeEach
     void setUp() {
+        when(settings.current()).thenReturn(new PlanningSettingsService.PlanningSettingsValues(
+            LocalTime.of(5, 0), LocalTime.of(20, 0), 50));
         driver = new Driver();
         driver.setDriverType(DriverType.LONG_HAUL);
         driver.setLocationLabel("Depot");
@@ -238,7 +242,9 @@ class TransportRoutePlannerTest {
         var routes = mock(com.optiroute.backend.repository.transport.RouteRepository.class);
         when(services.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
         var service = new ServiceRouteService(services, routes, mock(com.optiroute.backend.repository.EventRepository.class),
-            mock(com.optiroute.backend.repository.vehicle.TractorRepository.class), mock(com.optiroute.backend.repository.vehicle.SemiTrailerRepository.class)).create(source, segments);
+            mock(com.optiroute.backend.repository.vehicle.TractorRepository.class),
+            mock(com.optiroute.backend.repository.vehicle.SemiTrailerRepository.class),
+            PlanningSettingsTestSupport.defaultSettings()).create(source, segments);
         var capture = ArgumentCaptor.forClass(com.optiroute.backend.entity.transport.Route.class);
         verify(routes, times(4)).save(capture.capture());
 
@@ -343,7 +349,7 @@ class TransportRoutePlannerTest {
         var segments = planner.plan(source, selected(10));
 
         assertEquals(2, segments.size());
-        assertEquals(type == DriverType.SHORT_DISTANCE ? "Depot" : "Arrêt de nuit à 20 h",
+        assertEquals(type == DriverType.SHORT_DISTANCE ? "Depot" : "Arrêt de nuit à 20:00",
             segments.getFirst().request().destinationName());
         assertEquals(time("2026-11-03T20:00:00+01:00"), arrival(segments.getFirst()));
         assertEquals(time("2026-11-04T07:00:00+01:00"), departure(segments.getLast()));
@@ -520,7 +526,7 @@ class TransportRoutePlannerTest {
         assertEquals(time("2026-11-04T05:00:00+01:00"), departure(accepted.getLast()));
 
         var rejected = planner.plan(request("2026-11-03T15:00:00+01:00", "2026-11-04T09:00:00+01:00", 10), selected(10));
-        assertEquals("Arrêt de nuit à 20 h", rejected.getFirst().request().destinationName());
+        assertEquals("Arrêt de nuit à 20:00", rejected.getFirst().request().destinationName());
         assertEquals(time("2026-11-03T20:00:00+01:00"), arrival(rejected.getFirst()));
         assertEquals(time("2026-11-04T04:00:00+01:00"), departure(rejected.getLast()));
     }
@@ -534,8 +540,30 @@ class TransportRoutePlannerTest {
 
         var segments = planner.plan(request("2026-11-03T15:00:00+01:00", "2026-11-04T12:00:00+01:00", 10), selected(10));
 
-        assertEquals(meters < 50_000 ? "Depot" : "Arrêt de nuit à 20 h",
+        assertEquals(meters < 50_000 ? "Depot" : "Arrêt de nuit à 20:00",
             segments.getFirst().request().destinationName());
+    }
+
+    @Test
+    void shouldUseConfiguredDayWindow() {
+        when(settings.current()).thenReturn(new PlanningSettingsService.PlanningSettingsValues(
+            LocalTime.of(6, 0), LocalTime.of(19, 0), 60));
+        var segments = planner.plan(request("2026-11-03T19:30:00+01:00", null, 2), selected(2));
+
+        assertEquals(time("2026-11-04T06:00:00+01:00"), departure(segments.getFirst()));
+    }
+
+    @Test
+    void shouldUseConfiguredParkingDistance() {
+        when(settings.current()).thenReturn(new PlanningSettingsService.PlanningSettingsValues(
+            LocalTime.of(5, 0), LocalTime.of(20, 0), 60));
+        driver.setDriverType(DriverType.SHORT_DISTANCE);
+        driver.setLocationLatitude(BigDecimal.valueOf(Math.toDegrees(55_000.0 / 6_371_000)));
+        driver.setLocationLongitude(BigDecimal.valueOf(6));
+        var segments = planner.plan(request("2026-11-03T15:00:00+01:00", "2026-11-04T12:00:00+01:00", 10),
+            selected(10));
+
+        assertEquals("Depot", segments.getFirst().request().destinationName());
     }
 
     @Test
@@ -545,7 +573,7 @@ class TransportRoutePlannerTest {
 
         var segments = planner.plan(request("2026-11-03T15:00:00+01:00", null, 10), selected(10));
 
-        assertEquals("Arrêt de nuit à 20 h", segments.getFirst().request().destinationName());
+        assertEquals("Arrêt de nuit à 20:00", segments.getFirst().request().destinationName());
         verify(routing, times(3)).calculateRoute(any(), any());
     }
 
@@ -588,7 +616,7 @@ class TransportRoutePlannerTest {
 
         var segments = planner.plan(request("2026-11-03T15:00:00+01:00", "2026-11-04T12:00:00+01:00", 10), selected(10));
 
-        assertEquals("Arrêt de nuit à 20 h", segments.getFirst().request().destinationName());
+        assertEquals("Arrêt de nuit à 20:00", segments.getFirst().request().destinationName());
         assertEquals(time("2026-11-04T07:00:00+01:00"), departure(segments.getLast()));
     }
 
@@ -602,8 +630,8 @@ class TransportRoutePlannerTest {
         // Nuit 1 et 2 : le stationnement est à plus de 10 h de conduite, coupure sur route.
         // Nuit 3 : le stationnement est à 5 h, il est retenu.
         assertEquals(4, segments.size());
-        assertEquals("Arrêt de nuit à 20 h", segments.getFirst().request().destinationName());
-        assertEquals("Arrêt de nuit à 20 h", segments.get(1).request().destinationName());
+        assertEquals("Arrêt de nuit à 20:00", segments.getFirst().request().destinationName());
+        assertEquals("Arrêt de nuit à 20:00", segments.get(1).request().destinationName());
         assertEquals("Depot", segments.get(2).request().destinationName());
         assertEquals(time("2026-11-05T10:00:00+01:00"), arrival(segments.get(2)));
         assertEquals("Depot", segments.getLast().request().originName());
@@ -626,7 +654,7 @@ class TransportRoutePlannerTest {
             assertEquals(time("2026-11-03T18:00:00+01:00"), arrival(segments.getFirst()));
         } else {
             // 11 h pour rejoindre le stationnement, même avant 20 h : refusé, coupure sur route
-            assertEquals("Arrêt de nuit à 20 h", segments.getFirst().request().destinationName());
+            assertEquals("Arrêt de nuit à 20:00", segments.getFirst().request().destinationName());
             assertEquals(time("2026-11-03T20:00:00+01:00"), arrival(segments.getFirst()));
         }
     }
@@ -643,7 +671,7 @@ class TransportRoutePlannerTest {
         var segments = planner.plan(source, selected(10));
 
         assertTrue(segments.stream().noneMatch(s -> "Depot".equals(s.request().destinationName())));
-        assertEquals("Arrêt de nuit à 20 h", segments.getFirst().request().destinationName());
+        assertEquals("Arrêt de nuit à 20:00", segments.getFirst().request().destinationName());
         assertEquals(time("2026-11-05T13:00:00+01:00"), arrival(segments.getLast()));
     }
 

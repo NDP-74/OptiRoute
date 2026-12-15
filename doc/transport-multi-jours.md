@@ -2,6 +2,12 @@
 
 > Spécification fonctionnelle préparatoire. Les points restant à arbitrer sont regroupés en fin de document.
 
+## Paramètres de planification
+
+La page **Planification → Paramètre** modifie les paramètres globaux de l'application : heure de début de journée, heure de fin de journée et distance maximale du stationnement au tracé pour retenir le stationnement d'un grand régional. Les valeurs initiales restent **05:00**, **20:00** et **50 km**. La proximité est mesurée à vol d'oiseau jusqu'au tracé ; la faisabilité routière et horaire reste vérifiée ensuite.
+
+Les paramètres sont stockés dans l'unique ligne de `planning_settings`. Appliquer `backend/src/main/resources/db/manual/2026-12-15-add-planning-settings.sql` avant de démarrer la nouvelle version. L'heure de début doit précéder l'heure de fin. Les horaires s'appliquent dans le fuseau existant `Europe/Paris`.
+
 ## Étapes implémentées : données, points de passage et coupures nocturnes multi-jours
 
 - `Service` conserve `loadingDurationMinutes`, `unloadingDurationMinutes`, les fenêtres sources `departureStart`, `departureEnd`, `arrivalStart`, `arrivalEnd`, et un `revenue` non nul (0 par défaut).

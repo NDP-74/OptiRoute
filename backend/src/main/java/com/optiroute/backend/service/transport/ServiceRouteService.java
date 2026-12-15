@@ -2,7 +2,6 @@ package com.optiroute.backend.service.transport;
 
 import java.math.BigDecimal;
 import java.time.Duration;
-import java.time.LocalTime;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.util.ArrayList;
@@ -33,6 +32,7 @@ import com.optiroute.backend.type.RouteTimeMode;
 import com.optiroute.backend.type.GpsModeType;
 import com.optiroute.backend.service.dashdoc.DashdocConflictException;
 import com.optiroute.backend.service.dashdoc.DashdocTransportMapper;
+import com.optiroute.backend.service.transport.PlanningSettingsService.PlanningSettingsValues;
 import com.optiroute.backend.dto.request.transport.ServiceTiming;
 
 import jakarta.persistence.EntityNotFoundException;
@@ -49,6 +49,7 @@ public class ServiceRouteService {
     private final EventRepository eventRepository;
     private final TractorRepository tractorRepository;
     private final SemiTrailerRepository semiTrailerRepository;
+    private final PlanningSettingsService planningSettings;
 
     @Transactional
     public Service synchronizeDashdoc(Service existing, List<DashdocTransportMapper.Segment> segments,
@@ -439,16 +440,17 @@ public class ServiceRouteService {
                 }
             }
             ZoneId zone = ZoneId.of("Europe/Paris");
+            PlanningSettingsValues settings = planningSettings.current();
             Duration timeShift = shift;
             boolean crossesCutoff = routes.stream().anyMatch(route -> {
                 var oldStart = route.getDepartureStart().atZoneSameInstant(zone);
                 var newStart = route.getDepartureStart().plus(timeShift).atZoneSameInstant(zone);
                 var oldEnd = route.getArrivalStart().atZoneSameInstant(zone);
                 var newEnd = route.getArrivalStart().plus(timeShift).atZoneSameInstant(zone);
-                return (!oldStart.toLocalTime().isBefore(LocalTime.of(5, 0))
-                        && newStart.toLocalTime().isBefore(LocalTime.of(5, 0)))
-                    || (!oldEnd.toLocalTime().isAfter(LocalTime.of(20, 0))
-                        && newEnd.toLocalTime().isAfter(LocalTime.of(20, 0)))
+                return (!oldStart.toLocalTime().isBefore(settings.dayStartTime())
+                        && newStart.toLocalTime().isBefore(settings.dayStartTime()))
+                    || (!oldEnd.toLocalTime().isAfter(settings.dayEndTime())
+                        && newEnd.toLocalTime().isAfter(settings.dayEndTime()))
                     || (java.time.temporal.ChronoUnit.DAYS.between(oldStart.toLocalDate(), newStart.toLocalDate())
                         != java.time.temporal.ChronoUnit.DAYS.between(oldEnd.toLocalDate(), newEnd.toLocalDate()));
             });

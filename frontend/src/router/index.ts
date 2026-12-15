@@ -9,6 +9,7 @@ import DriversView from '@/views/DriversView.vue'
 import MapsView from '@/views/MapsView.vue'
 import PointOfInterestView from '@/views/PointOfInterestView.vue'
 import PlanningView from '@/views/PlanningView.vue'
+import PlanningSettingsView from '@/views/PlanningSettingsView.vue'
 import CustomersView from '@/views/CustomersView.vue'
 import TractorsView from '@/views/vehicle/TractorsView.vue'
 import SemiTrailersView from '@/views/vehicle/SemiTrailersView.vue'
@@ -161,6 +162,11 @@ const routes = [
                         path: '',
                         name: 'planning',
                         component: PlanningView
+                    },
+                    {
+                        path: 'settings',
+                        name: 'planningSettings',
+                        component: PlanningSettingsView
                     }
                 ]
             }

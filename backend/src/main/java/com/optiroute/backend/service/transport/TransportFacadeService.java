@@ -33,6 +33,7 @@ public class TransportFacadeService {
     private final RouteOptimizationService routeOptimizationService;
     private final TransportRoutePlanner transportRoutePlanner;
     private final TransportCreationService transportCreationService;
+    private final PlanningSettingsService planningSettings;
 
     // Les appels HERE (calcul et planification) sont faits hors transaction ; seule l'écriture du service
     // et de ses trajets est transactionnelle (ServiceRouteService), sans sauvegarde partielle en cas d'échec.
@@ -69,7 +70,8 @@ public class TransportFacadeService {
                 ? 0 : request.serviceTiming().loadingDurationMinutes();
             var departure = request.serviceTiming().departureStart().plusMinutes(loading);
             LocalTime localTime = departure.atZoneSameInstant(ZoneId.of("Europe/Paris")).toLocalTime();
-            if (!localTime.isBefore(LocalTime.of(5, 0)) && localTime.isBefore(LocalTime.of(20, 0))) {
+            var settings = planningSettings.current();
+            if (!localTime.isBefore(settings.dayStartTime()) && localTime.isBefore(settings.dayEndTime())) {
                 routeRequest.setRouteTime(departure);
             }
         }
