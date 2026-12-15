@@ -76,6 +76,7 @@ Exemple de structure (les valeurs d'adresse et les dates de l'exemple ne sont pa
 
 1. Importer les dates ISO en conservant leur instant ; ne pas les réduire à une heure sans date.
 2. Lire les origines et destinations dans `segments[]`, dans l'ordre `sort_order`. Le premier créneau `slots[]` de chaque site est prioritaire sur `scheduled_start_range` / `scheduled_end_range` du segment.
+   Un créneau de **00:00 à 23:59 le même jour en Europe/Paris** représente une date sans heure : ses deux bornes sont neutralisées, sans reprendre les horaires de secours du segment. Sans heure de livraison, le chargement fournit la référence de départ ; sans heure de chargement, la livraison reste la cible. Le début réel du chargement reste prioritaire s'il est fourni. Si ces créneaux sans heure ne permettent aucune référence, même via les segments voisins selon les règles existantes, l'événement entier est `IGNORED`, sans modification du service. L'absence complète de dates conserve son traitement en `FAILED`.
 3. Viser le début du créneau de destination en mode **« Arriver à »**. La fin est relue depuis le payload synchronisé pour signaler un éventuel retard sur la dernière portion.
 4. Chaque segment possède ses propres horaires et affectations. Le service résume seulement les bornes du premier et du dernier ; le payload d'origine reste disponible dans l'événement webhook.
 

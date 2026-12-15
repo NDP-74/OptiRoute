@@ -3,6 +3,8 @@ package com.optiroute.backend.service.dashdoc;
 import java.math.BigDecimal;
 import java.text.Normalizer;
 import java.time.OffsetDateTime;
+import java.time.LocalTime;
+import java.time.ZoneId;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -145,6 +147,11 @@ public class DashdocTransportMapper {
                 reference = ends.get(i - 1).start();
                 mode = RouteTimeMode.DEPARTURE;
             } else {
+                if ((starts.get(i) != null && starts.get(i).start() == null && starts.get(i).end() == null)
+                        || (end != null && end.start() == null && end.end() == null)) {
+                    throw new IgnoredException("Créneaux sans heure précise : aucune référence horaire pour le segment Dashdoc "
+                        + ids.get(i));
+                }
                 throw new MissingDateException("Aucune date de référence pour le segment Dashdoc " + ids.get(i));
             }
             result.add(new SegmentTiming(ids.get(i), i, reference, mode, loadingStarts.get(i),
@@ -167,6 +174,16 @@ public class DashdocTransportMapper {
         }
         if (start != null && end != null && start.isAfter(end)) {
             throw new DashdocTransportMappingException("Plage horaire Dashdoc invalide (" + label + ")");
+        }
+        if (start != null && end != null) {
+            var localStart = start.atZoneSameInstant(ZoneId.of("Europe/Paris"));
+            var localEnd = end.atZoneSameInstant(ZoneId.of("Europe/Paris"));
+            if (localStart.toLocalDate().equals(localEnd.toLocalDate())
+                    && localStart.toLocalTime().equals(LocalTime.MIDNIGHT)
+                    && localEnd.toLocalTime().equals(LocalTime.of(23, 59))) {
+                // Une date seule ne doit pas être réintroduite par le planning de secours du segment.
+                return new TimeWindow(null, null);
+            }
         }
         return start == null && end == null ? null : new TimeWindow(start, end);
     }

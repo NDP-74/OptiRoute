@@ -8,6 +8,8 @@ import java.time.OffsetDateTime;
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.json.JsonMapper;
@@ -107,6 +109,71 @@ class DashdocTransportMapperTest {
         ((ObjectNode) segment.path("destination")).putArray("slots").addObject();
         assertEquals(OffsetDateTime.parse("2026-11-20T15:00:00Z"),
             mapWebhook(transport, List.of()).routeTime());
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+        "2026-12-10T23:00:00Z,2026-12-11T22:59:00Z",
+        "2026-07-10T22:00:00Z,2026-07-11T21:59:00Z",
+        "2026-03-28T23:00:00Z,2026-03-29T21:59:00Z"
+    })
+    void dateOnlyDeliveryUsesLoadingInsteadOfMidnight(String start, String end) throws Exception {
+        ObjectNode transport = webhookTransport();
+        ObjectNode segment = (ObjectNode) transport.withArray("segments").get(0);
+        ((ObjectNode) segment.path("origin")).put("category", "loading");
+        ((ObjectNode) segment.path("destination")).putArray("slots").addObject()
+            .put("start", start).put("end", end);
+        segment.put("scheduled_end", start);
+
+        var request = mapWebhook(transport, List.of());
+
+        assertEquals(RouteTimeMode.DEPARTURE, request.timeMode());
+        assertEquals(request.serviceTiming().departureStart(), request.routeTime());
+        assertNull(request.serviceTiming().arrivalStart());
+        assertNull(request.serviceTiming().arrivalEnd());
+    }
+
+    @Test
+    void dateOnlyLoadingKeepsTheDeliveryTargetWithoutLoadingConstraint() throws Exception {
+        ObjectNode transport = webhookTransport();
+        ObjectNode segment = (ObjectNode) transport.withArray("segments").get(0);
+        ((ObjectNode) segment.path("origin")).put("category", "loading").putArray("slots").addObject()
+            .put("start", "2026-12-10T23:00:00Z").put("end", "2026-12-11T22:59:00Z");
+
+        var request = mapWebhook(transport, List.of());
+
+        assertEquals(RouteTimeMode.ARRIVAL, request.timeMode());
+        assertNull(request.serviceTiming().departureStart());
+        assertNull(request.serviceTiming().departureEnd());
+        assertNull(mapper.segmentTimings(transport).getFirst().loadingStart());
+    }
+
+    @Test
+    void onlyDateWindowsAreIgnoredAndDoNotFallBackToScheduledPoint() throws Exception {
+        ObjectNode transport = webhookTransport();
+        ObjectNode segment = (ObjectNode) transport.withArray("segments").get(0);
+        segment.putObject("scheduled_start_range")
+            .put("start", "2026-12-10T23:00:00Z").put("end", "2026-12-11T22:59:00Z");
+        segment.putObject("scheduled_end_range")
+            .put("start", "2026-12-10T23:00:00Z").put("end", "2026-12-11T22:59:00Z");
+        segment.put("scheduled_start", "2026-12-10T23:00:00Z");
+        segment.put("scheduled_end", "2026-12-10T23:00:00Z");
+
+        assertThrows(DashdocTransportMapper.IgnoredException.class,
+            () -> mapWebhook(transport, List.of()));
+    }
+
+    @Test
+    void midnightWithAPreciseEndRemainsAnArrivalTarget() throws Exception {
+        ObjectNode transport = webhookTransport();
+        ObjectNode segment = (ObjectNode) transport.withArray("segments").get(0);
+        ((ObjectNode) segment.path("destination")).putArray("slots").addObject()
+            .put("start", "2026-12-11T00:00:00+01:00").put("end", "2026-12-11T08:00:00+01:00");
+
+        var request = mapWebhook(transport, List.of());
+
+        assertEquals(RouteTimeMode.ARRIVAL, request.timeMode());
+        assertEquals(OffsetDateTime.parse("2026-12-11T00:00:00+01:00"), request.routeTime());
     }
 
     @Test
