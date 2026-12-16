@@ -4,6 +4,7 @@ export interface PlanningSettings {
     dayStartTime: string
     dayEndTime: string
     shortDistanceParkingMaxDistanceKm: number
+    dashdocWebhookPaused: boolean
 }
 
 export const getPlanningSettings = async (): Promise<PlanningSettings> =>

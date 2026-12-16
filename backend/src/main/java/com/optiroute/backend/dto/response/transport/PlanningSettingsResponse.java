@@ -7,5 +7,6 @@ import com.fasterxml.jackson.annotation.JsonFormat;
 public record PlanningSettingsResponse(
         @JsonFormat(pattern = "HH:mm") LocalTime dayStartTime,
         @JsonFormat(pattern = "HH:mm") LocalTime dayEndTime,
-        Integer shortDistanceParkingMaxDistanceKm) {
+        Integer shortDistanceParkingMaxDistanceKm,
+        Boolean dashdocWebhookPaused) {
 }

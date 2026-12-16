@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref } from 'vue'
 
 import { getPlanningSettings, updatePlanningSettings } from '@/api/planningSettingsApi'
 import { getApiErrorMessage } from '@/api/utils'
@@ -8,6 +8,11 @@ const settings = reactive({
     dayStartTime: '05:00',
     dayEndTime: '20:00',
     shortDistanceParkingMaxDistanceKm: 50,
+    dashdocWebhookPaused: false,
+})
+const dashdocEnabled = computed({
+    get: () => !settings.dashdocWebhookPaused,
+    set: (enabled: boolean) => { settings.dashdocWebhookPaused = !enabled },
 })
 const loading = ref(true)
 const settingsLoaded = ref(false)
@@ -93,6 +98,20 @@ onMounted(loadSettings)
                         puis si le trajet routier et les horaires sont compatibles.
                     </p>
                 </div>
+
+                <fieldset :disabled="loading || saving || !settingsLoaded" class="border-t border-slate-200 pt-5 disabled:opacity-60">
+                    <legend class="text-lg font-medium text-slate-900">Synchronisation Dashdoc</legend>
+                    <label class="flex items-center gap-3 text-sm font-medium text-slate-700">
+                        <input v-model="dashdocEnabled" type="checkbox"
+                            class="h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500" />
+                        Activer le traitement de la synchronisation Dashdoc
+                    </label>
+                    <p class="mt-2 text-xs text-slate-500">
+                        En pause, les webhooks restent reçus et enregistrés. Leur traitement et la génération des trajets à vide
+                        reprennent automatiquement à la réactivation. Une opération déjà en cours se termine.
+                    </p>
+                    <p class="mt-2 text-xs text-slate-500">Le changement s’applique après enregistrement.</p>
+                </fieldset>
 
                 <div class="flex justify-end border-t border-slate-200 pt-5">
                     <button type="submit" :disabled="loading || saving || !settingsLoaded || settings.dayStartTime >= settings.dayEndTime"

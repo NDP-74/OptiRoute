@@ -23,8 +23,9 @@ class EmptyTripProcessorTest {
     private final TransactionTemplate transactions = mock(TransactionTemplate.class);
     private final EmptyTripService service = mock(EmptyTripService.class);
     private final EmptyTripLinkRepository links = mock(EmptyTripLinkRepository.class);
+    private final DashdocWebhookQueueState queueState = mock(DashdocWebhookQueueState.class);
     private final EmptyTripProcessor subject = new EmptyTripProcessor(jdbc, transactions, service, links,
-        new DashdocWebhookQueueState(false));
+        queueState);
 
     @BeforeEach
     void setUp() {
@@ -90,8 +91,9 @@ class EmptyTripProcessorTest {
     }
 
     @Test
-    void railwayPauseAlsoPausesEmptyTrips() {
-        new EmptyTripProcessor(jdbc, transactions, service, links, new DashdocWebhookQueueState(true)).drainQueue();
+    void configuredPauseAlsoPausesEmptyTrips() {
+        when(queueState.isPaused()).thenReturn(true);
+        subject.drainQueue();
         verifyNoInteractions(jdbc, transactions, service, links);
     }
 

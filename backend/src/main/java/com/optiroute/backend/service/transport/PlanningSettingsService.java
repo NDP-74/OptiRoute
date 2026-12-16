@@ -29,12 +29,22 @@ public class PlanningSettingsService {
         return response(load());
     }
 
+    @Transactional(readOnly = true)
+    public boolean isDashdocWebhookPaused() {
+        Boolean paused = load().getDashdocWebhookPaused();
+        if (paused == null) {
+            throw new IllegalStateException("L'état de la synchronisation Dashdoc n'est pas initialisé.");
+        }
+        return paused;
+    }
+
     @Transactional
     public PlanningSettingsResponse update(UpdatePlanningSettingsRequest request) {
         PlanningSettings settings = load();
         settings.setDayStartTime(request.dayStartTime());
         settings.setDayEndTime(request.dayEndTime());
         settings.setShortDistanceParkingMaxDistanceKm(request.shortDistanceParkingMaxDistanceKm());
+        settings.setDashdocWebhookPaused(request.dashdocWebhookPaused());
         return response(repository.save(settings));
     }
 
@@ -45,7 +55,7 @@ public class PlanningSettingsService {
 
     private static PlanningSettingsResponse response(PlanningSettings settings) {
         return new PlanningSettingsResponse(settings.getDayStartTime(), settings.getDayEndTime(),
-            settings.getShortDistanceParkingMaxDistanceKm());
+            settings.getShortDistanceParkingMaxDistanceKm(), settings.getDashdocWebhookPaused());
     }
 
     public record PlanningSettingsValues(LocalTime dayStartTime, LocalTime dayEndTime,

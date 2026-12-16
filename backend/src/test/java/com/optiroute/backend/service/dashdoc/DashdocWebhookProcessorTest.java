@@ -30,9 +30,10 @@ class DashdocWebhookProcessorTest {
     private final ServiceRepository services = mock(ServiceRepository.class);
     private final TransportFacadeService facade = mock(TransportFacadeService.class);
     private final EmptyTripProcessor emptyTrips = mock(EmptyTripProcessor.class);
+    private final DashdocWebhookQueueState queueState = mock(DashdocWebhookQueueState.class);
     private final DashdocWebhookProcessor processor = new DashdocWebhookProcessor(jdbc, transactions,
         new ObjectMapper(), mapper, mock(DashdocSnapshotService.class), services, mock(DriverRepository.class),
-        mock(TractorRepository.class), mock(SemiTrailerRepository.class), facade, new DashdocWebhookQueueState(false), emptyTrips);
+        mock(TractorRepository.class), mock(SemiTrailerRepository.class), facade, queueState, emptyTrips);
 
     @BeforeEach
     void setUp() {
@@ -103,11 +104,31 @@ class DashdocWebhookProcessorTest {
 
     @Test
     void pausedQueueDoesNotProcessEvents() {
-        var pausedProcessor = new DashdocWebhookProcessor(jdbc, transactions,
-            new ObjectMapper(), mapper, mock(DashdocSnapshotService.class), services, mock(DriverRepository.class),
-            mock(TractorRepository.class), mock(SemiTrailerRepository.class), facade, new DashdocWebhookQueueState(true), emptyTrips);
-        pausedProcessor.drainQueue();
+        when(queueState.isPaused()).thenReturn(true);
+        processor.drainQueue();
         verifyNoInteractions(transactions, jdbc);
+        verifyNoInteractions(emptyTrips);
+    }
+
+    @Test
+    void queueResumesOnTheNextPassWithoutRestarting() {
+        when(queueState.isPaused()).thenReturn(true, true, false);
+        when(jdbc.query(anyString(), any(RowMapper.class))).thenReturn(List.of());
+        processor.drainQueue();
+        verifyNoInteractions(transactions, jdbc, emptyTrips);
+        processor.drainQueue();
+        verify(transactions).execute(any());
+        verify(emptyTrips).drainQueue();
+    }
+
+    @Test
+    void pauseStopsBetweenEventsWithoutInterruptingTheCurrentOne() throws Exception {
+        job("transport.updated");
+        when(queueState.isPaused()).thenReturn(false, true, true);
+        processor.drainQueue();
+        verify(facade, times(1)).synchronizeDashdoc(any(), anyList(), anyMap());
+        verify(jdbc, times(1)).update(contains("status = 'DONE'"), eq(42L));
+        verifyNoInteractions(emptyTrips);
     }
 
     @Test

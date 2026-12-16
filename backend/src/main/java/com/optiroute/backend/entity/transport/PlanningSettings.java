@@ -27,4 +27,7 @@ public class PlanningSettings {
 
     @Column(name = "short_distance_parking_max_distance_km", nullable = false)
     private Integer shortDistanceParkingMaxDistanceKm;
+
+    @Column(name = "dashdoc_webhook_paused", nullable = false)
+    private Boolean dashdocWebhookPaused;
 }

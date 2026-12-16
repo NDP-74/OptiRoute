@@ -11,7 +11,8 @@ import jakarta.validation.constraints.NotNull;
 public record UpdatePlanningSettingsRequest(
         @NotNull @JsonFormat(pattern = "HH:mm") LocalTime dayStartTime,
         @NotNull @JsonFormat(pattern = "HH:mm") LocalTime dayEndTime,
-        @NotNull @Min(0) Integer shortDistanceParkingMaxDistanceKm) {
+        @NotNull @Min(0) Integer shortDistanceParkingMaxDistanceKm,
+        @NotNull Boolean dashdocWebhookPaused) {
 
     @AssertTrue(message = "L'heure de début doit précéder l'heure de fin.")
     public boolean isDayWindowValid() {
