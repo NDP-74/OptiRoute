@@ -56,13 +56,16 @@ class TransportPlanningServiceTest {
             new TransportCostDetailsResponse(emptyCategory, emptyCategory, emptyCategory, BigDecimal.valueOf(200))
         ));
 
+        EmptyTripService emptyTrips = mock(EmptyTripService.class);
+        when(emptyTrips.warningsFor(any())).thenReturn(java.util.Map.of(11L, List.of("Liaison à vide en retard.")));
         TransportPlanningService subject = new TransportPlanningService(routes, drivers, transportCosts,
             mock(DriverCostService.class), tractors, semiTrailers, mock(VehicleCostService.class), null,
-            PlanningSettingsTestSupport.defaultSettings());
+            PlanningSettingsTestSupport.defaultSettings(), emptyTrips);
 
         var response = subject.getPlanning(LocalDate.parse("2026-10-29"), LocalDate.parse("2026-10-31"));
 
         assertEquals(375.0, response.transports().get(0).revenue().doubleValue());
+        assertEquals(List.of("Liaison à vide en retard."), response.transports().getFirst().warnings());
         assertEquals(625.0, response.transports().get(1).revenue().doubleValue());
         assertEquals(1, response.transports().get(0).routeNumber());
         assertEquals(2, response.transports().get(0).routeCount());
@@ -101,7 +104,7 @@ class TransportPlanningServiceTest {
         when(tractors.findAll()).thenReturn(List.of(assigned, unused));
         var subject = new TransportPlanningService(routes, drivers, costs, mock(DriverCostService.class),
             tractors, mock(SemiTrailerRepository.class), mock(VehicleCostService.class), null,
-            PlanningSettingsTestSupport.defaultSettings());
+            PlanningSettingsTestSupport.defaultSettings(), mock(EmptyTripService.class));
 
         var filtered = subject.getPlanning(LocalDate.parse("2026-10-29"), LocalDate.parse("2026-10-31"), List.of(), true);
 

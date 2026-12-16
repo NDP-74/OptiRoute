@@ -17,6 +17,7 @@ import com.optiroute.backend.repository.transport.ServiceRepository;
 import com.optiroute.backend.repository.vehicle.SemiTrailerRepository;
 import com.optiroute.backend.repository.vehicle.TractorRepository;
 import com.optiroute.backend.service.transport.TransportFacadeService;
+import com.optiroute.backend.service.transport.EmptyTripProcessor;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -39,12 +40,16 @@ public class DashdocWebhookProcessor {
     private final SemiTrailerRepository trailers;
     private final TransportFacadeService transportFacade;
     private final DashdocWebhookQueueState queueState;
+    private final EmptyTripProcessor emptyTrips;
 
     @Scheduled(fixedDelayString = "${dashdoc.webhook.poll-delay:5000}")
     public void drainQueue() {
-        for (int i = 0; i < 50 && !queueState.isPaused() && processNext(); i++) {
+        int processed = 0;
+        while (processed < 50 && !queueState.isPaused() && processNext()) {
             // Each event commits independently.
+            processed++;
         }
+        if (processed < 50 && !queueState.isPaused()) emptyTrips.drainQueue();
     }
 
     boolean processNext() {
@@ -55,6 +60,7 @@ public class DashdocWebhookProcessor {
                     select e.id, e.transport_uid, e.event_created, e.payload, e.payload::jsonb ->> 'type' as event_type
                     from dashdoc_webhook_event e
                     where e.status = 'PENDING' and e.next_attempt <= current_timestamp
+                      and pg_try_advisory_xact_lock(1347375698, 1)
                       and (e.payload::jsonb ->> 'type' in ('transport.assigned', 'transport.deleted') or not exists (
                         select 1 from dashdoc_webhook_event earlier
                         where earlier.transport_uid = e.transport_uid and earlier.status = 'PENDING'
@@ -84,6 +90,9 @@ public class DashdocWebhookProcessor {
                 try {
                     process(job);
                     jdbc.update("update dashdoc_webhook_event set status = 'DONE', last_error = null where id = ?", job.id());
+                    jdbc.update("""
+                        update empty_trip_refresh set requested = true, next_attempt = current_timestamp where id = 1
+                        """);
                 } catch (DashdocTransportMapper.IgnoredException ex) {
                     jdbc.update("update dashdoc_webhook_event set status = 'IGNORED', last_error = ? where id = ?",
                         ex.getMessage(), job.id());

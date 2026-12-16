@@ -47,3 +47,26 @@ export const getDashdocWebhookQueue = async (): Promise<{ paused: boolean }> => 
     const response = await api.get<{ paused: boolean }>('/dashdoc/webhook-queue')
     return response.data
 }
+
+export interface EmptyTripLink {
+    id: string
+    previousRouteId: number
+    nextRouteId: number
+    generatedServiceId: number | null
+    status: string
+    attempts: number
+    nextAttempt: string
+    warning: string | null
+    lastError: string | null
+}
+
+export interface EmptyTripLinkPage {
+    links: EmptyTripLink[]
+    hasNext: boolean
+    refreshError: string | null
+}
+
+export const getEmptyTripLinks = async (page: number): Promise<EmptyTripLinkPage> => {
+    const response = await api.get<EmptyTripLinkPage>('/dashdoc/empty-trips', { params: { page } })
+    return response.data
+}

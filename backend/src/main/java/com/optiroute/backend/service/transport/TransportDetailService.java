@@ -45,6 +45,7 @@ public class TransportDetailService {
     private final TransportCostService transportCostService;
     private final DashdocSnapshotService dashdocSnapshots;
     private final PlanningSettingsService planningSettings;
+    private final EmptyTripService emptyTrips;
 
     public TransportDetailResponse getDetail(Long serviceId) {
         return getDetail(serviceId, null);
@@ -87,8 +88,9 @@ public class TransportDetailService {
             customer = customerRepository.findById(service.getCustomerId()).orElse(null);
         }
         List<Route> orderedRoutes = allServiceRoutes;
+        Map<Long, List<String>> emptyTripWarnings = emptyTrips.warningsFor(allServiceRoutes);
         List<TransportRouteDetailResponse> routeDetails = allServiceRoutes.stream()
-            .map(serviceRoute -> toRouteDetail(serviceRoute, service, orderedRoutes, snapshot, settings)).toList();
+            .map(serviceRoute -> toRouteDetail(serviceRoute, service, orderedRoutes, snapshot, settings, emptyTripWarnings)).toList();
         TransportRouteDetailResponse selectedRouteDetail = routeDetails.stream()
             .filter(routeDetail -> Objects.equals(routeDetail.routeId(), route.getId())).findFirst().orElseThrow();
         TransportCostDetailsResponse costs = routeId == null
@@ -127,7 +129,8 @@ public class TransportDetailService {
 
     private TransportRouteDetailResponse toRouteDetail(Route route,
         com.optiroute.backend.entity.transport.Service service, List<Route> serviceRoutes,
-        Map<String, SegmentTiming> snapshot, PlanningSettingsService.PlanningSettingsValues settings) {
+        Map<String, SegmentTiming> snapshot, PlanningSettingsService.PlanningSettingsValues settings,
+        Map<Long, List<String>> emptyTripWarnings) {
         int routeNumber = 1;
         for (int index = 0; index < serviceRoutes.size(); index++) {
             if (Objects.equals(serviceRoutes.get(index).getId(), route.getId())) {
@@ -135,6 +138,8 @@ public class TransportDetailService {
                 break;
             }
         }
+        List<String> warnings = new java.util.ArrayList<>(DashdocRouteWarnings.forRoute(route, serviceRoutes, snapshot, settings));
+        warnings.addAll(emptyTripWarnings.getOrDefault(route.getId(), List.of()));
         return new TransportRouteDetailResponse(route.getId(), routeNumber, serviceRoutes.size(), route.isEmptyTrip(),
             route.getDriverId(), route.getTractorId(), route.getSemiTrailerId(), route.getOriginName(),
             route.getOriginAddress(), route.getOriginLat(), route.getOriginLng(), route.getDestinationName(),
@@ -144,7 +149,7 @@ public class TransportDetailService {
             route.getWaypoints() == null ? List.of() : route.getWaypoints(), transportCostService.calculate(route),
             routingCosts(route),
             ServiceRouteRevenueAllocator.allocate(service.getRevenue(), serviceRoutes, route),
-            DashdocRouteWarnings.forRoute(route, serviceRoutes, snapshot, settings));
+            warnings);
     }
 
     private RouteCostDetailsDto routingCosts(Route route) {

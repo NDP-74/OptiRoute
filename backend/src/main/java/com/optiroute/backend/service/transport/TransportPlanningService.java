@@ -49,6 +49,7 @@ public class TransportPlanningService {
     private final VehicleCostService vehicleCostService;
     private final DashdocSnapshotService dashdocSnapshots;
     private final PlanningSettingsService planningSettings;
+    private final EmptyTripService emptyTrips;
 
     // Récupére le planning des transports pour une plage de date
     private static final ZoneId PLANNING_ZONE = ZoneId.of("Europe/Paris");
@@ -104,6 +105,7 @@ public class TransportPlanningService {
         Map<Long, SemiTrailer> semiTrailersById = allSemiTrailers.stream()
             .collect(Collectors.toMap(SemiTrailer::getId, semiTrailer -> semiTrailer));
 
+        Map<Long, List<String>> emptyTripWarnings = emptyTrips.warningsFor(routes);
         List<TransportPlanningResponse> transports = routes.stream().map(route -> {
             var service = route.getService();
             TransportCostDetailsResponse costs = costsByRouteId.get(route.getId());
@@ -124,13 +126,15 @@ public class TransportPlanningService {
             String tractorRegistration = tractor == null ? null : tractor.getRegistration();
             String semiTrailerRegistration = semiTrailer == null ? null : semiTrailer.getRegistration();
 
+            List<String> warnings = new ArrayList<>(DashdocRouteWarnings.forRoute(route, serviceRoutes,
+                snapshots.getOrDefault(service.getId(), Map.of()), settings));
+            warnings.addAll(emptyTripWarnings.getOrDefault(route.getId(), List.of()));
             return new TransportPlanningResponse(service.getId(), route.getId(), routeNumber, serviceRoutes.size(),
                 service.getName(), driver != null ? driver.getId() : null,
                 driver != null ? driver.getFirstName() + " " + driver.getLastName() : null, tractorRegistration, semiTrailerRegistration,
                 route.getDepartureStart(), route.getArrivalStart(),
                 route.getOriginName(), route.getDestinationName(), route.isEmptyTrip(), costs.totalCost(), costs.driver().totalCost(), costs.structure().totalCost(),
-                costs.vehicle().totalCost(), revenue, DashdocRouteWarnings.forRoute(route, serviceRoutes,
-                    snapshots.getOrDefault(service.getId(), Map.of()), settings));
+                costs.vehicle().totalCost(), revenue, warnings);
         }).toList();
 
         Map<Long, Set<LocalDate>> transportDatesByDriver = routes.stream().filter(route -> route.getDriverId() != null && route.getDepartureStart() != null)

@@ -1,0 +1,408 @@
+package com.optiroute.backend.service.transport;
+
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.*;
+import static org.mockito.Mockito.*;
+
+import java.time.OffsetDateTime;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.mockito.ArgumentCaptor;
+
+import com.optiroute.backend.dto.request.transport.TransportRequest;
+import com.optiroute.backend.dto.response.route.RouteDto;
+import com.optiroute.backend.dto.response.route.RouteCostDetailsDto;
+import com.optiroute.backend.dto.response.route.RoutesResponse;
+import com.optiroute.backend.entity.transport.EmptyTripLink;
+import com.optiroute.backend.entity.transport.Route;
+import com.optiroute.backend.entity.transport.Service;
+import com.optiroute.backend.mapper.RouteRequestFactory;
+import com.optiroute.backend.model.Position;
+import com.optiroute.backend.repository.EventRepository;
+import com.optiroute.backend.repository.transport.EmptyTripLinkRepository;
+import com.optiroute.backend.repository.transport.RouteRepository;
+import com.optiroute.backend.repository.transport.ServiceRepository;
+import com.optiroute.backend.repository.vehicle.TractorRepository;
+import com.optiroute.backend.repository.vehicle.SemiTrailerRepository;
+import com.optiroute.backend.service.dashdoc.DashdocSnapshotService;
+import com.optiroute.backend.service.dashdoc.DashdocTransportMapper.SegmentTiming;
+import com.optiroute.backend.service.route.RouteOptimizationService;
+import com.optiroute.backend.type.GpsModeType;
+import com.optiroute.backend.type.RouteTimeMode;
+
+class EmptyTripServiceTest {
+    private final RouteRepository routes = mock(RouteRepository.class);
+    private final EmptyTripLinkRepository links = mock(EmptyTripLinkRepository.class);
+    private final EventRepository events = mock(EventRepository.class);
+    private final DashdocSnapshotService snapshots = mock(DashdocSnapshotService.class);
+    private final RouteOptimizationService routing = mock(RouteOptimizationService.class);
+    private final ServiceRouteService transports = mock(ServiceRouteService.class);
+    private final EmptyTripService subject = new EmptyTripService(routes, links, events, snapshots,
+        new RouteRequestFactory(), routing, transports);
+    private final List<Route> all = new ArrayList<>();
+    private final List<EmptyTripLink> stored = new ArrayList<>();
+    private Route previous;
+    private Route next;
+    private RouteDto gps;
+
+    @BeforeEach
+    void setUp() {
+        previous = loaded(1, 11, "09:00", "10:00");
+        previous.setDestinationLat(44); previous.setDestinationLng(4);
+        previous.getService().setUnloadingDurationMinutes(45);
+        next = loaded(2, 12, "12:45", "14:00");
+        next.setOriginLat(45); next.setOriginLng(5);
+        next.getService().setExternalSource("DASHDOC");
+        next.getService().setExternalId("dashdoc");
+        next.setSegmentUid("next");
+        loading(time("12:00"));
+        all.addAll(List.of(previous, next));
+        when(routes.findAll()).thenReturn(all);
+        when(routes.findById(anyLong())).thenAnswer(call ->
+            all.stream().filter(route -> route.getId().equals(call.getArgument(0))).findFirst());
+        when(routes.findByServiceIdOrderByIdAsc(anyLong())).thenAnswer(call ->
+            all.stream().filter(route -> route.getService().getId().equals(call.getArgument(0))).toList());
+        when(links.findAll()).thenAnswer(call -> new ArrayList<>(stored));
+        when(links.save(any())).thenAnswer(call -> {
+            EmptyTripLink link = call.getArgument(0);
+            if (link.getId() == null) {
+                link.setId((long) stored.size() + 1);
+                stored.add(link);
+            }
+            return link;
+        });
+        doAnswer(call -> stored.remove(call.getArgument(0))).when(links).delete(any());
+        Service generated = new Service(); generated.setId(100L);
+        when(transports.create(any(TransportRequest.class), any(RouteDto.class))).thenReturn(generated);
+        when(transports.updateWithoutRouting(eq(100L), any())).thenReturn(generated);
+        when(transports.update(eq(100L), any(), any(RouteDto.class))).thenReturn(generated);
+        gps = new RouteDto(); gps.setType(GpsModeType.FASTEST); gps.setDuration(3600);
+        var response = new RoutesResponse();
+        response.setRoutes(List.of(gps));
+        when(routing.calculateRoute(any(), any())).thenReturn(response);
+    }
+
+    @Test
+    void arrivesAtLoadingStartWithoutChangingLoadedRoutes() {
+        EmptyTripLink link = reconcile();
+        subject.generate(link);
+        ArgumentCaptor<TransportRequest> capture = ArgumentCaptor.forClass(TransportRequest.class);
+        verify(transports).create(capture.capture(), same(gps));
+        TransportRequest request = capture.getValue();
+        assertTrue(request.emptyTrip());
+        assertEquals(RouteTimeMode.DEPARTURE, request.timeMode());
+        assertEquals(time("11:00"), request.routeTime());
+        assertEquals(previous.getDestinationLat(), request.originLat());
+        assertEquals(next.getOriginLat(), request.destinationLat());
+        assertEquals(0, request.serviceTiming().loadingDurationMinutes());
+        assertEquals(time("12:45"), next.getDepartureStart());
+        assertEquals("DONE", link.getStatus());
+        assertEquals(100L, link.getGeneratedServiceId());
+        assertNull(link.getWarning());
+        var routeCapture = ArgumentCaptor.forClass(com.optiroute.backend.dto.request.route.RouteRequest.class);
+        verify(routing).calculateRoute(routeCapture.capture(), eq(GpsModeType.FASTEST));
+        assertEquals(RouteTimeMode.ARRIVAL, routeCapture.getValue().getTimeMode());
+        assertEquals(time("12:00"), routeCapture.getValue().getRouteTime());
+    }
+
+    @Test
+    void persistsAndReschedulesASeparateEmptyServiceThroughTheExistingTransportWriter() {
+        ServiceRepository services = mock(ServiceRepository.class);
+        when(services.save(any())).thenAnswer(call -> {
+            Service service = call.getArgument(0); service.setId(100L);
+            when(services.findById(100L)).thenReturn(java.util.Optional.of(service));
+            return service;
+        });
+        when(routes.save(any())).thenAnswer(call -> {
+            Route route = call.getArgument(0);
+            if (route.getId() == null) { route.setId(3L); all.add(route); }
+            return route;
+        });
+        gps.setDistanceMeters(100_000); gps.setPolyline("gps"); gps.setCosts(new RouteCostDetailsDto());
+        var writer = new ServiceRouteService(services, routes, events, mock(TractorRepository.class),
+            mock(SemiTrailerRepository.class), PlanningSettingsTestSupport.defaultSettings());
+        var realSubject = new EmptyTripService(routes, links, events, snapshots, new RouteRequestFactory(), routing, writer);
+        realSubject.reconcile();
+        EmptyTripLink link = stored.getFirst();
+        realSubject.generate(link);
+        Route empty = all.getLast();
+        assertTrue(empty.isEmptyTrip());
+        assertEquals(100L, empty.getService().getId());
+        assertEquals(0, empty.getService().getRevenue().signum());
+        assertEquals(time("11:00"), empty.getDepartureStart());
+        assertEquals(time("12:00"), empty.getArrivalStart());
+        loading(time("13:00"));
+        realSubject.reconcile();
+        realSubject.generate(link);
+        assertEquals(time("12:00"), empty.getDepartureStart());
+        assertEquals(time("13:00"), empty.getArrivalStart());
+        assertEquals(3, all.size());
+        assertEquals(time("12:45"), next.getDepartureStart());
+        verify(routing, times(1)).calculateRoute(any(), any());
+    }
+
+    @Test
+    void departureWaitsForUnloadingEvenWhenItCausesLateArrival() {
+        previous.setArrivalStart(time("11:00"));
+        EmptyTripLink link = reconcile();
+        subject.generate(link);
+        var capture = ArgumentCaptor.forClass(TransportRequest.class);
+        verify(transports).create(capture.capture(), same(gps));
+        assertEquals(time("11:45"), capture.getValue().routeTime());
+        assertNotNull(link.getWarning());
+        verify(routing, times(1)).calculateRoute(any(), any());
+    }
+
+    @Test
+    void exactAvailabilityBoundaryIsNotLate() {
+        previous.setArrivalStart(time("10:15"));
+        EmptyTripLink link = reconcile();
+        subject.generate(link);
+        assertNull(link.getWarning());
+    }
+
+    @Test
+    void timeUpdatesReuseTheGeneratedServiceAndGps() {
+        EmptyTripLink link = reconcile();
+        generated(link);
+        loading(time("13:00"));
+        subject.reconcile();
+        assertEquals(1, stored.size());
+        subject.generate(link);
+        var capture = ArgumentCaptor.forClass(TransportRequest.class);
+        verify(transports).updateWithoutRouting(eq(100L), capture.capture());
+        assertEquals(time("12:00"), capture.getValue().routeTime());
+        verifyNoInteractions(routing);
+        verify(transports, never()).create(any(), any(RouteDto.class));
+    }
+
+    @Test
+    void locationUpdatesRecalculateOnlyTheExistingEmptyServiceWithItsGpsMode() {
+        EmptyTripLink link = reconcile();
+        Route empty = generated(link);
+        empty.setRouteType(GpsModeType.CHEAPEST);
+        gps.setType(GpsModeType.CHEAPEST);
+        previous.setDestinationLat(46);
+        subject.reconcile();
+        subject.generate(link);
+        verify(routing).calculateRoute(any(), eq(GpsModeType.CHEAPEST));
+        verify(transports).update(eq(100L), any(), same(gps));
+        assertEquals(1, stored.size());
+    }
+
+    @Test
+    void segmentRepartitionKeepsTheSameLinkAndDoesNotRecalculateGps() {
+        EmptyTripLink link = reconcile();
+        generated(link);
+        previous.setId(99L);
+        subject.reconcile();
+        assertEquals(1, stored.size());
+        assertEquals(99L, link.getPreviousRouteId());
+        subject.generate(link);
+        verify(transports).updateWithoutRouting(eq(100L), any());
+        verifyNoInteractions(routing);
+        verify(transports, never()).delete(anyLong());
+    }
+
+    @Test
+    void unchangedFailedInputDoesNotResetAttemptsButNewTimingDoes() {
+        EmptyTripLink link = reconcile();
+        link.setStatus("FAILED"); link.setAttempts(6);
+        subject.reconcile();
+        assertEquals("FAILED", link.getStatus());
+        assertEquals(6, link.getAttempts());
+        loading(time("13:00"));
+        subject.reconcile();
+        assertEquals("PENDING", link.getStatus());
+        assertEquals(0, link.getAttempts());
+    }
+
+    @Test
+    void missingLoadingStartIsReportedWithoutGps() {
+        loading(null);
+        EmptyTripLink link = reconcile();
+        subject.generate(link);
+        assertEquals("CONFLICT", link.getStatus());
+        assertTrue(link.getWarning().contains("heure minimale"));
+        verifyNoInteractions(routing, transports);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"same-place", "other-day", "other-driver", "other-tractor", "same-service"})
+    void excludesIneligibleConnections(String kind) {
+        switch (kind) {
+            case "same-place" -> { next.setOriginLat(44); next.setOriginLng(4); }
+            case "other-day" -> next.setDepartureStart(next.getDepartureStart().plusDays(1));
+            case "other-driver" -> next.setDriverId(9L);
+            case "other-tractor" -> next.setTractorId(9L);
+            case "same-service" -> next.setService(previous.getService());
+            default -> throw new AssertionError(kind);
+        }
+        subject.reconcile();
+        assertTrue(stored.isEmpty());
+        verifyNoInteractions(routing, transports);
+    }
+
+    @Test
+    void comparesBusinessDaysInParisRatherThanUtc() {
+        previous.setArrivalStart(OffsetDateTime.parse("2026-12-15T23:15:00Z"));
+        previous.setDepartureStart(previous.getArrivalStart().minusHours(1));
+        next.setDepartureStart(OffsetDateTime.parse("2026-12-16T00:45:00Z"));
+        loading(OffsetDateTime.parse("2026-12-16T00:30:00Z"));
+        EmptyTripLink link = reconcile();
+        subject.generate(link);
+        assertEquals("DONE", link.getStatus());
+        var capture = ArgumentCaptor.forClass(TransportRequest.class);
+        verify(transports).create(capture.capture(), same(gps));
+        assertEquals(OffsetDateTime.parse("2026-12-16T00:00:00Z").toInstant(), capture.getValue().routeTime().toInstant());
+    }
+
+    @Test
+    void aVehicleChangedDuringBackoffDoesNotGenerateAnIneligibleConnection() {
+        EmptyTripLink link = reconcile();
+        previous.setTractorId(9L);
+        subject.generate(link);
+        assertEquals("CONFLICT", link.getStatus());
+        verifyNoInteractions(routing, transports);
+    }
+
+    @Test
+    void equalizedEndpointsRemoveTheNowUnnecessaryAutomaticTrip() {
+        EmptyTripLink link = reconcile();
+        generated(link);
+        next.setOriginLat(previous.getDestinationLat()); next.setOriginLng(previous.getDestinationLng());
+        subject.reconcile();
+        verify(transports).delete(100L);
+        assertTrue(stored.isEmpty());
+        verifyNoInteractions(routing);
+    }
+
+    @Test
+    void doesNotConnectToAnIntermediatePortionOfAMultidaySegment() {
+        Route continuation = loaded(3, 12, "15:00", "16:00");
+        continuation.setService(next.getService());
+        continuation.setSegmentUid("next");
+        next.setDepartureStart(next.getDepartureStart().minusDays(1));
+        all.add(continuation);
+        subject.reconcile();
+        assertTrue(stored.isEmpty());
+    }
+
+    @Test
+    void preservesExistingManualEmptyTripsInsteadOfCreatingDuplicates() {
+        Route manual = loaded(3, 13, "11:00", "12:00"); manual.setEmptyTrip(true);
+        all.add(manual);
+        EmptyTripLink link = reconcile();
+        subject.generate(link);
+        assertEquals("CONFLICT", link.getStatus());
+        assertTrue(link.getWarning().contains("existe déjà"));
+        verifyNoInteractions(routing, transports);
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void deletesObsoleteAutomaticTripsUnlessEnriched(boolean enriched) {
+        EmptyTripLink link = reconcile();
+        Route empty = generated(link);
+        if (enriched) empty.setWaypoints(List.of(new Position(45, 4)));
+        next.setTractorId(9L);
+        subject.reconcile();
+        if (enriched) {
+            assertEquals("CONFLICT", link.getStatus());
+            assertEquals(1, stored.size());
+            verify(transports, never()).delete(anyLong());
+        } else {
+            assertTrue(stored.isEmpty());
+            verify(transports).delete(100L);
+        }
+    }
+
+    @Test
+    void retainsObsoleteAutomaticTripContainingAnEventAfterSourceDeletion() {
+        EmptyTripLink link = reconcile();
+        generated(link);
+        when(events.existsByRouteIdIn(List.of(3L))).thenReturn(true);
+        all.remove(previous);
+        subject.reconcile();
+        assertEquals("CONFLICT", link.getStatus());
+        assertTrue(link.getWarning().contains("obsolète"));
+        verify(transports, never()).delete(anyLong());
+    }
+
+    @Test
+    void doesNotRecalculateAnEnrichedTripWhenEndpointsChange() {
+        EmptyTripLink link = reconcile();
+        generated(link).setWaypoints(List.of(new Position(45, 4)));
+        previous.setDestinationLat(46);
+        subject.reconcile();
+        subject.generate(link);
+        assertEquals("CONFLICT", link.getStatus());
+        verifyNoInteractions(routing, transports);
+    }
+
+    @Test
+    void refusesToCreateAnEmptyTripCrossingMidnight() {
+        previous.setDepartureStart(time("00:00")); previous.setArrivalStart(time("00:10"));
+        next.setDepartureStart(time("00:45"));
+        loading(time("00:30"));
+        gps.setDuration(86400);
+        EmptyTripLink link = reconcile();
+        subject.generate(link);
+        assertEquals("CONFLICT", link.getStatus());
+        assertTrue(link.getWarning().contains("plusieurs journées"));
+        verifyNoInteractions(transports);
+    }
+
+    @Test
+    void warningsReachBothLoadedRoutesAndTheEmptyTrip() {
+        EmptyTripLink link = reconcile();
+        Route empty = generated(link);
+        link.setWarning("Retard"); link.setLastError("GPS indisponible");
+        when(links.findWarnings(anyList(), anyList())).thenReturn(List.of(link));
+        var result = subject.warningsFor(all);
+        assertEquals(result.get(previous.getId()), result.get(next.getId()));
+        assertEquals(result.get(next.getId()), result.get(empty.getId()));
+        assertTrue(result.get(empty.getId()).contains("Retard"));
+        assertTrue(result.get(empty.getId()).stream().anyMatch(text -> text.contains("GPS indisponible")));
+    }
+
+    private EmptyTripLink reconcile() {
+        subject.reconcile();
+        assertEquals(1, stored.size());
+        return stored.getFirst();
+    }
+
+    private Route generated(EmptyTripLink link) {
+        Route empty = loaded(3, 100, "11:00", "12:00");
+        empty.setEmptyTrip(true);
+        empty.setDurationSeconds(3600L);
+        empty.setOriginLat(previous.getDestinationLat()); empty.setOriginLng(previous.getDestinationLng());
+        empty.setDestinationLat(next.getOriginLat()); empty.setDestinationLng(next.getOriginLng());
+        all.add(empty);
+        link.setGeneratedServiceId(100L); link.setStatus("DONE");
+        return empty;
+    }
+
+    private void loading(OffsetDateTime target) {
+        when(snapshots.latest("dashdoc")).thenReturn(Map.of("next",
+            new SegmentTiming("next", 0, time("14:00"), RouteTimeMode.ARRIVAL, target, null)));
+    }
+
+    private Route loaded(long id, long serviceId, String start, String end) {
+        Service service = new Service(); service.setId(serviceId);
+        Route route = new Route(); route.setId(id); route.setService(service);
+        route.setDriverId(1L); route.setTractorId(2L);
+        route.setDepartureStart(time(start)); route.setArrivalStart(time(end));
+        return route;
+    }
+
+    private OffsetDateTime time(String time) {
+        return OffsetDateTime.parse("2026-12-16T" + time + ":00+01:00");
+    }
+}

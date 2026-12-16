@@ -94,7 +94,7 @@ Comportement cible pour chaque message ou import Dashdoc :
 4. Si présent, mettre à jour ce service et réconcilier ses trajets, sans créer de doublons lors d'une livraison répétée du même message.
 5. Effectuer l'écriture du service et de ses trajets comme une unité cohérente. En cas d'échec du calcul ou de sauvegarde d'un trajet, ne pas laisser apparaître une mission partiellement synchronisée comme valide.
 
-Dashdoc fait autorité sur les champs qu'il fournit. Les données propres à OptiRoute sont conservées ; si des événements ou étapes internes empêchent la suppression d'une portion, l'événement échoue sans mise à jour partielle. Les anciens trajets Dashdoc sans identifiant de segment doivent être supprimés avant leur nouvelle synchronisation.
+Dashdoc fait autorité sur les champs qu'il fournit. Les données propres à OptiRoute sont conservées, sauf lorsqu'un segment est supprimé dans Dashdoc : tous ses trajets, étapes et événements internes sont alors supprimés dans OptiRoute. Les autres segments du service sont conservés. Les anciens trajets Dashdoc sans identifiant de segment doivent être supprimés avant leur nouvelle synchronisation.
 
 Les webhooks `transport.updated` créent ou mettent à jour le service ; `transport.deleted` le supprime. Chaque segment est réconcilié par son `uid`.
 
@@ -157,7 +157,27 @@ CA trajet i = CA du service × distance du trajet i
 
 - Après arrondi, garantir que la somme des CA des trajets égale exactement le CA du service.
 - Ne jamais répéter la totalité du CA sur chaque trajet.
-- La politique d'inclusion des trajets d'approche à vide dans la répartition doit être explicitée avant sa mise en œuvre.
+- Les liaisons à vide automatiques sont des services distincts à CA nul : elles ne participent pas à la répartition du CA des services chargés.
+
+### 3.6 Liaisons à vide automatiques de milieu de journée
+
+Après le traitement de la file Dashdoc, un traitement indépendant réconcilie les liaisons entre deux trajets en charge consécutifs de **services différents**, pour le **même conducteur et le même tracteur**. Le fuseau de la journée est `Europe/Paris`. Une portion intermédiaire d'un segment multijour n'est pas considérée comme un chargement ou une livraison. Aucun départ/retour de début ou fin de journée, ni aucune liaison multijour n'est généré.
+
+- Origine : livraison du trajet précédent. Destination : chargement du suivant. Si les coordonnées sont identiques, aucun trajet à vide.
+- Cible : heure minimale de chargement du segment suivant, issue du dernier webhook `DONE` (début réel prioritaire selon les règles de mapping). Pour un service manuel, utiliser son début de chargement enregistré. Sans cette heure exploitable, ne pas inventer d'horaire : signaler un conflit.
+- Calculer une arrivée à cette heure, puis vérifier la disponibilité : **arrivée précédente + durée de déchargement du service précédent**.
+- Si nécessaire, décaler le départ à cette disponibilité, **sans refaire le calcul GPS**. L'arrivée suit avec la même durée. Si elle dépasse la cible de chargement, conserver le trajet et signaler le retard ; le trajet chargé suivant n'est pas décalé automatiquement.
+- Le trajet est créé dans un **service à vide séparé**, avec un CA nul, sans chargement/déchargement propre. Ses coûts sont calculés normalement et ne sont pas répartis sur les services chargés. Sa semi-remorque est celle du trajet suivant.
+- Une nouvelle version des horaires ou affectations actualise la liaison existante sans nouveau GPS. Seul un changement de coordonnées recalcule son itinéraire, en conservant son mode GPS. L'association repose sur les services/segments, pas uniquement sur les identifiants des portions : un nouveau découpage ne crée pas de doublon.
+- Ne pas créer de doublon lorsqu'un trajet à vide existe déjà sur l'intervalle pour le conducteur ou le tracteur ; signaler le conflit. Les trajets manuels ne sont jamais modifiés.
+- Une liaison automatique devenue inutile est supprimée si elle ne contient aucune étape ni aucun événement interne. Sinon elle est conservée et signalée. De même, un changement de lieux d'une liaison enrichie nécessite une intervention manuelle ; ses étapes/événements ne sont pas écrasés.
+- Les anomalies apparaissent sur les trajets concernés dans le planning et leur détail, avec le symbole d'alerte et les horaires en rouge. L'Administration expose aussi les liaisons, leurs statuts, tentatives et erreurs via `GET /api/dashdoc/empty-trips?page=0`.
+
+**Suivi et déploiement :** appliquer d'abord `backend/src/main/resources/db/manual/2026-12-16-add-empty-trip-links.sql`. Les deux nouvelles tables sont techniques : `empty_trip_link` associe les trajets et le service à vide, `empty_trip_refresh` conserve la demande de réconciliation même après redémarrage. Aucun champ Dashdoc supplémentaire n'est ajouté à `route`. Les identifiants sources sont conservés sans suppression en cascade afin de pouvoir signaler une liaison enrichie dont un trajet chargé a été supprimé.
+
+Chaque import/suppression réussi demande une réconciliation dans sa transaction. Après la file chargée, les liaisons `PENDING` éligibles sont traitées dans leurs propres transactions : une erreur GPS n'annule jamais l'import chargé. Si un passage atteint sa limite de 50 webhooks, les vides attendent le passage suivant pour laisser la priorité aux imports restants. Une erreur est retentée après cinq minutes, jusqu'à six échecs au total, puis `FAILED`. Une entrée inchangée en échec ne repart pas à zéro à chaque webhook ; un changement des données de la liaison la remet en attente. Les conflits métier ne bouclent pas : ils sont réexaminés lors du prochain import réussi. Les erreurs de réconciliation sont visibles en Administration et retentées après cinq minutes.
+
+La variable `DASHDOC_WEBHOOK_PAUSED` suspend également ce traitement. Un verrou transactionnel commun évite que plusieurs instances Railway importent des trajets chargés et réconcilient des vides simultanément. La réconciliation examine les trajets enregistrés ; elle n'est déclenchée ni par une simple consultation ni par une modification manuelle. Après déploiement, le premier webhook traité avec succès déclenche la première génération ; les anciens webhooks ne sont pas rejoués.
 
 ## 4. API OptiRoute disponible pour tester
 
@@ -451,6 +471,6 @@ Le retour au stationnement retenu peut dépasser 20 h. Les waypoints sont répar
 - Les événements `PENDING` sont traités dans l'ordre par transport ; un échec temporaire est retenté toutes les cinq minutes, jusqu'à cinq nouvelles tentatives, puis passe en `FAILED`. Une suppression plus récente peut dépasser un événement bloqué. Un événement est `IGNORED` si son affectation est absente ou non reconnue, ou s'il est remplacé par un événement plus récent. Le motif est consultable dans son détail. Les événements `DONE`, `IGNORED` et `FAILED` ne sont pas retentés.
 - Chaque conducteur est associé par `trucker.display_name` au prénom et nom OptiRoute normalisés ; chaque véhicule par `vehicle.license_plate`. Une remorque renseignée doit correspondre à une semi-remorque OptiRoute.
 - Le service est identifié par `data.uid`, son nom vient du premier donneur d'ordre ou des adresses du premier segment, et son chiffre d'affaires de `pricing_total_price` si présent. Le client et les durées de manutention OptiRoute sont conservés.
-- Les trajets dont le segment est supprimé ne sont supprimés que si aucune étape ni aucun événement interne ne les retient. Un recalcul conserve les étapes, les événements et leur mode GPS. Si les portions du segment ont des modes ou états à vide différents, le recalcul est refusé pour éviter un choix arbitraire.
+- Lorsqu'un segment est supprimé dans Dashdoc, tous ses trajets OptiRoute sont supprimés avec leurs étapes et événements internes, sans bloquer la synchronisation ni supprimer les autres segments du service. Un recalcul d'un segment conservé préserve les étapes, les événements et leur mode GPS. Si les portions du segment ont des modes ou états à vide différents, le recalcul est refusé pour éviter un choix arbitraire.
 - Ne pas purger le dernier événement `DONE` d'un transport encore synchronisé : son payload est nécessaire pour retrouver l'ordre, les créneaux et les références d'horaires, sans colonnes supplémentaires sur les trajets.
 - Le planning ouvert ne se rafraîchit pas automatiquement après un webhook. Les pauses réglementaires ne sont pas calculées.

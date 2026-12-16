@@ -42,7 +42,6 @@ import com.optiroute.backend.repository.vehicle.SemiTrailerRepository;
 import com.optiroute.backend.repository.vehicle.TractorRepository;
 import com.optiroute.backend.service.route.RouteCostService;
 import com.optiroute.backend.service.dashdoc.DashdocTransportMapper;
-import com.optiroute.backend.service.dashdoc.DashdocConflictException;
 import com.optiroute.backend.type.GpsModeType;
 import com.optiroute.backend.type.RouteTimeMode;
 
@@ -123,19 +122,37 @@ class ServiceRouteServiceTest {
     }
 
     @Test
-    void dashdocRemovalWithInternalEventsFailsBeforeDeleting() throws Exception {
+    void dashdocRemovalDeletesAllPortionsAndInternalEventsButKeepsOtherSegments() throws Exception {
         Service service = new Service(); service.setId(3L);
         Route removed = new Route(); removed.setId(8L); removed.setSegmentUid("old");
-        when(routes.findByServiceIdOrderByIdAsc(3L)).thenReturn(List.of(removed));
-        when(events.findByRouteIdInOrderByRouteIdAscIdAsc(List.of(8L))).thenReturn(List.of(new Event()));
+        removed.setWaypoints(List.of(new Position(44, 4)));
+        Route removedContinuation = new Route(); removedContinuation.setId(9L); removedContinuation.setSegmentUid("old");
+        Route kept = new Route(); kept.setId(10L); kept.setSegmentUid("kept");
+        kept.setDepartureStart(java.time.OffsetDateTime.parse("2026-12-08T11:00:00Z"));
+        kept.setArrivalStart(java.time.OffsetDateTime.parse("2026-12-08T12:00:00Z"));
+        Event removedEvent = new Event(); removedEvent.setRoute(removed);
+        Event continuationEvent = new Event(); continuationEvent.setRoute(removedContinuation);
+        Event keptEvent = new Event(); keptEvent.setRoute(kept);
+        when(routes.findByServiceIdOrderByIdAsc(3L)).thenReturn(List.of(removed, removedContinuation, kept));
+        when(events.findByRouteIdInOrderByRouteIdAscIdAsc(List.of(8L, 9L)))
+            .thenReturn(List.of(removedEvent, continuationEvent));
+        when(events.findByRouteIdInOrderByRouteIdAscIdAsc(List.of(10L))).thenReturn(List.of(keptEvent));
+        when(services.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
         TransportRequest request = mapper.readValue("""
-            {"driverId":1,"serviceTiming":{"loadingDurationMinutes":45}}
+            {"driverId":1,"routeTime":"2026-12-08T12:00:00Z","timeMode":"ARRIVAL",
+             "serviceTiming":{"loadingDurationMinutes":45}}
             """, TransportRequest.class);
-        var segment = new DashdocTransportMapper.Segment("new", 0, request, null);
-        assertThrows(DashdocConflictException.class,
-            () -> subject.synchronizeDashdoc(service, List.of(segment), Map.of(), (ignored, mode) -> List.of()));
-        verify(routes, never()).deleteAll(any());
-        verify(services, never()).save(any());
+        var segment = new DashdocTransportMapper.Segment("kept", 0, request, null);
+        assertSame(service, subject.synchronizeDashdoc(service, List.of(segment), Map.of("kept", timing(segment)),
+            (ignored, mode) -> { throw new AssertionError("Unexpected GPS recalculation"); }));
+        var deletionOrder = inOrder(events, routes);
+        deletionOrder.verify(events).deleteAll(List.of(removedEvent, continuationEvent));
+        deletionOrder.verify(routes).deleteAll(List.of(removed, removedContinuation));
+        verify(events, times(1)).deleteAll(any());
+        verify(routes, times(1)).deleteAll(any());
+        verify(events).saveAll(List.of(keptEvent));
+        verify(routes).save(kept);
+        verify(services, never()).deleteById(any());
     }
 
     @Test
@@ -514,8 +531,10 @@ class ServiceRouteServiceTest {
         TransportCostService costs = mock(TransportCostService.class);
         CostCategoryResponse emptyCosts = new CostCategoryResponse(List.of(), BigDecimal.valueOf(0));
         when(costs.calculate(any(Route.class))).thenReturn(new TransportCostDetailsResponse(emptyCosts, emptyCosts, emptyCosts, BigDecimal.valueOf(0)));
+        EmptyTripService emptyTrips = mock(EmptyTripService.class);
+        when(emptyTrips.warningsFor(any())).thenReturn(Map.of(1L, List.of("Liaison à vide en retard.")));
         TransportDetailService details = new TransportDetailService(services, routes, null, null, null, null, costs,
-            null, PlanningSettingsTestSupport.defaultSettings());
+            null, PlanningSettingsTestSupport.defaultSettings(), emptyTrips);
 
         var response = details.getDetail(1L);
 
@@ -523,6 +542,7 @@ class ServiceRouteServiceTest {
         assertEquals(route.getArrivalStart(),response.arrivalStart());
         assertEquals(48.0,response.waypoints().getFirst().getLat());
         assertEquals(1,response.routes().size());
+        assertEquals(List.of("Liaison à vide en retard."), response.routes().getFirst().warnings());
         route.setWaypoints(null);
         assertTrue(details.getDetail(1L).waypoints().isEmpty());
     }
@@ -546,7 +566,7 @@ class ServiceRouteServiceTest {
         when(costs.calculate(first)).thenReturn(new TransportCostDetailsResponse(firstVehicle, noCosts, noCosts, BigDecimal.valueOf(100)));
         when(costs.calculate(second)).thenReturn(new TransportCostDetailsResponse(secondVehicle, noCosts, noCosts, BigDecimal.valueOf(200)));
         TransportDetailService details = new TransportDetailService(services, routes, null, null, null, null, costs,
-            null, PlanningSettingsTestSupport.defaultSettings());
+            null, PlanningSettingsTestSupport.defaultSettings(), mock(EmptyTripService.class));
 
         var response = details.getDetail(1L,12L);
 
@@ -581,7 +601,7 @@ class ServiceRouteServiceTest {
         TransportCostService costs = mock(TransportCostService.class);
         when(costs.calculate(any(Route.class))).thenReturn(new TransportCostDetailsResponse(emptyCosts, emptyCosts, emptyCosts, BigDecimal.ZERO));
         TransportDetailService details = new TransportDetailService(services, routes, null, null, null, null, costs,
-            null, PlanningSettingsTestSupport.defaultSettings());
+            null, PlanningSettingsTestSupport.defaultSettings(), mock(EmptyTripService.class));
 
         var response = details.getDetail(1L,12L);
 

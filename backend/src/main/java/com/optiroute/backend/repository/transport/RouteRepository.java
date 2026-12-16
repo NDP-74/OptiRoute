@@ -10,6 +10,10 @@ import org.springframework.data.jpa.repository.EntityGraph;
 import com.optiroute.backend.entity.transport.Route;
 
 public interface RouteRepository extends JpaRepository<Route, Long> {
+    @Override
+    @EntityGraph(attributePaths = "service")
+    List<Route> findAll();
+
     @EntityGraph(attributePaths = "service")
     Optional<Route> findFirstByServiceId(Long serviceId);
 

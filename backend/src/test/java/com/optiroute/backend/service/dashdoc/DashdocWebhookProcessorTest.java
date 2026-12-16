@@ -21,6 +21,7 @@ import com.optiroute.backend.repository.transport.ServiceRepository;
 import com.optiroute.backend.repository.vehicle.SemiTrailerRepository;
 import com.optiroute.backend.repository.vehicle.TractorRepository;
 import com.optiroute.backend.service.transport.TransportFacadeService;
+import com.optiroute.backend.service.transport.EmptyTripProcessor;
 
 class DashdocWebhookProcessorTest {
     private final JdbcTemplate jdbc = mock(JdbcTemplate.class);
@@ -28,9 +29,10 @@ class DashdocWebhookProcessorTest {
     private final DashdocTransportMapper mapper = mock(DashdocTransportMapper.class);
     private final ServiceRepository services = mock(ServiceRepository.class);
     private final TransportFacadeService facade = mock(TransportFacadeService.class);
+    private final EmptyTripProcessor emptyTrips = mock(EmptyTripProcessor.class);
     private final DashdocWebhookProcessor processor = new DashdocWebhookProcessor(jdbc, transactions,
         new ObjectMapper(), mapper, mock(DashdocSnapshotService.class), services, mock(DriverRepository.class),
-        mock(TractorRepository.class), mock(SemiTrailerRepository.class), facade, new DashdocWebhookQueueState(false));
+        mock(TractorRepository.class), mock(SemiTrailerRepository.class), facade, new DashdocWebhookQueueState(false), emptyTrips);
 
     @BeforeEach
     void setUp() {
@@ -50,6 +52,7 @@ class DashdocWebhookProcessorTest {
         processor.processNext();
         verify(facade).synchronizeDashdoc(null, List.of(segment), java.util.Map.of());
         verify(jdbc).update(contains("status = 'DONE'"), eq(42L));
+        verify(jdbc).update(contains("update empty_trip_refresh set requested = true"));
     }
 
     @Test
@@ -60,6 +63,7 @@ class DashdocWebhookProcessorTest {
         processor.processNext();
         verify(jdbc).update(contains("status = 'IGNORED'"), eq("Affectation absente"), eq(42L));
         verifyNoInteractions(facade);
+        verify(jdbc, never()).update(contains("update empty_trip_refresh"));
     }
 
     @Test
@@ -101,9 +105,26 @@ class DashdocWebhookProcessorTest {
     void pausedQueueDoesNotProcessEvents() {
         var pausedProcessor = new DashdocWebhookProcessor(jdbc, transactions,
             new ObjectMapper(), mapper, mock(DashdocSnapshotService.class), services, mock(DriverRepository.class),
-            mock(TractorRepository.class), mock(SemiTrailerRepository.class), facade, new DashdocWebhookQueueState(true));
+            mock(TractorRepository.class), mock(SemiTrailerRepository.class), facade, new DashdocWebhookQueueState(true), emptyTrips);
         pausedProcessor.drainQueue();
         verifyNoInteractions(transactions, jdbc);
+    }
+
+    @Test
+    void emptyTripsRunAfterTheChargedQueueHasBeenDrained() {
+        when(jdbc.query(anyString(), any(RowMapper.class))).thenReturn(List.of());
+        processor.drainQueue();
+        var order = inOrder(transactions, emptyTrips);
+        order.verify(transactions).execute(any());
+        order.verify(emptyTrips).drainQueue();
+    }
+
+    @Test
+    void aFullBatchDefersEmptyTripsToPrioritizeRemainingChargedImports() throws Exception {
+        job("transport.updated");
+        processor.drainQueue();
+        verify(facade, times(50)).synchronizeDashdoc(any(), anyList(), anyMap());
+        verifyNoInteractions(emptyTrips);
     }
 
     @SuppressWarnings("unchecked")

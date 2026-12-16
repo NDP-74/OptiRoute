@@ -3,11 +3,11 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { Search, Users, X } from 'lucide-vue-next'
 
 import { getUsers } from '@/api/userApi'
-import { getDashdocWebhookEvents, getDashdocWebhookQueue } from '@/api/dashdocWebhookEventApi'
+import { getDashdocWebhookEvents, getDashdocWebhookQueue, getEmptyTripLinks } from '@/api/dashdocWebhookEventApi'
 import { getApiErrorMessage } from '@/api/utils'
 
 import type { User } from '@/models/User'
-import type { DashdocWebhookEvent, DashdocWebhookEventSort } from '@/api/dashdocWebhookEventApi'
+import type { DashdocWebhookEvent, DashdocWebhookEventSort, EmptyTripLink } from '@/api/dashdocWebhookEventApi'
 
 import UserModal from '@/components/users/UserModal.vue'
 import DeleteUserModal from '@/components/users/DeleteUserModal.vue'
@@ -30,6 +30,12 @@ const webhookStatus = ref('')
 const webhookFrom = ref('')
 const webhookTo = ref('')
 const webhookSort = ref<DashdocWebhookEventSort>('EVENT_DESC')
+const emptyTripLinks = ref<EmptyTripLink[]>([])
+const emptyTripPage = ref(0)
+const emptyTripHasNext = ref(false)
+const emptyTripLoading = ref(false)
+const emptyTripError = ref('')
+const emptyTripRefreshError = ref<string | null>(null)
 let latestWebhookRequest = 0
 let transportTimer: ReturnType<typeof setTimeout> | undefined
 
@@ -104,10 +110,27 @@ const loadWebhookQueue = async () => {
     }
 }
 
+const loadEmptyTrips = async (page: number) => {
+    emptyTripLoading.value = true
+    emptyTripError.value = ''
+    try {
+        const result = await getEmptyTripLinks(page)
+        emptyTripLinks.value = result.links
+        emptyTripPage.value = page
+        emptyTripHasNext.value = result.hasNext
+        emptyTripRefreshError.value = result.refreshError
+    } catch (error) {
+        emptyTripError.value = getApiErrorMessage(error, 'Impossible de charger les liaisons à vide.')
+    } finally {
+        emptyTripLoading.value = false
+    }
+}
+
 onMounted(() => {
     void loadUsers()
     void loadWebhookEvents(0)
     void loadWebhookQueue()
+    void loadEmptyTrips(0)
 })
 
 type UserAction = 'edit' | 'delete' | null
@@ -336,6 +359,59 @@ const closeUserAction = () => {
                 <span>Page {{ webhookPage + 1 }}</span>
                 <button type="button" :disabled="webhookLoading || !webhookHasNext" @click="loadWebhookEvents(webhookPage + 1)"
                     class="rounded-md border border-gray-300 bg-white px-3 py-2 hover:bg-gray-50 disabled:opacity-50">Suivant</button>
+            </div>
+        </section>
+
+        <section class="space-y-4">
+            <div class="flex items-center justify-between gap-3">
+                <h2 class="text-xl font-semibold text-slate-900">Liaisons à vide automatiques</h2>
+                <button type="button" :disabled="emptyTripLoading" @click="loadEmptyTrips(0)"
+                    class="rounded-md border border-gray-300 bg-white px-3 py-2 text-sm text-gray-700 hover:bg-gray-50 disabled:opacity-50">
+                    Actualiser
+                </button>
+            </div>
+            <p class="text-sm text-gray-600">Génération après les imports Dashdoc, uniquement entre deux services de la même journée. Les échecs sont retentés indépendamment des trajets en charge.</p>
+            <p v-if="emptyTripError" role="alert" class="text-sm text-red-600">{{ emptyTripError }}</p>
+            <p v-if="emptyTripRefreshError" role="alert" class="text-sm text-red-600">
+                Réconciliation en attente : {{ emptyTripRefreshError }}
+            </p>
+            <div class="overflow-auto rounded-xl border border-gray-200 bg-white shadow-sm">
+                <table class="w-full divide-y divide-gray-200 text-left text-sm">
+                    <thead class="bg-gray-50 text-gray-700">
+                        <tr>
+                            <th class="px-4 py-3">Trajets reliés</th>
+                            <th class="px-4 py-3">Service à vide</th>
+                            <th class="px-4 py-3">Statut</th>
+                            <th class="px-4 py-3">Tentatives</th>
+                            <th class="px-4 py-3">Prochaine tentative</th>
+                            <th class="px-4 py-3">Détail / anomalie</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-gray-100 text-gray-600">
+                        <tr v-for="link in emptyTripLinks" :key="link.id">
+                            <td class="whitespace-nowrap px-4 py-3">{{ link.previousRouteId }} → {{ link.nextRouteId }}</td>
+                            <td class="px-4 py-3">{{ link.generatedServiceId ?? '—' }}</td>
+                            <td class="px-4 py-3">{{ link.status }}</td>
+                            <td class="px-4 py-3">{{ link.attempts }}</td>
+                            <td class="px-4 py-3">{{ link.status === 'PENDING' ? formatDateTime(link.nextAttempt) : '—' }}</td>
+                            <td class="min-w-60 px-4 py-3" :class="link.warning || link.lastError ? 'text-red-700' : ''">
+                                <p v-if="link.warning">{{ link.warning }}</p>
+                                <p v-if="link.lastError">{{ link.lastError }}</p>
+                                <span v-if="!link.warning && !link.lastError">Aucune anomalie</span>
+                            </td>
+                        </tr>
+                        <tr v-if="emptyTripLinks.length === 0 && !emptyTripError">
+                            <td colspan="6" class="px-4 py-6 text-center">{{ emptyTripLoading ? 'Chargement...' : 'Aucune liaison à vide automatique.' }}</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+            <div class="flex items-center justify-end gap-3 text-sm text-gray-600">
+                <button type="button" :disabled="emptyTripLoading || emptyTripPage === 0" @click="loadEmptyTrips(emptyTripPage - 1)"
+                    class="rounded-md border border-gray-300 px-3 py-2 disabled:opacity-50">Précédent</button>
+                <span>Page {{ emptyTripPage + 1 }}</span>
+                <button type="button" :disabled="emptyTripLoading || !emptyTripHasNext" @click="loadEmptyTrips(emptyTripPage + 1)"
+                    class="rounded-md border border-gray-300 px-3 py-2 disabled:opacity-50">Suivant</button>
             </div>
         </section>
 
