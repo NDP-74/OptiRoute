@@ -8,21 +8,18 @@
             @select="emit('cost-detail-select', driver.id)" />
 
         <DayCell v-for="(day, index) in days" :key="day.key"
-            :style="{ gridColumn: index + FIRST_DAY_COLUMN, gridRow: fullHeightRow }"
-            :selection-enabled="daySelectionMode" :selected="selectedDayKeys.has(`${driver.id}:${day.key}`)"
-            :selection-label="`Sélectionner la journée du ${day.label} pour ${driver.name}`"
-            @selection-toggle="emit('day-selection-toggle', { driverId: driver.id, dayKey: day.key })" />
+            :style="{ gridColumn: index + FIRST_DAY_COLUMN, gridRow: fullHeightRow }" />
 
         <div v-for="placement in layout.placements" :key="placement.transport.routeId"
-            :class="['relative z-10 min-w-0 px-2 py-1', daySelectionMode ? 'pointer-events-none' : '']"
+            class="relative z-10 min-w-0 px-2 py-1"
             :style="{
                 gridColumn: `${placement.columnStart + FIRST_DAY_COLUMN} / ${placement.columnEnd + FIRST_DAY_COLUMN + 1}`,
                 gridRow: placement.lane + FIRST_LANE_ROW,
             }">
-            <TransportCard :transport="placement.transport" :selection-mode="daySelectionMode"
+            <TransportCard :transport="placement.transport"
                 :multi-day="placement.columnEnd > placement.columnStart || placement.continuesBefore || placement.continuesAfter"
                 :continues-before="placement.continuesBefore" :continues-after="placement.continuesAfter"
-                @select="handleTransportSelect" />
+                @select="emit('transport-select', $event)" />
         </div>
     </div>
 </template>
@@ -40,20 +37,17 @@ import { buildStaircaseLayout, createPlanningGridStyle } from "@/utils/planningU
 import type { PlanningDay, PlanningDriver } from "@/models/planning/planning";
 
 const FIRST_DAY_COLUMN = 3;
-// La 1re ligne de la grille est un espacement (agrandi en mode sélection pour laisser la place aux cases à cocher)
+// La 1re ligne de la grille est un espacement.
 const FIRST_LANE_ROW = 2;
 
 const emit = defineEmits<{
     "transport-select": [selection: { serviceId: number; routeId: number }];
     "cost-detail-select": [driverId: number];
-    "day-selection-toggle": [selection: { driverId: number; dayKey: string }];
 }>();
 
 const props = defineProps<{
     driver: PlanningDriver;
     days: PlanningDay[];
-    daySelectionMode: boolean;
-    selectedDayKeys: Set<string>;
 }>();
 
 const layout = computed(() => buildStaircaseLayout(
@@ -68,15 +62,10 @@ const fullHeightRow = computed(() => `1 / span ${rowCount.value}`);
 const gridStyle = computed(() => ({
     ...createPlanningGridStyle(props.days.length),
     gridTemplateRows: [
-        props.daySelectionMode ? "2.25rem" : "0.25rem",
+        "0.25rem",
         ...(layout.value.laneCount > 0 ? [`repeat(${layout.value.laneCount}, auto)`] : []),
         "minmax(0.25rem, 1fr)",
     ].join(" "),
 }));
 
-function handleTransportSelect(selection: { serviceId: number; routeId: number }): void {
-    if (!props.daySelectionMode) {
-        emit("transport-select", selection);
-    }
-}
 </script>
