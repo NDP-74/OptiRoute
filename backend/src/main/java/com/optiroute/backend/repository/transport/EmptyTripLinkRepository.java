@@ -7,11 +7,14 @@ import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 
 import com.optiroute.backend.entity.transport.EmptyTripLink;
 
 public interface EmptyTripLinkRepository extends JpaRepository<EmptyTripLink, Long> {
     Optional<EmptyTripLink> findFirstByStatusAndNextAttemptLessThanEqualOrderByIdAsc(String status, OffsetDateTime now);
+    Page<EmptyTripLink> findByStatus(String status, Pageable pageable);
 
     @Query("""
         select l from EmptyTripLink l

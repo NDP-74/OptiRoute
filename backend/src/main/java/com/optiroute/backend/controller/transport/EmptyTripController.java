@@ -26,11 +26,29 @@ public class EmptyTripController {
     private final JdbcTemplate jdbc;
 
     @GetMapping
-    public LinkPage list(@RequestParam(defaultValue = "0") int page) {
+    public LinkPage list(@RequestParam(defaultValue = "0") int page,
+            @RequestParam(required = false) LinkStatus status,
+            @RequestParam(defaultValue = "ID_DESC") LinkSort sort) {
         if (page < 0) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Page invalide.");
-        var result = links.findAll(PageRequest.of(page, 20, Sort.by(Sort.Direction.DESC, "id")));
+        var pageable = PageRequest.of(page, 20, sort.sort);
+        var result = status == null ? links.findAll(pageable) : links.findByStatus(status.name(), pageable);
         String refreshError = jdbc.queryForObject("select last_error from empty_trip_refresh where id = 1", String.class);
         return new LinkPage(result.getContent().stream().map(LinkResponse::from).toList(), result.hasNext(), refreshError);
+    }
+
+    public enum LinkStatus { PENDING, DONE, FAILED }
+
+    public enum LinkSort {
+        ID_DESC(Sort.by(Sort.Order.desc("id"))),
+        ID_ASC(Sort.by(Sort.Order.asc("id"))),
+        ROUTES(Sort.by(Sort.Order.asc("previousRouteId"), Sort.Order.asc("nextRouteId"), Sort.Order.desc("id"))),
+        STATUS(Sort.by(Sort.Order.asc("status"), Sort.Order.desc("id")));
+
+        private final Sort sort;
+
+        LinkSort(Sort sort) {
+            this.sort = sort;
+        }
     }
 
     public record LinkPage(List<LinkResponse> links, boolean hasNext, String refreshError) {}

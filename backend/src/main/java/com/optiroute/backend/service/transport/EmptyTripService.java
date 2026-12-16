@@ -88,7 +88,8 @@ public class EmptyTripService {
             link.setPreviousRouteId(connection.previous().getId());
             link.setNextRouteId(connection.next().getId());
             String signature = connection.signature();
-            if (!signature.equals(link.getInputSignature()) || "CONFLICT".equals(link.getStatus())
+            if (!signature.equals(link.getInputSignature()) || ("FAILED".equals(link.getStatus())
+                    && link.getWarning() != null && link.getLastError() == null)
                     || ("DONE".equals(link.getStatus()) && link.getGeneratedServiceId() == null)) {
                 link.setInputSignature(signature);
                 link.setStatus("PENDING");
@@ -213,7 +214,7 @@ public class EmptyTripService {
     }
 
     private void conflict(EmptyTripLink link, String warning) {
-        link.setStatus("CONFLICT");
+        link.setStatus("FAILED");
         link.setWarning(warning);
         link.setLastError(null);
         links.save(link);

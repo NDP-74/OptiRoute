@@ -7,7 +7,7 @@ import { getDashdocWebhookEvents, getDashdocWebhookQueue, getEmptyTripLinks } fr
 import { getApiErrorMessage } from '@/api/utils'
 
 import type { User } from '@/models/User'
-import type { DashdocWebhookEvent, DashdocWebhookEventSort, EmptyTripLink } from '@/api/dashdocWebhookEventApi'
+import type { DashdocWebhookEvent, DashdocWebhookEventSort, EmptyTripLink, EmptyTripSort, EmptyTripStatus } from '@/api/dashdocWebhookEventApi'
 
 import UserModal from '@/components/users/UserModal.vue'
 import DeleteUserModal from '@/components/users/DeleteUserModal.vue'
@@ -36,6 +36,9 @@ const emptyTripHasNext = ref(false)
 const emptyTripLoading = ref(false)
 const emptyTripError = ref('')
 const emptyTripRefreshError = ref<string | null>(null)
+const emptyTripStatus = ref<EmptyTripStatus>('')
+const emptyTripSort = ref<EmptyTripSort>('ID_DESC')
+let latestEmptyTripRequest = 0
 let latestWebhookRequest = 0
 let transportTimer: ReturnType<typeof setTimeout> | undefined
 
@@ -111,20 +114,25 @@ const loadWebhookQueue = async () => {
 }
 
 const loadEmptyTrips = async (page: number) => {
+    const request = ++latestEmptyTripRequest
     emptyTripLoading.value = true
     emptyTripError.value = ''
     try {
-        const result = await getEmptyTripLinks(page)
+        const result = await getEmptyTripLinks(page, emptyTripStatus.value, emptyTripSort.value)
+        if (request !== latestEmptyTripRequest) return
         emptyTripLinks.value = result.links
         emptyTripPage.value = page
         emptyTripHasNext.value = result.hasNext
         emptyTripRefreshError.value = result.refreshError
     } catch (error) {
+        if (request !== latestEmptyTripRequest) return
         emptyTripError.value = getApiErrorMessage(error, 'Impossible de charger les liaisons à vide.')
     } finally {
-        emptyTripLoading.value = false
+        if (request === latestEmptyTripRequest) emptyTripLoading.value = false
     }
 }
+
+watch([emptyTripStatus, emptyTripSort], () => void loadEmptyTrips(0))
 
 onMounted(() => {
     void loadUsers()
@@ -198,9 +206,15 @@ const closeUserAction = () => {
                 <table class="min-w-full divide-y divide-gray-200">
                     <thead class="sticky top-0 z-10 bg-gray-50">
                         <tr>
-                            <th scope="col" class="whitespace-nowrap px-4 py-3 text-left text-sm font-semibold text-gray-700">Utilisateur</th>
-                            <th scope="col" class="whitespace-nowrap px-4 py-3 text-left text-sm font-semibold text-gray-700">Email</th>
-                            <th scope="col" class="whitespace-nowrap px-4 py-3 text-right text-sm font-semibold text-gray-700">Actions</th>
+                            <th scope="col"
+                                class="whitespace-nowrap px-4 py-3 text-left text-sm font-semibold text-gray-700">
+                                Utilisateur</th>
+                            <th scope="col"
+                                class="whitespace-nowrap px-4 py-3 text-left text-sm font-semibold text-gray-700">Email
+                            </th>
+                            <th scope="col"
+                                class="whitespace-nowrap px-4 py-3 text-right text-sm font-semibold text-gray-700">
+                                Actions</th>
                         </tr>
                     </thead>
 
@@ -214,7 +228,7 @@ const closeUserAction = () => {
                                         }}
                                     </span>
                                     <span class="font-medium text-slate-800">{{ user.firstName }} {{ user.lastName
-                                        }}</span>
+                                    }}</span>
                                 </div>
                             </td>
                             <td class="whitespace-nowrap px-4 py-3 text-sm text-gray-600">{{ user.email }}</td>
@@ -249,21 +263,13 @@ const closeUserAction = () => {
         <section class="space-y-4">
             <div class="flex flex-wrap items-center justify-between gap-3">
                 <h2 class="text-xl font-semibold text-slate-900">Événements webhook Dashdoc</h2>
-                <div class="flex flex-wrap items-center gap-3">
-                    <span class="text-sm" :class="webhookQueuePaused === null ? 'text-gray-500' : webhookQueuePaused ? 'text-amber-600' : 'text-green-600'">
-                        {{ webhookQueuePaused === null ? 'État du traitement inconnu' : webhookQueuePaused ? 'Traitement en pause' : 'Traitement actif' }}
-                    </span>
-                    <button type="button" :disabled="webhookLoading" @click="loadWebhookEvents(0); loadWebhookQueue()"
-                        class="rounded-md border border-gray-300 bg-white px-3 py-2 text-sm text-gray-700 shadow-sm hover:bg-gray-50 disabled:opacity-50">
-                        Actualiser
-                    </button>
-                </div>
             </div>
             <p v-if="webhookError" role="alert" class="text-sm text-red-600">{{ webhookError }}</p>
             <div class="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
                 <div class="flex w-full flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end sm:gap-4">
                     <div class="w-full sm:max-w-[11rem]">
-                        <label for="webhook-status-filter" class="mb-1.5 block text-sm font-medium text-gray-700">Statut</label>
+                        <label for="webhook-status-filter"
+                            class="mb-1.5 block text-sm font-medium text-gray-700">Statut</label>
                         <select id="webhook-status-filter" v-model="webhookStatus"
                             class="w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm text-gray-700 shadow-sm outline-none transition hover:border-gray-400 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20">
                             <option value="">Tous les statuts</option>
@@ -284,7 +290,8 @@ const closeUserAction = () => {
                             class="w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm text-gray-700 shadow-sm outline-none transition hover:border-gray-400 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20" />
                     </div>
                     <div class="w-full sm:max-w-[13rem]">
-                        <label for="webhook-sort" class="mb-1.5 block text-sm font-medium text-gray-700">Trier par</label>
+                        <label for="webhook-sort" class="mb-1.5 block text-sm font-medium text-gray-700">Trier
+                            par</label>
                         <select id="webhook-sort" v-model="webhookSort"
                             class="w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm text-gray-700 shadow-sm outline-none transition hover:border-gray-400 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20">
                             <option value="EVENT_DESC">Date (récente d'abord)</option>
@@ -294,40 +301,63 @@ const closeUserAction = () => {
                         </select>
                     </div>
                     <div class="w-full sm:ml-auto sm:max-w-xs">
-                        <label for="webhook-transport" class="mb-1.5 block text-sm font-medium text-gray-700">Rechercher</label>
+                        <label for="webhook-transport"
+                            class="mb-1.5 block text-sm font-medium text-gray-700">Rechercher</label>
                         <div class="relative">
-                            <Search class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400"
+                            <Search
+                                class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400"
                                 aria-hidden="true" />
-                            <input id="webhook-transport" v-model="webhookTransport" type="search" placeholder="Transport..."
+                            <input id="webhook-transport" v-model="webhookTransport" type="search"
+                                placeholder="Transport..."
                                 class="w-full rounded-md border border-gray-300 bg-white py-2 pl-9 pr-3 text-sm text-gray-700 shadow-sm outline-none transition placeholder:text-gray-400 hover:border-gray-400 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20" />
                         </div>
                     </div>
                 </div>
             </div>
-            <div class="max-h-[calc(100vh-21rem)] w-full overflow-auto rounded-xl border border-gray-200 bg-white shadow-sm">
+            <div
+                class="max-h-[calc(100vh-21rem)] w-full overflow-auto rounded-xl border border-gray-200 bg-white shadow-sm">
                 <table class="w-full table-fixed divide-y divide-gray-200">
                     <thead class="sticky top-0 z-10 bg-gray-50">
                         <tr>
-                            <th scope="col" class="break-words px-2 py-3 text-left text-sm font-semibold text-gray-700 sm:px-4">ID</th>
-                            <th scope="col" class="break-words px-2 py-3 text-left text-sm font-semibold text-gray-700 sm:px-4">Transport</th>
-                            <th scope="col" class="break-words px-2 py-3 text-left text-sm font-semibold text-gray-700 sm:px-4">Date de l'événement</th>
-                            <th scope="col" class="break-words px-2 py-3 text-left text-sm font-semibold text-gray-700 sm:px-4">Statut</th>
-                            <th scope="col" class="break-words px-2 py-3 text-left text-sm font-semibold text-gray-700 sm:px-4">Tentatives</th>
-                            <th scope="col" class="break-words px-2 py-3 text-left text-sm font-semibold text-gray-700 sm:px-4">Prochaine tentative</th>
-                            <th scope="col" class="break-words px-2 py-3 text-left text-sm font-semibold text-gray-700 sm:px-4">Détails</th>
+                            <th scope="col"
+                                class="break-words px-2 py-3 text-left text-sm font-semibold text-gray-700 sm:px-4">ID
+                            </th>
+                            <th scope="col"
+                                class="break-words px-2 py-3 text-left text-sm font-semibold text-gray-700 sm:px-4">
+                                Transport</th>
+                            <th scope="col"
+                                class="break-words px-2 py-3 text-left text-sm font-semibold text-gray-700 sm:px-4">Date
+                                de l'événement</th>
+                            <th scope="col"
+                                class="break-words px-2 py-3 text-left text-sm font-semibold text-gray-700 sm:px-4">
+                                Statut</th>
+                            <th scope="col"
+                                class="break-words px-2 py-3 text-left text-sm font-semibold text-gray-700 sm:px-4">
+                                Tentatives</th>
+                            <th scope="col"
+                                class="break-words px-2 py-3 text-left text-sm font-semibold text-gray-700 sm:px-4">
+                                Prochaine tentative</th>
+                            <th scope="col"
+                                class="break-words px-2 py-3 text-left text-sm font-semibold text-gray-700 sm:px-4">
+                                Détails</th>
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-gray-100">
                         <template v-for="event in webhookEvents" :key="event.id">
                             <tr class="transition-colors hover:bg-gray-50">
-                                <td class="break-all px-2 py-3 text-sm font-medium text-gray-900 sm:px-4">{{ event.id }}</td>
-                                <td class="break-all px-2 py-3 text-sm text-gray-600 sm:px-4">{{ event.transportUid }}</td>
-                                <td class="break-words px-2 py-3 text-sm text-gray-600 sm:px-4">{{ formatDateTime(event.eventCreated) }}</td>
+                                <td class="break-all px-2 py-3 text-sm font-medium text-gray-900 sm:px-4">{{ event.id }}
+                                </td>
+                                <td class="break-all px-2 py-3 text-sm text-gray-600 sm:px-4">{{ event.transportUid }}
+                                </td>
+                                <td class="break-words px-2 py-3 text-sm text-gray-600 sm:px-4">{{
+                                    formatDateTime(event.eventCreated) }}</td>
                                 <td class="break-words px-2 py-3 text-sm text-gray-600 sm:px-4">{{ event.status }}</td>
                                 <td class="px-2 py-3 text-sm text-gray-600 sm:px-4">{{ event.attempts }}</td>
-                                <td class="break-words px-2 py-3 text-sm text-gray-600 sm:px-4">{{ formatDateTime(event.nextAttempt) }}</td>
+                                <td class="break-words px-2 py-3 text-sm text-gray-600 sm:px-4">{{
+                                    formatDateTime(event.nextAttempt) }}</td>
                                 <td class="break-words px-2 py-3 text-sm sm:px-4">
-                                    <button type="button" class="w-full break-words text-left text-indigo-600 hover:text-indigo-800"
+                                    <button type="button"
+                                        class="w-full break-words text-left text-indigo-600 hover:text-indigo-800"
                                         :aria-expanded="expandedWebhookId === event.id"
                                         @click="expandedWebhookId = expandedWebhookId === event.id ? null : event.id">
                                         {{ expandedWebhookId === event.id ? 'Masquer' : 'Consulter' }}
@@ -337,27 +367,38 @@ const closeUserAction = () => {
                             <tr v-if="expandedWebhookId === event.id">
                                 <td colspan="7" class="px-2 py-3 text-sm text-gray-600 sm:px-4">
                                     <div class="space-y-2">
-                                        <div class="break-words"><span class="font-semibold">Dernière erreur :</span> {{ event.lastError || 'Aucune' }}</div>
+                                        <div class="break-words"><span class="font-semibold">Dernière erreur :</span> {{
+                                            event.lastError || 'Aucune' }}</div>
                                         <div class="font-semibold">Payload :</div>
-                                        <pre class="max-h-60 overflow-y-auto whitespace-pre-wrap break-all rounded bg-gray-100 p-2 text-xs">{{ event.payload }}</pre>
+                                        <pre
+                                            class="max-h-60 overflow-y-auto whitespace-pre-wrap break-all rounded bg-gray-100 p-2 text-xs">{{ event.payload }}</pre>
                                     </div>
                                 </td>
                             </tr>
                         </template>
                         <tr v-if="webhookEvents.length === 0 && !webhookLoading && !webhookError">
-                            <td colspan="7" class="px-4 py-10 text-center text-sm text-gray-500">Aucun événement webhook Dashdoc ne correspond à ces critères.</td>
+                            <td colspan="7" class="px-4 py-10 text-center text-sm text-gray-500">Aucun événement webhook
+                                Dashdoc ne correspond à
+                                ces critères.</td>
                         </tr>
                         <tr v-if="webhookLoading && webhookEvents.length === 0">
-                            <td colspan="7" class="px-4 py-10 text-center text-sm text-gray-500">Chargement des événements...</td>
+                            <td colspan="7" class="px-4 py-10 text-center text-sm text-gray-500">Chargement des
+                                événements...</td>
                         </tr>
                     </tbody>
                 </table>
             </div>
             <div class="flex items-center justify-end gap-3 text-sm text-gray-600">
-                <button type="button" :disabled="webhookLoading || webhookPage === 0" @click="loadWebhookEvents(webhookPage - 1)"
+                <button type="button" :disabled="webhookLoading" @click="loadWebhookEvents(0); loadWebhookQueue()"
+                    class="rounded-md border border-gray-300 bg-white px-3 py-2 text-sm text-gray-700 shadow-sm hover:bg-gray-50 disabled:opacity-50">
+                    Actualiser
+                </button>
+                <button type="button" :disabled="webhookLoading || webhookPage === 0"
+                    @click="loadWebhookEvents(webhookPage - 1)"
                     class="rounded-md border border-gray-300 bg-white px-3 py-2 hover:bg-gray-50 disabled:opacity-50">Précédent</button>
                 <span>Page {{ webhookPage + 1 }}</span>
-                <button type="button" :disabled="webhookLoading || !webhookHasNext" @click="loadWebhookEvents(webhookPage + 1)"
+                <button type="button" :disabled="webhookLoading || !webhookHasNext"
+                    @click="loadWebhookEvents(webhookPage + 1)"
                     class="rounded-md border border-gray-300 bg-white px-3 py-2 hover:bg-gray-50 disabled:opacity-50">Suivant</button>
             </div>
         </section>
@@ -365,16 +406,40 @@ const closeUserAction = () => {
         <section class="space-y-4">
             <div class="flex items-center justify-between gap-3">
                 <h2 class="text-xl font-semibold text-slate-900">Liaisons à vide automatiques</h2>
-                <button type="button" :disabled="emptyTripLoading" @click="loadEmptyTrips(0)"
-                    class="rounded-md border border-gray-300 bg-white px-3 py-2 text-sm text-gray-700 hover:bg-gray-50 disabled:opacity-50">
-                    Actualiser
-                </button>
             </div>
-            <p class="text-sm text-gray-600">Génération après les imports Dashdoc, uniquement entre deux services de la même journée. Les échecs sont retentés indépendamment des trajets en charge.</p>
+            <p class="text-sm text-gray-600">Génération après les imports Dashdoc, uniquement entre deux services de la
+                même
+                journée. Les échecs sont retentés indépendamment des trajets en charge.</p>
             <p v-if="emptyTripError" role="alert" class="text-sm text-red-600">{{ emptyTripError }}</p>
             <p v-if="emptyTripRefreshError" role="alert" class="text-sm text-red-600">
                 Réconciliation en attente : {{ emptyTripRefreshError }}
             </p>
+            <div class="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
+                <div class="flex w-full flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end sm:gap-4">
+                    <div class="w-full sm:max-w-[11rem]">
+                        <label for="empty-trip-status-filter"
+                            class="mb-1.5 block text-sm font-medium text-gray-700">Statut</label>
+                        <select id="empty-trip-status-filter" v-model="emptyTripStatus"
+                            class="w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm text-gray-700 shadow-sm outline-none transition hover:border-gray-400 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20">
+                            <option value="">Tous les statuts</option>
+                            <option value="PENDING">PENDING</option>
+                            <option value="DONE">DONE</option>
+                            <option value="FAILED">FAILED</option>
+                        </select>
+                    </div>
+                    <div class="w-full sm:max-w-[13rem]">
+                        <label for="empty-trip-sort" class="mb-1.5 block text-sm font-medium text-gray-700">Trier
+                            par</label>
+                        <select id="empty-trip-sort" v-model="emptyTripSort"
+                            class="w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm text-gray-700 shadow-sm outline-none transition hover:border-gray-400 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20">
+                            <option value="ID_DESC">Liaison (récente d'abord)</option>
+                            <option value="ID_ASC">Liaison (ancienne d'abord)</option>
+                            <option value="ROUTES">Trajets reliés</option>
+                            <option value="STATUS">Statut</option>
+                        </select>
+                    </div>
+                </div>
+            </div>
             <div class="overflow-auto rounded-xl border border-gray-200 bg-white shadow-sm">
                 <table class="w-full divide-y divide-gray-200 text-left text-sm">
                     <thead class="bg-gray-50 text-gray-700">
@@ -389,28 +454,38 @@ const closeUserAction = () => {
                     </thead>
                     <tbody class="divide-y divide-gray-100 text-gray-600">
                         <tr v-for="link in emptyTripLinks" :key="link.id">
-                            <td class="whitespace-nowrap px-4 py-3">{{ link.previousRouteId }} → {{ link.nextRouteId }}</td>
+                            <td class="whitespace-nowrap px-4 py-3">{{ link.previousRouteId }} → {{ link.nextRouteId }}
+                            </td>
                             <td class="px-4 py-3">{{ link.generatedServiceId ?? '—' }}</td>
                             <td class="px-4 py-3">{{ link.status }}</td>
                             <td class="px-4 py-3">{{ link.attempts }}</td>
-                            <td class="px-4 py-3">{{ link.status === 'PENDING' ? formatDateTime(link.nextAttempt) : '—' }}</td>
-                            <td class="min-w-60 px-4 py-3" :class="link.warning || link.lastError ? 'text-red-700' : ''">
+                            <td class="px-4 py-3">{{ link.status === 'PENDING' ? formatDateTime(link.nextAttempt) : '—'
+                                }}</td>
+                            <td class="min-w-60 px-4 py-3"
+                                :class="link.warning || link.lastError ? 'text-red-700' : ''">
                                 <p v-if="link.warning">{{ link.warning }}</p>
                                 <p v-if="link.lastError">{{ link.lastError }}</p>
                                 <span v-if="!link.warning && !link.lastError">Aucune anomalie</span>
                             </td>
                         </tr>
                         <tr v-if="emptyTripLinks.length === 0 && !emptyTripError">
-                            <td colspan="6" class="px-4 py-6 text-center">{{ emptyTripLoading ? 'Chargement...' : 'Aucune liaison à vide automatique.' }}</td>
+                            <td colspan="6" class="px-4 py-6 text-center">{{ emptyTripLoading ? 'Chargement...' :
+                                'Aucune liaison à vide automatique ne correspond à ces critères.' }}</td>
                         </tr>
                     </tbody>
                 </table>
             </div>
             <div class="flex items-center justify-end gap-3 text-sm text-gray-600">
-                <button type="button" :disabled="emptyTripLoading || emptyTripPage === 0" @click="loadEmptyTrips(emptyTripPage - 1)"
+                <button type="button" :disabled="emptyTripLoading" @click="loadEmptyTrips(0)"
+                    class="rounded-md border border-gray-300 bg-white px-3 py-2 text-sm text-gray-700 hover:bg-gray-50 disabled:opacity-50">
+                    Actualiser
+                </button>
+                <button type="button" :disabled="emptyTripLoading || emptyTripPage === 0"
+                    @click="loadEmptyTrips(emptyTripPage - 1)"
                     class="rounded-md border border-gray-300 px-3 py-2 disabled:opacity-50">Précédent</button>
                 <span>Page {{ emptyTripPage + 1 }}</span>
-                <button type="button" :disabled="emptyTripLoading || !emptyTripHasNext" @click="loadEmptyTrips(emptyTripPage + 1)"
+                <button type="button" :disabled="emptyTripLoading || !emptyTripHasNext"
+                    @click="loadEmptyTrips(emptyTripPage + 1)"
                     class="rounded-md border border-gray-300 px-3 py-2 disabled:opacity-50">Suivant</button>
             </div>
         </section>
@@ -420,7 +495,6 @@ const closeUserAction = () => {
         <DeleteUserModal :show="activeAction === 'delete'" :user="selectedUser" @close="closeUserAction"
             @deleted="loadUsers" />
 
-        <UserModal :show="activeAction === 'edit'" :user="selectedUser" @close="closeUserAction"
-            @updated="loadUsers" />
+        <UserModal :show="activeAction === 'edit'" :user="selectedUser" @close="closeUserAction" @updated="loadUsers" />
     </div>
 </template>

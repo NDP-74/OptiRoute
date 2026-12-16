@@ -66,7 +66,12 @@ export interface EmptyTripLinkPage {
     refreshError: string | null
 }
 
-export const getEmptyTripLinks = async (page: number): Promise<EmptyTripLinkPage> => {
-    const response = await api.get<EmptyTripLinkPage>('/dashdoc/empty-trips', { params: { page } })
+export type EmptyTripSort = 'ID_DESC' | 'ID_ASC' | 'ROUTES' | 'STATUS'
+export type EmptyTripStatus = '' | 'PENDING' | 'DONE' | 'FAILED'
+
+export const getEmptyTripLinks = async (page: number, status: EmptyTripStatus, sort: EmptyTripSort): Promise<EmptyTripLinkPage> => {
+    const response = await api.get<EmptyTripLinkPage>('/dashdoc/empty-trips', {
+        params: { page, status: status || undefined, sort },
+    })
     return response.data
 }

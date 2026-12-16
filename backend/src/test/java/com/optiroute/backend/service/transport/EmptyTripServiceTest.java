@@ -228,9 +228,27 @@ class EmptyTripServiceTest {
         loading(null);
         EmptyTripLink link = reconcile();
         subject.generate(link);
-        assertEquals("CONFLICT", link.getStatus());
+        assertEquals("FAILED", link.getStatus());
         assertTrue(link.getWarning().contains("heure minimale"));
         verifyNoInteractions(routing, transports);
+    }
+
+    @Test
+    void businessFailureIsReconsideredOnTheNextReconciliationWithoutRetryingTechnicalFailures() {
+        loading(null);
+        EmptyTripLink link = reconcile();
+        subject.generate(link);
+        assertEquals("FAILED", link.getStatus());
+        subject.reconcile();
+        assertEquals("PENDING", link.getStatus());
+        subject.generate(link);
+        assertEquals("FAILED", link.getStatus());
+        link.setLastError("GPS indisponible");
+        link.setAttempts(6);
+        subject.reconcile();
+        assertEquals("FAILED", link.getStatus());
+        assertEquals(6, link.getAttempts());
+        assertNotNull(link.getWarning());
     }
 
     @ParameterizedTest
@@ -268,7 +286,7 @@ class EmptyTripServiceTest {
         EmptyTripLink link = reconcile();
         previous.setTractorId(9L);
         subject.generate(link);
-        assertEquals("CONFLICT", link.getStatus());
+        assertEquals("FAILED", link.getStatus());
         verifyNoInteractions(routing, transports);
     }
 
@@ -300,7 +318,7 @@ class EmptyTripServiceTest {
         all.add(manual);
         EmptyTripLink link = reconcile();
         subject.generate(link);
-        assertEquals("CONFLICT", link.getStatus());
+        assertEquals("FAILED", link.getStatus());
         assertTrue(link.getWarning().contains("existe déjà"));
         verifyNoInteractions(routing, transports);
     }
@@ -314,7 +332,7 @@ class EmptyTripServiceTest {
         next.setTractorId(9L);
         subject.reconcile();
         if (enriched) {
-            assertEquals("CONFLICT", link.getStatus());
+            assertEquals("FAILED", link.getStatus());
             assertEquals(1, stored.size());
             verify(transports, never()).delete(anyLong());
         } else {
@@ -330,7 +348,7 @@ class EmptyTripServiceTest {
         when(events.existsByRouteIdIn(List.of(3L))).thenReturn(true);
         all.remove(previous);
         subject.reconcile();
-        assertEquals("CONFLICT", link.getStatus());
+        assertEquals("FAILED", link.getStatus());
         assertTrue(link.getWarning().contains("obsolète"));
         verify(transports, never()).delete(anyLong());
     }
@@ -342,7 +360,7 @@ class EmptyTripServiceTest {
         previous.setDestinationLat(46);
         subject.reconcile();
         subject.generate(link);
-        assertEquals("CONFLICT", link.getStatus());
+        assertEquals("FAILED", link.getStatus());
         verifyNoInteractions(routing, transports);
     }
 
@@ -354,7 +372,7 @@ class EmptyTripServiceTest {
         gps.setDuration(86400);
         EmptyTripLink link = reconcile();
         subject.generate(link);
-        assertEquals("CONFLICT", link.getStatus());
+        assertEquals("FAILED", link.getStatus());
         assertTrue(link.getWarning().contains("plusieurs journées"));
         verifyNoInteractions(transports);
     }

@@ -15,7 +15,7 @@ CREATE TABLE IF NOT EXISTS empty_trip_link (
     generated_service_id bigint UNIQUE REFERENCES service(id) ON DELETE SET NULL,
     input_signature text NOT NULL,
     status varchar(255) NOT NULL DEFAULT 'PENDING'
-        CHECK (status IN ('PENDING', 'DONE', 'FAILED', 'CONFLICT')),
+        CHECK (status IN ('PENDING', 'DONE', 'FAILED')),
     attempts integer NOT NULL DEFAULT 0 CHECK (attempts >= 0),
     next_attempt timestamptz NOT NULL DEFAULT current_timestamp,
     warning text,
