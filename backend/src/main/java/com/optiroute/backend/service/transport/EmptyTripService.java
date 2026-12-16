@@ -271,7 +271,11 @@ public class EmptyTripService {
         }
 
         TransportRequest request(OffsetDateTime time, RouteTimeMode mode) {
-            return new TransportRequest("Liaison à vide", next.getDriverId(), next.getTractorId(), next.getSemiTrailerId(),
+            return request(time, mode, previous.getDestinationName() + " - " + next.getOriginName());
+        }
+
+        private TransportRequest request(OffsetDateTime time, RouteTimeMode mode, String name) {
+            return new TransportRequest(name, next.getDriverId(), next.getTractorId(), next.getSemiTrailerId(),
                 null, true, null, "MANUAL", time, mode,
                 previous.getDestinationName(), previous.getDestinationAddress(), previous.getDestinationLat(), previous.getDestinationLng(),
                 next.getOriginName(), next.getOriginAddress(), next.getOriginLat(), next.getOriginLng(), BigDecimal.ZERO,
@@ -279,7 +283,8 @@ public class EmptyTripService {
         }
 
         String signature() {
-            return request(target, RouteTimeMode.ARRIVAL).toString() + "|" + available.toInstant();
+            // Preserve persisted signatures when changing only the generated service's display name.
+            return request(target, RouteTimeMode.ARRIVAL, "Liaison à vide").toString() + "|" + available.toInstant();
         }
     }
 }

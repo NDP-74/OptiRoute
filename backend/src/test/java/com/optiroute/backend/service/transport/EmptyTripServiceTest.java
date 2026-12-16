@@ -55,9 +55,11 @@ class EmptyTripServiceTest {
     void setUp() {
         previous = loaded(1, 11, "09:00", "10:00");
         previous.setDestinationLat(44); previous.setDestinationLng(4);
+        previous.setDestinationName("Verfeuil"); previous.setDestinationAddress("Rue A");
         previous.getService().setUnloadingDurationMinutes(45);
         next = loaded(2, 12, "12:45", "14:00");
         next.setOriginLat(45); next.setOriginLng(5);
+        next.setOriginName("Sorgues"); next.setOriginAddress("Rue B");
         next.getService().setExternalSource("DASHDOC");
         next.getService().setExternalId("dashdoc");
         next.setSegmentUid("next");
@@ -96,6 +98,7 @@ class EmptyTripServiceTest {
         verify(transports).create(capture.capture(), same(gps));
         TransportRequest request = capture.getValue();
         assertTrue(request.emptyTrip());
+        assertEquals("Verfeuil - Sorgues", request.name());
         assertEquals(RouteTimeMode.DEPARTURE, request.timeMode());
         assertEquals(time("11:00"), request.routeTime());
         assertEquals(previous.getDestinationLat(), request.originLat());
@@ -177,9 +180,38 @@ class EmptyTripServiceTest {
         subject.generate(link);
         var capture = ArgumentCaptor.forClass(TransportRequest.class);
         verify(transports).updateWithoutRouting(eq(100L), capture.capture());
+        assertEquals("Verfeuil - Sorgues", capture.getValue().name());
         assertEquals(time("12:00"), capture.getValue().routeTime());
         verifyNoInteractions(routing);
         verify(transports, never()).create(any(), any(RouteDto.class));
+    }
+
+    @Test
+    void changingLocationNamesUpdatesTheEmptyTripNameWithoutRecalculatingGps() {
+        EmptyTripLink link = reconcile();
+        generated(link);
+        previous.setDestinationName("Avignon");
+        next.setOriginName("Orange");
+        subject.reconcile();
+        assertEquals("PENDING", link.getStatus());
+        subject.generate(link);
+        var capture = ArgumentCaptor.forClass(TransportRequest.class);
+        verify(transports).updateWithoutRouting(eq(100L), capture.capture());
+        assertEquals("Avignon - Orange", capture.getValue().name());
+        verifyNoInteractions(routing);
+    }
+
+    @Test
+    void namingChangeDoesNotRetryAnUnchangedExistingFailure() {
+        EmptyTripLink link = reconcile();
+        assertTrue(link.getInputSignature().contains("name=Liaison à vide"));
+        link.setStatus("FAILED");
+        link.setAttempts(6);
+        link.setLastError("GPS indisponible");
+        subject.reconcile();
+        assertEquals("FAILED", link.getStatus());
+        assertEquals(6, link.getAttempts());
+        verifyNoInteractions(routing, transports);
     }
 
     @Test
