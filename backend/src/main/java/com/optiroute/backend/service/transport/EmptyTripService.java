@@ -61,6 +61,7 @@ public class EmptyTripService {
                 if (previous.getService().getId().equals(next.getService().getId())
                         || previous.getTractorId() == null || !previous.getTractorId().equals(next.getTractorId())
                         || !sameDay(previous.getArrivalStart(), next.getDepartureStart())
+                        || previous.getArrivalStart().isAfter(next.getDepartureStart())
                         || all.stream().anyMatch(route -> sameSegment(route, previous) && route.getDepartureStart() != null
                             && route.getDepartureStart().isAfter(previous.getDepartureStart()))
                         || all.stream().anyMatch(route -> sameSegment(route, next) && route.getDepartureStart() != null
@@ -112,6 +113,10 @@ public class EmptyTripService {
                 || !previous.getTractorId().equals(next.getTractorId()) || previous.getArrivalStart() == null
                 || next.getDepartureStart() == null || !sameDay(previous.getArrivalStart(), next.getDepartureStart())) {
             conflict(link, "La liaison ne relie plus deux trajets en charge du même conducteur et tracteur sur la même journée.");
+            return;
+        }
+        if (previous.getArrivalStart().isAfter(next.getDepartureStart())) {
+            conflict(link, "Liaison à vide non générée : les trajets en charge se chevauchent.");
             return;
         }
         Connection connection = connection(previous, next, new HashMap<>());

@@ -370,6 +370,56 @@ class EmptyTripServiceTest {
     }
 
     @Test
+    void overlappingLoadedTripsDoNotCreateALink() {
+        next.setDepartureStart(time("09:59"));
+
+        subject.reconcile();
+
+        assertTrue(stored.isEmpty());
+        verifyNoInteractions(routing, transports);
+    }
+
+    @Test
+    void loadedTripsTouchingAtTheBoundaryRemainEligible() {
+        next.setDepartureStart(time("10:00"));
+
+        reconcile();
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void overlappingTripsRetireExistingEmptyTripUnlessEnriched(boolean enriched) {
+        EmptyTripLink link = reconcile();
+        Route empty = generated(link);
+        if (enriched) empty.setWaypoints(List.of(new Position(45, 4)));
+        next.setDepartureStart(time("09:59"));
+
+        subject.reconcile();
+
+        if (enriched) {
+            assertEquals("FAILED", link.getStatus());
+            assertTrue(link.getWarning().contains("obsolète"));
+            verify(transports, never()).delete(anyLong());
+        } else {
+            assertTrue(stored.isEmpty());
+            verify(transports).delete(100L);
+        }
+        verifyNoInteractions(routing);
+    }
+
+    @Test
+    void overlapIntroducedAfterReconciliationPreventsGeneration() {
+        EmptyTripLink link = reconcile();
+        next.setDepartureStart(time("09:59"));
+
+        subject.generate(link);
+
+        assertEquals("FAILED", link.getStatus());
+        assertTrue(link.getWarning().contains("chevauchent"));
+        verifyNoInteractions(routing, transports);
+    }
+
+    @Test
     void equalizedEndpointsRemoveTheNowUnnecessaryAutomaticTrip() {
         EmptyTripLink link = reconcile();
         generated(link);
