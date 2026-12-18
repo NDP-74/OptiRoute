@@ -35,6 +35,8 @@ class DashdocTransportMapperTest {
         origin.put("category", "loading");
         origin.put("real_start", "2026-11-20T09:39:00+01:00");
         origin.put("real_end", "2026-11-20T10:31:00+01:00");
+        origin.putArray("slots").addObject()
+            .put("start", "2026-11-20T09:30:00+01:00").put("end", "2026-11-20T11:00:00+01:00");
         ((ObjectNode) first.path("destination")).putArray("slots").addObject()
             .put("start", "2026-11-20T12:00:00+01:00").put("end", "2026-11-20T15:00:00+01:00");
         ObjectNode second = first.deepCopy();
@@ -57,6 +59,9 @@ class DashdocTransportMapperTest {
 
         assertEquals(2, segments.size());
         assertEquals(OffsetDateTime.parse("2026-11-20T09:39:00+01:00"), segments.getFirst().loadingStart());
+        var timing = mapper.segmentTimings(transport).getFirst();
+        assertEquals(OffsetDateTime.parse("2026-11-20T09:39:00+01:00"), timing.loadingStart());
+        assertEquals(OffsetDateTime.parse("2026-11-20T11:00:00+01:00"), timing.loadingEnd());
         assertNull(segments.getLast().loadingStart());
         assertEquals(8L, segments.getLast().request().driverId());
         assertEquals(10L, segments.getLast().request().tractorId());

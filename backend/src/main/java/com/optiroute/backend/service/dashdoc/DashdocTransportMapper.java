@@ -29,7 +29,7 @@ public class DashdocTransportMapper {
 
     public record Segment(String uid, int order, TransportRequest request, OffsetDateTime loadingStart) {}
     public record SegmentTiming(String uid, int order, OffsetDateTime reference, RouteTimeMode mode,
-            OffsetDateTime loadingStart, OffsetDateTime arrivalEnd) {}
+            OffsetDateTime loadingStart, OffsetDateTime loadingEnd, OffsetDateTime arrivalEnd) {}
 
     public static class IgnoredException extends DashdocTransportMappingException {
         IgnoredException(String message) { super(message); }
@@ -108,6 +108,7 @@ public class DashdocTransportMapper {
         List<TimeWindow> starts = new ArrayList<>();
         List<TimeWindow> ends = new ArrayList<>();
         List<OffsetDateTime> loadingStarts = new ArrayList<>();
+        List<OffsetDateTime> loadingEnds = new ArrayList<>();
         List<OffsetDateTime> departures = new ArrayList<>();
         List<String> ids = new ArrayList<>();
         for (JsonNode node : sorted) {
@@ -128,6 +129,7 @@ public class DashdocTransportMapper {
             OffsetDateTime departure = realStart != null ? realStart : start == null ? null : start.start();
             departures.add(departure);
             loadingStarts.add(loading ? departure : null);
+            loadingEnds.add(loading && start != null ? start.end() : null);
         }
         List<SegmentTiming> result = new ArrayList<>();
         for (int i = 0; i < sorted.size(); i++) {
@@ -154,7 +156,7 @@ public class DashdocTransportMapper {
                 }
                 throw new MissingDateException("Aucune date de référence pour le segment Dashdoc " + ids.get(i));
             }
-            result.add(new SegmentTiming(ids.get(i), i, reference, mode, loadingStarts.get(i),
+            result.add(new SegmentTiming(ids.get(i), i, reference, mode, loadingStarts.get(i), loadingEnds.get(i),
                 end == null ? null : end.end()));
         }
         return result;

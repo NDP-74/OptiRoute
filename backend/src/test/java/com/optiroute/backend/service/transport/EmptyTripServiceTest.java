@@ -163,6 +163,40 @@ class EmptyTripServiceTest {
     }
 
     @Test
+    void arrivingAfterLoadingStartButWithinTheWindowDoesNotWarn() {
+        previous.setArrivalStart(time("11:00"));
+        loading(time("12:00"), time("13:00"));
+        EmptyTripLink link = reconcile();
+
+        subject.generate(link);
+
+        assertNull(link.getWarning());
+    }
+
+    @Test
+    void arrivingAfterTheLoadingWindowWarns() {
+        previous.setArrivalStart(time("11:00"));
+        loading(time("12:00"), time("12:30"));
+        EmptyTripLink link = reconcile();
+
+        subject.generate(link);
+
+        assertNotNull(link.getWarning());
+        assertTrue(link.getWarning().contains("heure limite de chargement"));
+    }
+
+    @Test
+    void arrivingExactlyAtTheLoadingWindowEndDoesNotWarn() {
+        previous.setArrivalStart(time("11:15"));
+        loading(time("12:00"), time("13:00"));
+        EmptyTripLink link = reconcile();
+
+        subject.generate(link);
+
+        assertNull(link.getWarning());
+    }
+
+    @Test
     void exactAvailabilityBoundaryIsNotLate() {
         previous.setArrivalStart(time("10:15"));
         EmptyTripLink link = reconcile();
@@ -251,6 +285,19 @@ class EmptyTripServiceTest {
         assertEquals(6, link.getAttempts());
         loading(time("13:00"));
         subject.reconcile();
+        assertEquals("PENDING", link.getStatus());
+        assertEquals(0, link.getAttempts());
+    }
+
+    @Test
+    void loadingWindowEndChangesRequeueTheExistingLink() {
+        EmptyTripLink link = reconcile();
+        link.setStatus("DONE");
+        link.setAttempts(1);
+        loading(time("12:00"), time("13:00"));
+
+        subject.reconcile();
+
         assertEquals("PENDING", link.getStatus());
         assertEquals(0, link.getAttempts());
     }
@@ -440,8 +487,12 @@ class EmptyTripServiceTest {
     }
 
     private void loading(OffsetDateTime target) {
+        loading(target, null);
+    }
+
+    private void loading(OffsetDateTime target, OffsetDateTime end) {
         when(snapshots.latest("dashdoc")).thenReturn(Map.of("next",
-            new SegmentTiming("next", 0, time("14:00"), RouteTimeMode.ARRIVAL, target, null)));
+            new SegmentTiming("next", 0, time("14:00"), RouteTimeMode.ARRIVAL, target, end, null)));
     }
 
     private Route loaded(long id, long serviceId, String start, String end) {

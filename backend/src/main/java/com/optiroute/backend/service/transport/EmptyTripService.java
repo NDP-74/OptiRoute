@@ -177,24 +177,27 @@ public class EmptyTripService {
         link.setGeneratedServiceId(saved.getId());
         link.setStatus("DONE");
         link.setLastError(null);
-        link.setWarning(arrival.isAfter(connection.target())
-            ? "Arrivée à vide après l'heure minimale de chargement : départ décalé après le déchargement précédent." : null);
+        link.setWarning(arrival.isAfter(connection.deadline())
+            ? "Arrivée à vide après l'heure limite de chargement : départ décalé après le déchargement précédent." : null);
         links.save(link);
     }
 
     private Connection connection(Route previous, Route next, Map<Long, Map<String, SegmentTiming>> timings) {
         var service = next.getService();
         OffsetDateTime target;
+        OffsetDateTime deadline;
         if ("DASHDOC".equalsIgnoreCase(service.getExternalSource()) && next.getSegmentUid() != null) {
             Map<String, SegmentTiming> snapshot = timings.computeIfAbsent(service.getId(), id -> snapshots.latest(service.getExternalId()));
             SegmentTiming timing = snapshot.get(next.getSegmentUid());
             target = timing == null ? null : timing.loadingStart();
+            deadline = timing == null || timing.loadingEnd() == null ? target : timing.loadingEnd();
         } else {
             target = service.getDepartureStart();
+            deadline = service.getDepartureEnd() == null ? target : service.getDepartureEnd();
         }
         int unloading = previous.getService().getUnloadingDurationMinutes() == null ? 0
             : previous.getService().getUnloadingDurationMinutes();
-        return new Connection(previous, next, previous.getArrivalStart().plusMinutes(unloading), target);
+        return new Connection(previous, next, previous.getArrivalStart().plusMinutes(unloading), target, deadline);
     }
 
     private void retire(EmptyTripLink link, String reason) {
@@ -260,7 +263,8 @@ public class EmptyTripService {
         return route.getService().getId() + ":" + uid.length() + ":" + uid;
     }
 
-    private record Connection(Route previous, Route next, OffsetDateTime available, OffsetDateTime target) {
+    private record Connection(Route previous, Route next, OffsetDateTime available, OffsetDateTime target,
+            OffsetDateTime deadline) {
         String key() {
             return segmentKey(previous) + "|" + segmentKey(next);
         }
@@ -284,7 +288,8 @@ public class EmptyTripService {
 
         String signature() {
             // Preserve persisted signatures when changing only the generated service's display name.
-            return request(target, RouteTimeMode.ARRIVAL, "Liaison à vide").toString() + "|" + available.toInstant();
+            return request(target, RouteTimeMode.ARRIVAL, "Liaison à vide").toString() + "|" + available.toInstant()
+                + "|" + (deadline == null ? "" : deadline.toInstant());
         }
     }
 }

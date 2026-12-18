@@ -256,7 +256,7 @@ class ServiceRouteServiceTest {
         first.setDepartureStart(target.minusHours(5)); first.setArrivalStart(target.plusMinutes(5));
         Route last = new Route(); last.setId(2L); last.setSegmentUid("a");
         last.setDepartureStart(target.plusMinutes(10)); last.setArrivalStart(target.plusMinutes(30));
-        var timing = new DashdocTransportMapper.SegmentTiming("a", 0, target, RouteTimeMode.ARRIVAL, null, target);
+        var timing = new DashdocTransportMapper.SegmentTiming("a", 0, target, RouteTimeMode.ARRIVAL, null, null, target);
         var defaults = PlanningSettingsTestSupport.defaultSettings().current();
         assertTrue(DashdocRouteWarnings.forRoute(first, List.of(first, last), Map.of("a", timing), defaults).isEmpty());
         assertEquals(List.of("Arrivée après la fin du créneau de livraison."),
@@ -279,7 +279,8 @@ class ServiceRouteServiceTest {
 
     private static DashdocTransportMapper.SegmentTiming timing(DashdocTransportMapper.Segment segment) {
         return new DashdocTransportMapper.SegmentTiming(segment.uid(), segment.order(), segment.request().routeTime(),
-            segment.request().timeMode(), segment.loadingStart(), segment.request().serviceTiming().arrivalEnd());
+            segment.request().timeMode(), segment.loadingStart(), segment.request().serviceTiming().departureEnd(),
+            segment.request().serviceTiming().arrivalEnd());
     }
 
     @Test
