@@ -231,8 +231,9 @@ public class EmptyTripService {
         Map<Long, List<String>> result = new HashMap<>();
         for (Route route : visible) {
             for (EmptyTripLink link : anomalies) {
-                if (Objects.equals(route.getId(), link.getPreviousRouteId()) || Objects.equals(route.getId(), link.getNextRouteId())
-                        || Objects.equals(route.getService().getId(), link.getGeneratedServiceId())) {
+                if (Objects.equals(route.getService().getId(), link.getGeneratedServiceId())
+                        || (link.getGeneratedServiceId() == null && (Objects.equals(route.getId(), link.getPreviousRouteId())
+                            || Objects.equals(route.getId(), link.getNextRouteId())))) {
                     List<String> warnings = result.computeIfAbsent(route.getId(), ignored -> new ArrayList<>());
                     if (link.getWarning() != null) warnings.add(link.getWarning());
                     if (link.getLastError() != null) warnings.add("Liaison à vide " + link.getStatus() + " : " + link.getLastError());

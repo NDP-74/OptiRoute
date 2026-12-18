@@ -457,16 +457,28 @@ class EmptyTripServiceTest {
     }
 
     @Test
-    void warningsReachBothLoadedRoutesAndTheEmptyTrip() {
+    void warningsAppearOnlyOnTheGeneratedEmptyTrip() {
         EmptyTripLink link = reconcile();
         Route empty = generated(link);
         link.setWarning("Retard"); link.setLastError("GPS indisponible");
         when(links.findWarnings(anyList(), anyList())).thenReturn(List.of(link));
         var result = subject.warningsFor(all);
-        assertEquals(result.get(previous.getId()), result.get(next.getId()));
-        assertEquals(result.get(next.getId()), result.get(empty.getId()));
+        assertFalse(result.containsKey(previous.getId()));
+        assertFalse(result.containsKey(next.getId()));
         assertTrue(result.get(empty.getId()).contains("Retard"));
         assertTrue(result.get(empty.getId()).stream().anyMatch(text -> text.contains("GPS indisponible")));
+    }
+
+    @Test
+    void warningsRemainOnLoadedRoutesWhenNoEmptyTripWasGenerated() {
+        EmptyTripLink link = reconcile();
+        link.setWarning("Liaison non générée");
+        when(links.findWarnings(anyList(), anyList())).thenReturn(List.of(link));
+
+        var result = subject.warningsFor(all);
+
+        assertEquals(List.of("Liaison non générée"), result.get(previous.getId()));
+        assertEquals(List.of("Liaison non générée"), result.get(next.getId()));
     }
 
     private EmptyTripLink reconcile() {
