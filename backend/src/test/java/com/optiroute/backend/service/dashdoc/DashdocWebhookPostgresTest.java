@@ -104,7 +104,7 @@ class DashdocWebhookPostgresTest {
         long stale = first + 2;
         try {
             when(services.findAllByExternalSourceAndExternalId("DASHDOC", uid)).thenReturn(List.of());
-            when(mapper.mapSegments(any(), anyList(), anyList(), anyList(), eq(45), eq(45)))
+            when(mapper.mapSegments(any(), anyList(), anyList(), anyList(), eq(30), eq(30)))
                 .thenThrow(new DashdocTransportMappingException("Conducteur introuvable"));
             String assigned = """
                 {"type":"transport.updated","webhook_event_pk":%d,

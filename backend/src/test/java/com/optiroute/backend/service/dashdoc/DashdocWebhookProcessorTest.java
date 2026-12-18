@@ -9,6 +9,8 @@ import java.util.List;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.transaction.support.TransactionCallback;
@@ -49,17 +51,33 @@ class DashdocWebhookProcessorTest {
         job("transport.updated");
         when(services.findAllByExternalSourceAndExternalId("DASHDOC", "uid")).thenReturn(List.of());
         var segment = mock(DashdocTransportMapper.Segment.class);
-        when(mapper.mapSegments(any(), anyList(), anyList(), anyList(), eq(45), eq(45))).thenReturn(List.of(segment));
+        when(mapper.mapSegments(any(), anyList(), anyList(), anyList(), eq(30), eq(30))).thenReturn(List.of(segment));
         processor.processNext();
         verify(facade).synchronizeDashdoc(null, List.of(segment), java.util.Map.of());
         verify(jdbc).update(contains("status = 'DONE'"), eq(42L));
         verify(jdbc).update(contains("update empty_trip_refresh set requested = true"));
     }
 
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void existingServicePreservesDefinedDurationsAndDefaultsMissingOnes(boolean loadingMissing) throws Exception {
+        job("transport.updated");
+        Service service = new Service();
+        service.setLoadingDurationMinutes(loadingMissing ? null : 0);
+        service.setUnloadingDurationMinutes(loadingMissing ? 75 : null);
+        when(services.findAllByExternalSourceAndExternalId("DASHDOC", "uid")).thenReturn(List.of(service));
+
+        processor.processNext();
+
+        verify(mapper).mapSegments(any(), anyList(), anyList(), anyList(),
+            eq(loadingMissing ? 30 : 0), eq(loadingMissing ? 75 : 30));
+        verify(facade).synchronizeDashdoc(eq(service), anyList(), anyMap());
+    }
+
     @Test
     void absentAssignmentIsIgnoredWithoutUpdatingService() throws Exception {
         job("transport.updated");
-        when(mapper.mapSegments(any(), anyList(), anyList(), anyList(), eq(45), eq(45)))
+        when(mapper.mapSegments(any(), anyList(), anyList(), anyList(), eq(30), eq(30)))
             .thenThrow(new DashdocTransportMapper.IgnoredException("Affectation absente"));
         processor.processNext();
         verify(jdbc).update(contains("status = 'IGNORED'"), eq("Affectation absente"), eq(42L));
@@ -70,7 +88,7 @@ class DashdocWebhookProcessorTest {
     @Test
     void missingDateFailsImmediatelyAndOtherErrorsAreRetried() throws Exception {
         job("transport.updated");
-        when(mapper.mapSegments(any(), anyList(), anyList(), anyList(), eq(45), eq(45)))
+        when(mapper.mapSegments(any(), anyList(), anyList(), anyList(), eq(30), eq(30)))
             .thenThrow(new DashdocTransportMapper.MissingDateException("Date absente"))
             .thenThrow(new IllegalStateException("Routage indisponible"));
         processor.processNext();

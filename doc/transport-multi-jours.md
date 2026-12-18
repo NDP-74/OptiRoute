@@ -15,7 +15,7 @@ Les paramètres sont stockés dans l'unique ligne de `planning_settings`. Appliq
 - Les champs entité `startDate` / `endDate` sont supprimés. Les bornes minimales départ/arrivée réutilisent les colonnes physiques existantes `start_date` / `end_date` pour préserver les données, et les dates calculées remplacent `plannedStart` / `plannedEnd` dans les contrats API et le planning.
 - `Route.waypoints` est une colonne PostgreSQL `jsonb` contenant la liste ordonnée des positions utilisateur (`lat`, `lng`, `name`, `address`), sans les points liés aux événements.
 - Les requêtes de création/modification acceptent `waypoints` et un objet `serviceTiming` regroupant les durées et fenêtres sources du service. Elles n'acceptent pas de bornes de route ; celles-ci sont calculées côté serveur et retournées dans les réponses. Les champs `externalId` et `externalSource` permettent de distinguer une création manuelle d'une source Dashdoc.
-- Les durées et fenêtres sont optionnelles ; les durées négatives et les fenêtres inversées sont refusées. Aucune valeur de 45 minutes n'est imposée à une saisie manuelle : cette initialisation reste à câbler avec le futur import Dashdoc.
+- Les durées et fenêtres sont optionnelles ; les durées négatives et les fenêtres inversées sont refusées. Aucune durée par défaut n'est imposée à une saisie manuelle ; les imports Dashdoc utilisent 30 minutes par défaut.
 - Le formulaire permet la saisie manuelle des lieux, points de passage et horaires. Les fenêtres sources ne sont pas renseignées et sont effacées sur une modification du service. Les bornes calculées de route ne sont jamais saisies. Les points utilisateur sont restaurés à la réouverture et conservés lors d'un recalcul lié aux événements ; les points d'événements sont ajoutés après les points utilisateur dans l'ordre des événements.
 - En modification, l'itinéraire enregistré reste disponible et la variante manquante est recherchée avec un seul appel au fournisseur (`onlyMode` sur `POST /api/routes/calculate`). Une fois les deux variantes disponibles, le bouton de recherche disparaît jusqu'à une modification des extrémités, des étapes géolocalisées ou du statut à vide/en charge. Une étape vide est ignorée. Après une telle modification, chaque variante est recherchée séparément ; l'enregistrement d'une nouvelle variante peut nécessiter des appels supplémentaires pour planifier les coupures multijours.
 - L'ajout ou la suppression provisoire d'un événement géolocalisé déclenche automatiquement la recherche de la variante sélectionnée ; l'autre reste disponible à la demande. Les événements sans position ne déclenchent pas de calcul.
@@ -122,10 +122,10 @@ Deux nouveaux champs distincts doivent être conservés **sur le service, et non
 
 | Donnée | Saisie manuelle | Valeur par défaut lors d'un import Dashdoc |
 |---|---|---|
-| Durée de chargement | Renseignée manuellement pour le service | 45 minutes |
-| Durée de déchargement | Renseignée manuellement pour le service | 45 minutes |
+| Durée de chargement | Renseignée manuellement pour le service | 30 minutes |
+| Durée de déchargement | Renseignée manuellement pour le service | 30 minutes |
 
-Les valeurs de 45 minutes sont des valeurs initiales d'import, pas des constantes imposées à tous les services. Une synchronisation ne doit pas écraser une durée ajustée manuellement par une valeur par défaut.
+Les valeurs de 30 minutes sont des valeurs initiales d'import, pas des constantes imposées à tous les services. Une synchronisation conserve toute durée déjà enregistrée.
 
 Ces durées interviennent dans l'enchaînement des opérations et la vérification des horaires : le véhicule ne peut repartir d'un point logistique qu'après la fin de l'opération et de l'éventuelle attente.
 
@@ -447,7 +447,7 @@ L'évolution complète couvre les sujets suivants ; la section « Première éta
 9. La synchronisation sans doublons.
 10. La persistance et l'affichage des quatre bornes horaires de chaque trajet.
 11. L'utilisation du départ minimal pour le calcul initial en simulation/import, puis des horaires effectivement retenus pour chaque portion.
-12. La saisie des durées de chargement/déchargement sur le service et leur initialisation à 45 minutes chacune lors des imports Dashdoc.
+12. La saisie des durées de chargement/déchargement sur le service et leur initialisation à 30 minutes chacune lors des imports Dashdoc.
 13. Le découpage récursif sans limite de jours, avec estimation de position à 20 h et exception pour les retours au stationnement.
 14. La reprise visant la livraison minimale, décalable dans la fenêtre pour privilégier 05 h, reprise anticipée seulement si nécessaire, sans recompter le chargement.
 15. La saisie optionnelle des plages horaires dans l'interface.
@@ -479,7 +479,7 @@ Ces points ne doivent pas être transformés en hypothèses implicites dans le c
 - Le calcul initial en simulation/import utilise le départ minimal source ; les portions sont recalculées selon leurs horaires effectifs et les échéances retenues.
 - Les temps de pause ne sont pas ajoutés au calcul des horaires ou à l'estimation de progression à 20 h.
 - Les durées de chargement/déchargement sont stockées sur le service et saisissables manuellement.
-- Un import Dashdoc initialise ces durées à 45 minutes chacune ; une synchronisation préserve les ajustements manuels.
+- Un import Dashdoc initialise ces durées à 30 minutes chacune ; une synchronisation préserve les durées déjà enregistrées.
 - Les durées de manutention s'appliquent aux opérations réelles et ne sont pas dupliquées lors d'un découpage nocturne.
 - La destination du premier trajet correspond à l'origine du second.
 - Pour un `REGIONAL` livré le lendemain, deux trajets passent obligatoirement par le stationnement, même si le direct tient le premier jour. Le second vise `arrivalStart`, ou une arrivée plus tardive dans la fenêtre afin de repartir à partir de 05 h. Le déchargement se déroule après l'arrivée et avant la prochaine mission.

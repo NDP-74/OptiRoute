@@ -105,9 +105,9 @@ Le service conserve :
 - `loadingDurationMinutes` ;
 - `unloadingDurationMinutes`.
 
-Valeur initiale prévue pour les imports Dashdoc : **45 minutes pour le chargement et 45 minutes pour le déchargement**.
+Valeur initiale pour les imports Dashdoc : **30 minutes pour le chargement et 30 minutes pour le déchargement**.
 
-Ces champs sont renseignables manuellement dans OptiRoute. Lors d'une mise à jour Dashdoc, préserver une durée corrigée manuellement ; appliquer 45 minutes à la création ou lorsque la durée est absente, pas pour écraser une valeur déjà personnalisée. Le modèle actuel ne porte pas encore de marqueur de provenance de ces durées : la stratégie « initialiser si null » est le minimum pour éviter leur écrasement.
+Ces champs sont renseignables manuellement dans OptiRoute. Lors d'une mise à jour Dashdoc, conserver toute durée déjà enregistrée ; appliquer 30 minutes à la création ou lorsque la durée est absente. Les anciennes valeurs de 45 minutes ne sont donc pas modifiées automatiquement. Le modèle ne porte pas de marqueur de provenance de ces durées.
 
 Une durée s'applique à l'opération réelle de chargement ou de déchargement. Un point d'arrêt nocturne ne constitue pas un nouveau chargement/déchargement et ne duplique pas la durée. Si le conducteur est déjà chargé, le chargement restant à effectuer vaut zéro.
 
@@ -408,7 +408,7 @@ Cas limites :
 - Départ calculé du deuxième trajet sur la veille : HTTP `422`, code `TRANSPORT_PLANNING_ERROR`, et aucune sauvegarde partielle.
 - Le recalcul du premier trajet exige un départ avant la fin du chargement : même erreur de planning, pas de décalage silencieux.
 - `routing.provider=ptv` pour un cas nécessitant la chronologie : HTTP `422` indiquant que HERE est requis.
-- Durée de chargement/déchargement absente : zéro pour le calcul, sans appliquer automatiquement les 45 minutes prévues pour le futur import.
+- Durée de chargement/déchargement absente : zéro pour le calcul manuel, sans appliquer automatiquement les 30 minutes de l'import Dashdoc.
 
 Le point à 20 h reste une estimation théorique sur la route, sans validation d'un stationnement réel. Le découpage répète les nuits à l'arrêt ; il n'ajoute pas les pauses réglementaires.
 
