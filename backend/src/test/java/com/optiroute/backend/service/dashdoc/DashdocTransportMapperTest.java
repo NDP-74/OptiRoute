@@ -26,7 +26,7 @@ class DashdocTransportMapperTest {
     private final JsonMapper jsonMapper = JsonMapper.builder().build();
 
     @Test
-    void mapsSegmentsIndependentlyAndUsesSiteSlotsAndRealLoading() throws Exception {
+    void mapsSegmentsIndependentlyAndUsesSiteSlotsInsteadOfRealLoading() throws Exception {
         ObjectNode transport = webhookTransport();
         ObjectNode first = (ObjectNode) transport.withArray("segments").get(0);
         first.put("uid", "one");
@@ -58,15 +58,31 @@ class DashdocTransportMapperTest {
         var segments = mapper.mapSegments(transport, List.of(driver, secondDriver), List.of(tractor, secondTractor), List.of(), 45, 45);
 
         assertEquals(2, segments.size());
-        assertEquals(OffsetDateTime.parse("2026-11-20T09:39:00+01:00"), segments.getFirst().loadingStart());
+        assertEquals(OffsetDateTime.parse("2026-11-20T09:30:00+01:00"), segments.getFirst().loadingStart());
         var timing = mapper.segmentTimings(transport).getFirst();
-        assertEquals(OffsetDateTime.parse("2026-11-20T09:39:00+01:00"), timing.loadingStart());
+        assertEquals(OffsetDateTime.parse("2026-11-20T09:30:00+01:00"), timing.loadingStart());
         assertEquals(OffsetDateTime.parse("2026-11-20T11:00:00+01:00"), timing.loadingEnd());
         assertNull(segments.getLast().loadingStart());
         assertEquals(8L, segments.getLast().request().driverId());
         assertEquals(10L, segments.getLast().request().tractorId());
         assertEquals(OffsetDateTime.parse("2026-11-20T12:00:00+01:00"), segments.getFirst().request().routeTime());
         assertEquals(OffsetDateTime.parse("2026-11-20T15:00:00+01:00"), segments.getFirst().request().serviceTiming().arrivalEnd());
+    }
+
+    @Test
+    void ignoresRealLoadingWhenNoScheduledLoadingTimeExists() throws Exception {
+        ObjectNode transport = webhookTransport();
+        ObjectNode segment = (ObjectNode) transport.withArray("segments").get(0);
+        segment.remove(List.of("scheduled_start_range", "scheduled_start"));
+        ((ObjectNode) segment.path("origin")).put("category", "loading")
+            .put("real_start", "2026-11-20T09:39:00+01:00");
+
+        var request = mapWebhook(transport, List.of());
+        assertEquals(RouteTimeMode.ARRIVAL, request.timeMode());
+        assertNull(mapper.segmentTimings(transport).getFirst().loadingStart());
+
+        segment.remove(List.of("scheduled_end_range", "scheduled_end"));
+        assertThrows(DashdocTransportMapper.MissingDateException.class, () -> mapWebhook(transport, List.of()));
     }
 
     @Test

@@ -125,8 +125,7 @@ public class DashdocTransportMapper {
             ends.add(siteWindow(node.path("destination"), node.path("scheduled_end_range"),
                 text(node, "scheduled_end"), "arrivée"));
             boolean loading = "loading".equalsIgnoreCase(text(node.path("origin"), "category"));
-            OffsetDateTime realStart = loading ? optionalDate(text(node.path("origin"), "real_start"), "début réel") : null;
-            OffsetDateTime departure = realStart != null ? realStart : start == null ? null : start.start();
+            OffsetDateTime departure = start == null ? null : start.start();
             departures.add(departure);
             loadingStarts.add(loading ? departure : null);
             loadingEnds.add(loading && start != null ? start.end() : null);
