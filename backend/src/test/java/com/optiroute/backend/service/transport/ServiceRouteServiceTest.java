@@ -58,6 +58,28 @@ class ServiceRouteServiceTest {
     private final JsonMapper mapper = JsonMapper.builder().addModule(new JavaTimeModule()).build();
 
     @Test
+    void preciseUpdateReanchorsRouteAfterDateOnlySnapshot() throws Exception {
+        Service service = new Service(); service.setId(3L);
+        Route route = new Route(); route.setId(10L); route.setService(service); route.setSegmentUid("segment");
+        route.setDepartureStart(java.time.OffsetDateTime.parse("2026-12-18T09:00:00+01:00"));
+        route.setArrivalStart(java.time.OffsetDateTime.parse("2026-12-18T10:00:00+01:00"));
+        when(routes.findByServiceIdOrderByIdAsc(3L)).thenReturn(List.of(route));
+        when(services.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
+        TransportRequest request = mapper.readValue("""
+            {"driverId":1,"routeTime":"2026-12-18T12:00:00+01:00","timeMode":"ARRIVAL",
+             "serviceTiming":{"loadingDurationMinutes":45}}
+            """, TransportRequest.class);
+        var segment = new DashdocTransportMapper.Segment("segment", 0, request, null);
+        var previous = new DashdocTransportMapper.SegmentTiming("segment", 0, null, null, null, null, null);
+
+        subject.synchronizeDashdoc(service, List.of(segment), Map.of("segment", previous),
+            (ignored, mode) -> { throw new AssertionError("Unexpected GPS recalculation"); });
+
+        assertEquals(java.time.OffsetDateTime.parse("2026-12-18T11:00:00+01:00"), route.getDepartureStart());
+        assertEquals(java.time.OffsetDateTime.parse("2026-12-18T12:00:00+01:00"), route.getArrivalStart());
+    }
+
+    @Test
     void dashdocArrivalShiftsForLoadingAndTimeUpdatesReuseGps() throws Exception {
         when(services.save(any())).thenAnswer(invocation -> {
             Service service = invocation.getArgument(0);

@@ -1,0 +1,1715 @@
+{
+    "data": {
+        "uid": "01a273fc-601c-7969-8dea-b9237d58da7d",
+        "tags": [],
+        "price": null,
+        "shape": "simple",
+        "status": "loading_complete",
+        "created": "2026-12-14T09:57:29.288369Z",
+        "deleted": null,
+        "updated": "2026-12-15T06:02:26.331098Z",
+        "is_order": true,
+        "messages": [
+            {
+                "uid": "01a27547-dc05-77f7-8e29-57b5702b0b4a",
+                "site": "01a273fc-5ff8-70d8-8d12-d802b6042383",
+                "type": "document",
+                "author": {
+                    "pk": 219224,
+                    "email": "",
+                    "company": 1333184,
+                    "display_name": "Sebastien Dubois",
+                    "phone_number": "+33651719414"
+                },
+                "cmr_ids": null,
+                "created": "2026-12-14T15:59:33.462609Z",
+                "message": null,
+                "delivery": null,
+                "document": "https://media.dashdoc.eu/dashdoc-media/media/transport-messages/01a27547-dc05-77f7-8e29-57b5702b0b4a/6D32ECC5-1B9D-487C-9003-35121C4530E1.jpg",
+                "latitude": 44.575323078303,
+                "longitude": 4.743560185844064,
+                "reference": "Lavage d\u00e9p\u00f4t Mont\u00e9limar",
+                "transport": "01a273fc-601c-7969-8dea-b9237d58da7d",
+                "document_type": "washing_note",
+                "email_context": null,
+                "created_device": "2026-12-14T15:59:30.948000Z",
+                "document_title": null,
+                "sent_to_emails": [],
+                "sent_to_phones": [],
+                "site_remote_id": "",
+                "creation_method": "trucker",
+                "author_company_id": 1333184,
+                "is_attached_to_cmr": false,
+                "extracted_reference": null,
+                "readable_by_trucker": true,
+                "visible_by_everyone": true,
+                "current_email_status": null,
+                "signatory_first_name": null,
+                "readable_by_company_ids": [
+                    1311352,
+                    1326656,
+                    1328935,
+                    1329753,
+                    1333184
+                ],
+                "ml_document_identification": null
+            },
+            {
+                "uid": "01a277ea-2bf1-71ca-abaf-8bf2a6d2e45e",
+                "site": "01a273fc-5ff8-70d8-8d12-d802b6042383",
+                "type": "document",
+                "author": {
+                    "pk": 219245,
+                    "email": "",
+                    "company": 1333184,
+                    "display_name": "Fabien Ravet",
+                    "phone_number": "+33764635408"
+                },
+                "cmr_ids": null,
+                "created": "2026-12-15T04:16:05.246441Z",
+                "message": null,
+                "delivery": null,
+                "document": "https://media.dashdoc.eu/dashdoc-media/media/transport-messages/01a277ea-2bf1-71ca-abaf-8bf2a6d2e45e/a496c043-58f2-4c54-9622-1853a44805c8.jpeg",
+                "latitude": 44.5740432,
+                "longitude": 4.7441359,
+                "reference": "Lavage viel mouton montelimar",
+                "transport": "01a273fc-601c-7969-8dea-b9237d58da7d",
+                "document_type": "washing_note",
+                "email_context": null,
+                "created_device": "2026-12-15T04:15:58.789000Z",
+                "document_title": null,
+                "sent_to_emails": [],
+                "sent_to_phones": [],
+                "site_remote_id": "",
+                "creation_method": "trucker",
+                "author_company_id": 1333184,
+                "is_attached_to_cmr": false,
+                "extracted_reference": null,
+                "readable_by_trucker": true,
+                "visible_by_everyone": true,
+                "current_email_status": null,
+                "signatory_first_name": null,
+                "readable_by_company_ids": [
+                    1311352,
+                    1326656,
+                    1328935,
+                    1329753,
+                    1333184
+                ],
+                "ml_document_identification": null
+            }
+        ],
+        "segments": [
+            {
+                "uid": "01a273fc-6092-7a26-b8e5-306e33681233",
+                "origin": {
+                    "eta": null,
+                    "uid": "01a273fc-5ff8-70d8-8d12-d802b6042383",
+                    "trip": {
+                        "uid": "01a273fc-6095-78a1-8643-1a70b08faae3",
+                        "name": "",
+                        "status": "ongoing",
+                        "is_prepared": false
+                    },
+                    "slots": [
+                        {
+                            "end": "2026-12-15T05:00:00+00:00",
+                            "start": "2026-12-15T05:00:00+00:00"
+                        }
+                    ],
+                    "action": "",
+                    "address": {
+                        "pk": 179474078,
+                        "city": "VALLABRIX",
+                        "name": "CARRIERE DE BRUGAS / FULCHIRON - L A V : 06h-16h30",
+                        "radius": 500,
+                        "address": "Rue Site De Valadas",
+                        "company": {
+                            "pk": 1328935,
+                            "name": "CARRIERE DE BRUGAS / FULCHIRON - L A V : 06h-16h30",
+                            "country": "FR",
+                            "remote_id": "PL_G-BRU-VALL|",
+                            "vat_number": "",
+                            "is_verified": false,
+                            "phone_number": "",
+                            "trade_number": "",
+                            "settings_logo": null,
+                            "settings_stamp": null,
+                            "invoicing_remote_id": "",
+                            "settings_print_mode": false,
+                            "settings_contract_html": "",
+                            "settings_special_agreements": "",
+                            "settings_constrain_reference_edition": false,
+                            "settings_display_rental_worked_hours": true,
+                            "settings_transport_order_observations": "",
+                            "settings_ignore_creator_constraint_in_signature_process": false
+                        },
+                        "country": "FR",
+                        "created": "2026-12-14T09:57:10.277426Z",
+                        "is_demo": false,
+                        "latitude": 44.06122,
+                        "original": 35668456,
+                        "postcode": "30700",
+                        "is_origin": true,
+                        "longitude": 4.47844,
+                        "remote_id": "PL_G-BRU-VALL|",
+                        "created_by": 1311213,
+                        "is_carrier": false,
+                        "is_shipper": true,
+                        "instructions": "",
+                        "is_destination": true,
+                        "coords_validated": false,
+                        "administrative_area": "",
+                        "theoretical_activity_duration_in_min": null
+                    },
+                    "category": "loading",
+                    "real_end": "2026-12-15T06:02:23.387000Z",
+                    "reference": "",
+                    "remote_id": "",
+                    "real_start": "2026-12-15T05:43:04.905000Z",
+                    "eta_tracking": false,
+                    "instructions": "- (C) NETTOYAGE DETERGENT -  -  -",
+                    "is_booking_needed": false,
+                    "signature_process": "sign_on_glass",
+                    "punctuality_status": "late",
+                    "supports_exchanges": [],
+                    "loading_instructions": "- (C) NETTOYAGE DETERGENT -  -  -",
+                    "trucker_instructions": "",
+                    "manual_emission_value": null,
+                    "unloading_instructions": ""
+                },
+                "trucker": {
+                    "pk": 175628,
+                    "user": 219245,
+                    "remote_id": "",
+                    "display_name": "Fabien Ravet",
+                    "is_dedicated": false,
+                    "phone_number": "+33764635408",
+                    "phone_number_personal": "+33620153026"
+                },
+                "vehicle": {
+                    "pk": 55726654,
+                    "tags": [],
+                    "carrier": 1333184,
+                    "country": "",
+                    "created": "2026-12-14T16:00:06.784534Z",
+                    "category": "unknown",
+                    "original": 17414116,
+                    "fuel_type": null,
+                    "remote_id": "",
+                    "fleet_number": "",
+                    "is_dedicated": false,
+                    "license_plate": "GG995QD",
+                    "telematic_vehicle": null,
+                    "administrative_area": "",
+                    "tachograph_deadline": "2028-05-12T22:00:00Z",
+                    "speed_limiter_deadline": "2027-05-11T22:00:00Z",
+                    "technical_control_deadline": "2027-05-13T22:00:00Z",
+                    "used_for_qualimat_transports": false,
+                    "gross_combination_weight_in_tons": null
+                },
+                "distance": null,
+                "trailers": [
+                    {
+                        "pk": 54895300,
+                        "tags": [],
+                        "carrier": 1333184,
+                        "country": "FR",
+                        "created": "2026-12-14T16:00:06.800577Z",
+                        "original": 10587309,
+                        "remote_id": "VCB028",
+                        "fleet_number": "VCB028",
+                        "is_dedicated": false,
+                        "license_plate": "BK878WT",
+                        "administrative_area": "",
+                        "technical_control_deadline": "2027-03-25T23:00:00Z",
+                        "used_for_qualimat_transports": true
+                    }
+                ],
+                "remote_id": "",
+                "sort_order": 0,
+                "destination": {
+                    "eta": null,
+                    "uid": "01a273fc-5ff9-7c4a-9c3e-fb2846ee36b2",
+                    "trip": {
+                        "uid": "01a273fc-6095-78a1-8643-1a70b08faae3",
+                        "name": "",
+                        "status": "ongoing",
+                        "is_prepared": false
+                    },
+                    "slots": [
+                        {
+                            "end": "2026-12-15T07:00:00+00:00",
+                            "start": "2026-12-15T07:00:00+00:00"
+                        }
+                    ],
+                    "action": "",
+                    "address": {
+                        "pk": 179474079,
+                        "city": "MALATAVERNE",
+                        "name": "VPI",
+                        "radius": 500,
+                        "address": "255 CHEMIN DU RAZAS - ZI LES PLAINES",
+                        "company": {
+                            "pk": 1329753,
+                            "name": "VPI",
+                            "country": "FR",
+                            "remote_id": "PL_B-VPI-MALA|",
+                            "vat_number": "",
+                            "is_verified": false,
+                            "phone_number": "",
+                            "trade_number": "",
+                            "settings_logo": null,
+                            "settings_stamp": null,
+                            "invoicing_remote_id": "",
+                            "settings_print_mode": false,
+                            "settings_contract_html": "",
+                            "settings_special_agreements": "",
+                            "settings_constrain_reference_edition": false,
+                            "settings_display_rental_worked_hours": true,
+                            "settings_transport_order_observations": "",
+                            "settings_ignore_creator_constraint_in_signature_process": false
+                        },
+                        "country": "FR",
+                        "created": "2026-12-14T09:57:10.293029Z",
+                        "is_demo": false,
+                        "latitude": 44.4621,
+                        "original": 35671101,
+                        "postcode": "26780",
+                        "is_origin": true,
+                        "longitude": 4.75531,
+                        "remote_id": "PL_B-VPI-MALA|",
+                        "created_by": 1311213,
+                        "is_carrier": false,
+                        "is_shipper": true,
+                        "instructions": "",
+                        "is_destination": true,
+                        "coords_validated": false,
+                        "administrative_area": "",
+                        "theoretical_activity_duration_in_min": null
+                    },
+                    "category": "unloading",
+                    "real_end": null,
+                    "reference": "",
+                    "remote_id": "",
+                    "real_start": null,
+                    "eta_tracking": false,
+                    "instructions": "- MATIN",
+                    "is_booking_needed": false,
+                    "signature_process": "sign_on_glass",
+                    "punctuality_status": "untracked",
+                    "supports_exchanges": [],
+                    "loading_instructions": "",
+                    "trucker_instructions": "",
+                    "manual_emission_value": null,
+                    "unloading_instructions": "- MATIN"
+                },
+                "scheduled_end": "2026-12-15T07:00:00Z",
+                "origin_mileage": null,
+                "child_transport": null,
+                "scheduled_start": "2026-12-15T05:00:00Z",
+                "fuel_consumption": null,
+                "telematic_distance": null,
+                "destination_mileage": null,
+                "scheduled_end_range": {
+                    "end": "2026-12-15T07:00:00Z",
+                    "start": "2026-12-15T07:00:00Z"
+                },
+                "scheduled_start_range": {
+                    "end": "2026-12-15T05:00:00Z",
+                    "start": "2026-12-15T05:00:00Z"
+                }
+            }
+        ],
+        "documents": [
+            {
+                "pk": 62581105,
+                "file": "https://www.dashdoc.eu/api/v4/delivery-documents/01a2744c-e687-74e4-a2c6-f211d27f287e/",
+                "name": "Charter confirmation",
+                "category": "chc",
+                "delivery": null,
+                "cancelled": null,
+                "reference": "",
+                "file_updated_date": "2026-12-14T15:54:48.554301Z",
+                "business_privacy_scope": null
+            },
+            {
+                "pk": 62567898,
+                "file": "https://www.dashdoc.eu/api/v4/delivery-documents/01a273fc-6234-7a19-82f1-245cab4583c8/",
+                "name": "National bill of lading",
+                "category": "ldv",
+                "delivery": "01a273fc-5ffa-78fb-9908-0e3ec8c91e46",
+                "cancelled": null,
+                "reference": "51153925",
+                "file_updated_date": "2026-12-15T05:43:22.135128Z",
+                "business_privacy_scope": null,
+                "delivery_sequential_id": 51153925
+            }
+        ],
+        "remote_id": "",
+        "created_by": {
+            "pk": 1311352,
+            "name": "SATM MALATAVERNE",
+            "country": "FR",
+            "vat_number": "FR31814723441",
+            "is_verified": true,
+            "trade_number": "81472344100105",
+            "settings_logo": "https://media.dashdoc.eu/dashdoc-media/media/carriers/4c5f71d5-7133-4b8f-883c-b31875133c3a.jpeg",
+            "settings_stamp": null,
+            "settings_print_mode": false,
+            "settings_contract_html": "<p>  </p><p><strong>CONDITIONS G\u00c9N\u00c9RALES DE TRANSPORT</strong></p><p><strong><em>ART. 1 : </em></strong>Toute exp\u00e9dition implique de la part de l'Exp\u00e9diteur l'acceptation sans r\u00e9serve des pr\u00e9sentes conditions g\u00e9n\u00e9rales.</p><p><strong><em>ART. 2 :</em></strong> La responsabilit\u00e9 du Transporteur est mise en jeu par la r\u00e9ception contre r\u00e9c\u00e9piss\u00e9 de l'objet du transport.</p><p><strong><em>ART. 3 :</em></strong> Elle est d\u00e9termin\u00e9e selon les dispositions de l'article L. 133- 1 du Code de commerce. Notamment, le Transporteur n'est pas responsable des d\u00e9t\u00e9riorations survenues aux marchandises par suite de leur vice propre, ou de la force majeure (notamment gr\u00e8ve, Lock-out, inondations, temp\u00eates, perturbation des transports ou des moyens de communication,\u2026). Il n'est pas non plus responsable des d\u00e9t\u00e9riorations survenues aux marchandises suite \u00e0 un d\u00e9faut ou insuffisance d'emballage. Le Transporteur se r\u00e9serve le droit de refuser \u00e9ventuellement le transport de marchandises ou colis fragiles insuffisamment emball\u00e9s ou de toutes marchandises pr\u00e9sentant un danger quelconque (corrosives, inflammables, explosives, etc.).</p><p><strong><em>ART. 4 :</em></strong> Le Transporteur n'est tenu qu'au transport des marchandises, \u00e0 l'exclusion de soins sp\u00e9ciaux n\u00e9cessit\u00e9s par la nature des marchandises ou leur fragilit\u00e9.</p><p><strong><em>ART. 5 :</em></strong> Toutefois, de convention expresse, le Transporteur n'est responsable qu'\u00e0 concurrence de 7,60 \u20ac par kg et de 76 \u20ac par colis, sauf d\u00e9claration de valeur sup\u00e9rieure de l'Exp\u00e9diteur. Dans cette hypoth\u00e8se, le Transporteur est fond\u00e9 \u00e0 assurer le surplus et \u00e0 d\u00e9compter les d\u00e9bours qui en r\u00e9sultent en plus des frais de transport. En cas de fausse d\u00e9claration, l'Exp\u00e9diteur perd tout droit \u00e0 indemnit\u00e9.</p><p><strong><em>ART. 6 :</em></strong> L'Exp\u00e9diteur (ou le destinataire) supporte seul les cons\u00e9quences d'une absence ou d'une inexactitude de d\u00e9claration et de l'absence ou de l'insuffisance des pi\u00e8ces exig\u00e9es pour toutes marchandises tombant sous le coup d'une r\u00e9glementation administrative particuli\u00e8re, telles que Douanes, R\u00e9gie, etc. Il supporte \u00e9galement les cons\u00e9quences d'une fausse d\u00e9claration sur la nature de la marchandise ou l'absence de d\u00e9claration ayant eu pour effet de dissimuler le caract\u00e8re dangereux ou frauduleux des marchandises transport\u00e9es.</p><p><strong><em>ART. 7 :</em></strong> Conform\u00e9ment aux dispositions de l'article L. 441-6 du Code de commerce, les conditions de paiement sont fix\u00e9es \u00e0 trente jours date de facture.</p><p>En cas de r\u00e8glement anticip\u00e9, aucun escompte n'est accord\u00e9.</p><p>\u00c0 d\u00e9faut de paiement \u00e0 l'\u00e9ch\u00e9ance pr\u00e9vue, apr\u00e8s mise en demeure pr\u00e9alable par lettre recommand\u00e9e avec accus\u00e9 de r\u00e9ception, la facture sera major\u00e9e de p\u00e9nalit\u00e9s de retard : taux BCE major\u00e9 de 10 points de pourcentage.</p><p>Suivant D\u00e9cret n\u00b02012-115 du 02/10/2012, une indemnit\u00e9 forfaitaire de 40 euros pour frais de recouvrement sera factur\u00e9e au Client en cas de non-paiement \u00e0 l\u2019\u00e9ch\u00e9ance pr\u00e9vue.</p><p><strong><em>ART 8 :</em></strong> Toutes les actions auxquelles l'exp\u00e9dition conclue entre les parties peut donner lieu sont prescrites dans le d\u00e9lai d'un an \u00e0 compter de l'ex\u00e9cution de l'exp\u00e9dition.</p><p><strong><em>ART 9 :</em></strong> Toute contestation, quelque qu'en soit la cause, sera du ressort du Tribunal de Commerce du si\u00e8ge du Transporteur qui a comp\u00e9tence exclusive, m\u00eame en cas de r\u00e9f\u00e9r\u00e9, appel en garantie ou de pluralit\u00e9 de d\u00e9fendeurs et ce nonobstant toutes clauses contraires.</p>",
+            "settings_special_agreements": "",
+            "settings_constrain_reference_edition": true,
+            "settings_display_rental_worked_hours": true,
+            "settings_transport_order_observations": "",
+            "settings_ignore_creator_constraint_in_signature_process": false
+        },
+        "deliveries": [
+            {
+                "uid": "01a273fc-5ffa-78fb-9908-0e3ec8c91e46",
+                "loads": [
+                    {
+                        "uid": "01a273fc-1764-7bf5-86d9-e0330afbbf6e",
+                        "good": null,
+                        "steres": null,
+                        "volume": 0.0,
+                        "weight": 29680.0,
+                        "category": "bulk_qualimat",
+                        "good_uid": null,
+                        "quantity": null,
+                        "round_id": 0,
+                        "reference": "",
+                        "remote_id": "Q61116",
+                        "adr_un_code": "",
+                        "description": "SABLE VX 500",
+                        "identifiers": [],
+                        "idtf_number": "40417",
+                        "length_unit": "meter",
+                        "tare_weight": null,
+                        "temperature": "",
+                        "volume_unit": "m3",
+                        "weight_unit": "kilogram",
+                        "is_dangerous": false,
+                        "refrigerated": false,
+                        "handling_unit": null,
+                        "linear_meters": 0.0,
+                        "legal_mentions": "",
+                        "use_identifiers": false,
+                        "container_number": "",
+                        "temperature_unit": "celsius",
+                        "wood_volume_unit": "stere",
+                        "handling_unit_uid": null,
+                        "pallet_equivalence": null,
+                        "volume_display_unit": "L",
+                        "trucker_observations": "",
+                        "use_container_number": false,
+                        "container_seal_number": "",
+                        "dangerous_goods_category": "",
+                        "identifiers_observations": "",
+                        "complementary_information": "3142",
+                        "use_container_seal_number": false,
+                        "adr_un_description_by_language": {}
+                    }
+                ],
+                "origin": {
+                    "eta": null,
+                    "uid": "01a273fc-5ff8-70d8-8d12-d802b6042383",
+                    "trip": {
+                        "uid": "01a273fc-6095-78a1-8643-1a70b08faae3",
+                        "name": "",
+                        "status": "ongoing",
+                        "is_prepared": false
+                    },
+                    "slots": [
+                        {
+                            "end": "2026-12-15T05:00:00+00:00",
+                            "start": "2026-12-15T05:00:00+00:00"
+                        }
+                    ],
+                    "action": "",
+                    "address": {
+                        "pk": 179474078,
+                        "city": "VALLABRIX",
+                        "name": "CARRIERE DE BRUGAS / FULCHIRON - L A V : 06h-16h30",
+                        "radius": 500,
+                        "address": "Rue Site De Valadas",
+                        "company": {
+                            "pk": 1328935,
+                            "name": "CARRIERE DE BRUGAS / FULCHIRON - L A V : 06h-16h30",
+                            "country": "FR",
+                            "remote_id": "PL_G-BRU-VALL|",
+                            "vat_number": "",
+                            "is_verified": false,
+                            "phone_number": "",
+                            "trade_number": "",
+                            "settings_logo": null,
+                            "settings_stamp": null,
+                            "invoicing_remote_id": "",
+                            "settings_print_mode": false,
+                            "settings_contract_html": "",
+                            "settings_special_agreements": "",
+                            "settings_constrain_reference_edition": false,
+                            "settings_display_rental_worked_hours": true,
+                            "settings_transport_order_observations": "",
+                            "settings_ignore_creator_constraint_in_signature_process": false
+                        },
+                        "country": "FR",
+                        "created": "2026-12-14T09:57:10.277426Z",
+                        "is_demo": false,
+                        "latitude": 44.06122,
+                        "original": 35668456,
+                        "postcode": "30700",
+                        "is_origin": true,
+                        "longitude": 4.47844,
+                        "remote_id": "PL_G-BRU-VALL|",
+                        "created_by": 1311213,
+                        "is_carrier": false,
+                        "is_shipper": true,
+                        "instructions": "",
+                        "is_destination": true,
+                        "coords_validated": false,
+                        "administrative_area": "",
+                        "theoretical_activity_duration_in_min": null
+                    },
+                    "category": "loading",
+                    "real_end": "2026-12-15T06:02:23.387000Z",
+                    "reference": "",
+                    "remote_id": "",
+                    "real_start": "2026-12-15T05:43:04.905000Z",
+                    "eta_tracking": false,
+                    "instructions": "- (C) NETTOYAGE DETERGENT -  -  -",
+                    "is_booking_needed": false,
+                    "signature_process": "sign_on_glass",
+                    "punctuality_status": "late",
+                    "supports_exchanges": [],
+                    "loading_instructions": "- (C) NETTOYAGE DETERGENT -  -  -",
+                    "trucker_instructions": "",
+                    "manual_emission_value": null,
+                    "unloading_instructions": ""
+                },
+                "remote_id": "",
+                "destination": {
+                    "eta": null,
+                    "uid": "01a273fc-5ff9-7c4a-9c3e-fb2846ee36b2",
+                    "trip": {
+                        "uid": "01a273fc-6095-78a1-8643-1a70b08faae3",
+                        "name": "",
+                        "status": "ongoing",
+                        "is_prepared": false
+                    },
+                    "slots": [
+                        {
+                            "end": "2026-12-15T07:00:00+00:00",
+                            "start": "2026-12-15T07:00:00+00:00"
+                        }
+                    ],
+                    "action": "",
+                    "address": {
+                        "pk": 179474079,
+                        "city": "MALATAVERNE",
+                        "name": "VPI",
+                        "radius": 500,
+                        "address": "255 CHEMIN DU RAZAS - ZI LES PLAINES",
+                        "company": {
+                            "pk": 1329753,
+                            "name": "VPI",
+                            "country": "FR",
+                            "remote_id": "PL_B-VPI-MALA|",
+                            "vat_number": "",
+                            "is_verified": false,
+                            "phone_number": "",
+                            "trade_number": "",
+                            "settings_logo": null,
+                            "settings_stamp": null,
+                            "invoicing_remote_id": "",
+                            "settings_print_mode": false,
+                            "settings_contract_html": "",
+                            "settings_special_agreements": "",
+                            "settings_constrain_reference_edition": false,
+                            "settings_display_rental_worked_hours": true,
+                            "settings_transport_order_observations": "",
+                            "settings_ignore_creator_constraint_in_signature_process": false
+                        },
+                        "country": "FR",
+                        "created": "2026-12-14T09:57:10.293029Z",
+                        "is_demo": false,
+                        "latitude": 44.4621,
+                        "original": 35671101,
+                        "postcode": "26780",
+                        "is_origin": true,
+                        "longitude": 4.75531,
+                        "remote_id": "PL_B-VPI-MALA|",
+                        "created_by": 1311213,
+                        "is_carrier": false,
+                        "is_shipper": true,
+                        "instructions": "",
+                        "is_destination": true,
+                        "coords_validated": false,
+                        "administrative_area": "",
+                        "theoretical_activity_duration_in_min": null
+                    },
+                    "category": "unloading",
+                    "real_end": null,
+                    "reference": "",
+                    "remote_id": "",
+                    "real_start": null,
+                    "eta_tracking": false,
+                    "instructions": "- MATIN",
+                    "is_booking_needed": false,
+                    "signature_process": "sign_on_glass",
+                    "punctuality_status": "untracked",
+                    "supports_exchanges": [],
+                    "loading_instructions": "",
+                    "trucker_instructions": "",
+                    "manual_emission_value": null,
+                    "unloading_instructions": "- MATIN"
+                },
+                "tracking_id": "XXXXXX-XXXXXX",
+                "origin_loads": [
+                    {
+                        "uid": "01a273fc-1764-7bf5-86d9-e0330afbbf6e",
+                        "good": null,
+                        "steres": null,
+                        "volume": 0.0,
+                        "weight": 29680.0,
+                        "category": "bulk_qualimat",
+                        "good_uid": null,
+                        "quantity": null,
+                        "round_id": 0,
+                        "reference": "",
+                        "remote_id": "Q61116",
+                        "adr_un_code": "",
+                        "description": "SABLE VX 500",
+                        "identifiers": [],
+                        "idtf_number": "40417",
+                        "length_unit": "meter",
+                        "tare_weight": null,
+                        "temperature": "",
+                        "volume_unit": "m3",
+                        "weight_unit": "kilogram",
+                        "is_dangerous": false,
+                        "refrigerated": false,
+                        "handling_unit": null,
+                        "linear_meters": 0.0,
+                        "legal_mentions": "",
+                        "use_identifiers": false,
+                        "container_number": "",
+                        "temperature_unit": "celsius",
+                        "wood_volume_unit": "stere",
+                        "handling_unit_uid": null,
+                        "pallet_equivalence": null,
+                        "volume_display_unit": "L",
+                        "trucker_observations": "",
+                        "use_container_number": false,
+                        "container_seal_number": "",
+                        "dangerous_goods_category": "",
+                        "identifiers_observations": "",
+                        "complementary_information": "3142",
+                        "use_container_seal_number": false,
+                        "adr_un_description_by_language": {}
+                    }
+                ],
+                "planned_loads": [
+                    {
+                        "uid": "01a273fc-1764-7bf5-86d9-e0330afbbf6e",
+                        "good": null,
+                        "steres": null,
+                        "volume": 0.0,
+                        "weight": 30000.0,
+                        "category": "bulk_qualimat",
+                        "good_uid": null,
+                        "quantity": null,
+                        "reference": "",
+                        "remote_id": "Q61116",
+                        "adr_un_code": "",
+                        "description": "SABLE VX 500",
+                        "identifiers": [],
+                        "idtf_number": "40417",
+                        "length_unit": "meter",
+                        "tare_weight": null,
+                        "temperature": "",
+                        "volume_unit": "m3",
+                        "weight_unit": "kilogram",
+                        "is_dangerous": false,
+                        "refrigerated": false,
+                        "handling_unit": null,
+                        "linear_meters": 0.0,
+                        "legal_mentions": "",
+                        "use_identifiers": false,
+                        "container_number": "",
+                        "temperature_unit": "celsius",
+                        "wood_volume_unit": "stere",
+                        "handling_unit_uid": null,
+                        "pallet_equivalence": null,
+                        "volume_display_unit": "L",
+                        "trucker_observations": "",
+                        "use_container_number": false,
+                        "container_seal_number": "",
+                        "dangerous_goods_category": "",
+                        "identifiers_observations": "",
+                        "complementary_information": "",
+                        "use_container_seal_number": false,
+                        "adr_un_description_by_language": {}
+                    }
+                ],
+                "sequential_id": 51153925,
+                "multiple_rounds": false,
+                "shipper_address": {
+                    "pk": 35261882,
+                    "city": "MALATAVERNE",
+                    "name": "SATM MALATAVERNE",
+                    "radius": 500,
+                    "address": "255 chemin du Razas",
+                    "company": {
+                        "pk": 1311352,
+                        "name": "SATM MALATAVERNE",
+                        "country": "FR",
+                        "remote_id": "",
+                        "vat_number": "FR31814723441",
+                        "is_verified": true,
+                        "phone_number": "04 75 00 75 15",
+                        "trade_number": "81472344100105",
+                        "settings_logo": "https://media.dashdoc.eu/dashdoc-media/media/carriers/4c5f71d5-7133-4b8f-883c-b31875133c3a.jpeg",
+                        "settings_stamp": null,
+                        "invoicing_remote_id": "df0e5cd1-7478-44c7-b50e-4cd689d7fc3f",
+                        "settings_print_mode": false,
+                        "settings_contract_html": "<p>  </p><p><strong>CONDITIONS G\u00c9N\u00c9RALES DE TRANSPORT</strong></p><p><strong><em>ART. 1 : </em></strong>Toute exp\u00e9dition implique de la part de l'Exp\u00e9diteur l'acceptation sans r\u00e9serve des pr\u00e9sentes conditions g\u00e9n\u00e9rales.</p><p><strong><em>ART. 2 :</em></strong> La responsabilit\u00e9 du Transporteur est mise en jeu par la r\u00e9ception contre r\u00e9c\u00e9piss\u00e9 de l'objet du transport.</p><p><strong><em>ART. 3 :</em></strong> Elle est d\u00e9termin\u00e9e selon les dispositions de l'article L. 133- 1 du Code de commerce. Notamment, le Transporteur n'est pas responsable des d\u00e9t\u00e9riorations survenues aux marchandises par suite de leur vice propre, ou de la force majeure (notamment gr\u00e8ve, Lock-out, inondations, temp\u00eates, perturbation des transports ou des moyens de communication,\u2026). Il n'est pas non plus responsable des d\u00e9t\u00e9riorations survenues aux marchandises suite \u00e0 un d\u00e9faut ou insuffisance d'emballage. Le Transporteur se r\u00e9serve le droit de refuser \u00e9ventuellement le transport de marchandises ou colis fragiles insuffisamment emball\u00e9s ou de toutes marchandises pr\u00e9sentant un danger quelconque (corrosives, inflammables, explosives, etc.).</p><p><strong><em>ART. 4 :</em></strong> Le Transporteur n'est tenu qu'au transport des marchandises, \u00e0 l'exclusion de soins sp\u00e9ciaux n\u00e9cessit\u00e9s par la nature des marchandises ou leur fragilit\u00e9.</p><p><strong><em>ART. 5 :</em></strong> Toutefois, de convention expresse, le Transporteur n'est responsable qu'\u00e0 concurrence de 7,60 \u20ac par kg et de 76 \u20ac par colis, sauf d\u00e9claration de valeur sup\u00e9rieure de l'Exp\u00e9diteur. Dans cette hypoth\u00e8se, le Transporteur est fond\u00e9 \u00e0 assurer le surplus et \u00e0 d\u00e9compter les d\u00e9bours qui en r\u00e9sultent en plus des frais de transport. En cas de fausse d\u00e9claration, l'Exp\u00e9diteur perd tout droit \u00e0 indemnit\u00e9.</p><p><strong><em>ART. 6 :</em></strong> L'Exp\u00e9diteur (ou le destinataire) supporte seul les cons\u00e9quences d'une absence ou d'une inexactitude de d\u00e9claration et de l'absence ou de l'insuffisance des pi\u00e8ces exig\u00e9es pour toutes marchandises tombant sous le coup d'une r\u00e9glementation administrative particuli\u00e8re, telles que Douanes, R\u00e9gie, etc. Il supporte \u00e9galement les cons\u00e9quences d'une fausse d\u00e9claration sur la nature de la marchandise ou l'absence de d\u00e9claration ayant eu pour effet de dissimuler le caract\u00e8re dangereux ou frauduleux des marchandises transport\u00e9es.</p><p><strong><em>ART. 7 :</em></strong> Conform\u00e9ment aux dispositions de l'article L. 441-6 du Code de commerce, les conditions de paiement sont fix\u00e9es \u00e0 trente jours date de facture.</p><p>En cas de r\u00e8glement anticip\u00e9, aucun escompte n'est accord\u00e9.</p><p>\u00c0 d\u00e9faut de paiement \u00e0 l'\u00e9ch\u00e9ance pr\u00e9vue, apr\u00e8s mise en demeure pr\u00e9alable par lettre recommand\u00e9e avec accus\u00e9 de r\u00e9ception, la facture sera major\u00e9e de p\u00e9nalit\u00e9s de retard : taux BCE major\u00e9 de 10 points de pourcentage.</p><p>Suivant D\u00e9cret n\u00b02012-115 du 02/10/2012, une indemnit\u00e9 forfaitaire de 40 euros pour frais de recouvrement sera factur\u00e9e au Client en cas de non-paiement \u00e0 l\u2019\u00e9ch\u00e9ance pr\u00e9vue.</p><p><strong><em>ART 8 :</em></strong> Toutes les actions auxquelles l'exp\u00e9dition conclue entre les parties peut donner lieu sont prescrites dans le d\u00e9lai d'un an \u00e0 compter de l'ex\u00e9cution de l'exp\u00e9dition.</p><p><strong><em>ART 9 :</em></strong> Toute contestation, quelque qu'en soit la cause, sera du ressort du Tribunal de Commerce du si\u00e8ge du Transporteur qui a comp\u00e9tence exclusive, m\u00eame en cas de r\u00e9f\u00e9r\u00e9, appel en garantie ou de pluralit\u00e9 de d\u00e9fendeurs et ce nonobstant toutes clauses contraires.</p>",
+                        "settings_special_agreements": "",
+                        "settings_constrain_reference_edition": true,
+                        "settings_display_rental_worked_hours": true,
+                        "settings_transport_order_observations": "",
+                        "settings_ignore_creator_constraint_in_signature_process": false
+                    },
+                    "country": "FR",
+                    "created": "2022-04-06T14:10:23.654631Z",
+                    "is_demo": false,
+                    "latitude": 44.4627465,
+                    "original": 35261882,
+                    "postcode": "26780",
+                    "is_origin": false,
+                    "longitude": 4.7572674,
+                    "remote_id": "",
+                    "created_by": 1311352,
+                    "is_carrier": true,
+                    "is_shipper": true,
+                    "instructions": "",
+                    "is_destination": false,
+                    "coords_validated": false,
+                    "administrative_area": ""
+                },
+                "destination_loads": null,
+                "shipper_reference": "Prestation : CITERNE BASCULANTE;Activit\u00e9 : CITERNE PULVE;n\u00b0 OT : 4112218;n\u00b0 de Voyage : 3998068;;R\u00e9f. OT : MATIN",
+                "tracking_contacts": [
+                    {
+                        "uid": "01a273fc-6908-7e32-8085-2b7b1a47edd9",
+                        "role": "carrier",
+                        "contact": {
+                            "uid": "019e4f1d-4440-7446-a35e-c6d12c46ce3f",
+                            "jobs": [],
+                            "email": "exploitation@vielmouton.fr",
+                            "company": {
+                                "pk": 1333184,
+                                "name": "VIEL - MOUTON",
+                                "country": "FR",
+                                "remote_id": "AF_VIEL26MON",
+                                "vat_number": "FR21642980023",
+                                "is_verified": true,
+                                "phone_number": "+33475008450",
+                                "trade_number": "64298002300021",
+                                "settings_logo": "https://media.dashdoc.eu/dashdoc-media/media/carriers/2ce63058-267f-4b09-898b-0e5667dfea91.jpg",
+                                "settings_stamp": null,
+                                "invoicing_remote_id": "",
+                                "settings_print_mode": false,
+                                "settings_contract_html": "",
+                                "settings_special_agreements": "",
+                                "settings_constrain_reference_edition": false,
+                                "settings_display_rental_worked_hours": true,
+                                "settings_transport_order_observations": "<div><p>PORT DES EPI OBLIGATOIRE (CASQUE , LUNETTES , CHAUSSURES MONTANTES , BAUDRIERS , ECOUTEURS)</p><p>CERTIFIE MASE</p><p>CITERNE PROPRE ET EQUIPEE DE SILENCIEUX SUR PURGE EN HAUTEUR</p><p>QUALIMAT</p></div>",
+                                "settings_ignore_creator_constraint_in_signature_process": false
+                            },
+                            "created": "2026-05-22T09:56:18.625953Z",
+                            "language": "fr",
+                            "last_name": "VIEL - MOUTON",
+                            "remote_id": "",
+                            "fax_number": "",
+                            "first_name": "",
+                            "phone_number": "",
+                            "does_receive_share_emails": false,
+                            "does_receive_reminder_emails": false,
+                            "does_receive_quote_share_emails": false,
+                            "does_receive_quote_reminder_emails": false
+                        },
+                        "subscribed_to_status_updates": false
+                    }
+                ]
+            }
+        ],
+        "archived_by": [],
+        "invite_code": "G7BKBX",
+        "instructions": "Note : CITERNE BASCULANTE PROPRE ET SECHE\nCASQUE AVEC JUGULAIRE OBLIGATOIRE\nECHANTILLON PRIS A L'ARRIVEE\nCERTIFICAT DE LAVAGE A PRESENTER A LA LIVRAISON\nLES PLAGES HORAIRES INDIQUEES SONT A RESPECTER.",
+        "loading_plan": null,
+        "global_status": "ongoing",
+        "sequential_id": 46487788,
+        "created_device": null,
+        "invoice_number": null,
+        "invoiced_price": null,
+        "status_updates": [
+            {
+                "uid": "01a273fc-6094-7771-b79c-a324022eba1e",
+                "site": null,
+                "author": {
+                    "pk": 216083,
+                    "email": "",
+                    "company": 1311352,
+                    "display_name": "Utilisateur Api Satm Malataverne",
+                    "phone_number": ""
+                },
+                "target": null,
+                "content": "",
+                "created": "2026-12-14T09:57:30.630134Z",
+                "invoice": null,
+                "segment": null,
+                "site_id": null,
+                "category": "created",
+                "delivery": null,
+                "latitude": null,
+                "longitude": null,
+                "signature": null,
+                "transport": "01a273fc-601c-7969-8dea-b9237d58da7d",
+                "credit_note": null,
+                "author_company": 1311352,
+                "created_device": null,
+                "update_details": null,
+                "creation_method": "auto",
+                "content_signatory": ""
+            },
+            {
+                "uid": "01a2744c-be9b-78a5-9b56-b0514f5f3d45",
+                "site": null,
+                "author": {
+                    "pk": 439921,
+                    "email": "rbernonexploitationvm@gmail.com",
+                    "company": 1333184,
+                    "display_name": "Rodrigue Bernon",
+                    "phone_number": "+33685308118"
+                },
+                "target": null,
+                "content": "",
+                "created": "2026-12-14T11:25:16.316435Z",
+                "invoice": null,
+                "segment": null,
+                "site_id": null,
+                "category": "confirmed",
+                "delivery": null,
+                "latitude": null,
+                "longitude": null,
+                "signature": null,
+                "transport": "01a273fc-601c-7969-8dea-b9237d58da7d",
+                "credit_note": null,
+                "author_company": 1333184,
+                "created_device": null,
+                "update_details": null,
+                "creation_method": "auto",
+                "content_signatory": ""
+            },
+            {
+                "uid": "01a2744c-be9c-75f9-9e80-311d8e0dda22",
+                "site": null,
+                "author": {
+                    "pk": 439921,
+                    "email": "rbernonexploitationvm@gmail.com",
+                    "company": 1333184,
+                    "display_name": "Rodrigue Bernon",
+                    "phone_number": "+33685308118"
+                },
+                "target": {
+                    "pk": 219248,
+                    "email": "",
+                    "company": 1333184,
+                    "display_name": "Jeremy Suc",
+                    "phone_number": "+33764652502"
+                },
+                "content": "",
+                "created": "2026-12-14T11:25:16.316530Z",
+                "invoice": null,
+                "segment": "01a273fc-6092-7a26-b8e5-306e33681233",
+                "site_id": null,
+                "category": "assigned",
+                "delivery": null,
+                "latitude": null,
+                "longitude": null,
+                "signature": null,
+                "transport": "01a273fc-601c-7969-8dea-b9237d58da7d",
+                "credit_note": null,
+                "author_company": 1333184,
+                "created_device": null,
+                "update_details": {
+                    "trucker": {
+                        "new": {
+                            "pk": 175631,
+                            "user": {
+                                "pk": 219248
+                            },
+                            "carrier": {
+                                "pk": 1333184
+                            },
+                            "remote_id": "",
+                            "display_name": "Jeremy Suc"
+                        },
+                        "old": null
+                    }
+                },
+                "creation_method": "auto",
+                "content_signatory": ""
+            },
+            {
+                "uid": "01a2744c-be9d-7c3a-8bf4-ec6e461b50e5",
+                "site": null,
+                "author": {
+                    "pk": 439921,
+                    "email": "rbernonexploitationvm@gmail.com",
+                    "company": 1333184,
+                    "display_name": "Rodrigue Bernon",
+                    "phone_number": "+33685308118"
+                },
+                "target": null,
+                "content": "",
+                "created": "2026-12-14T11:25:16.316597Z",
+                "invoice": null,
+                "segment": "01a273fc-6092-7a26-b8e5-306e33681233",
+                "site_id": null,
+                "category": "updated",
+                "delivery": null,
+                "latitude": null,
+                "longitude": null,
+                "signature": null,
+                "transport": "01a273fc-601c-7969-8dea-b9237d58da7d",
+                "credit_note": null,
+                "author_company": 1333184,
+                "created_device": null,
+                "update_details": {
+                    "segments": [
+                        {
+                            "vehicle": {
+                                "new": "HL994LD",
+                                "old": null
+                            },
+                            "trailers": [
+                                {
+                                    "new": "GG433EV",
+                                    "old": null
+                                }
+                            ],
+                            "trailer_original": [
+                                {
+                                    "new": 10600011,
+                                    "old": null
+                                }
+                            ],
+                            "vehicle_original": {
+                                "new": 48467198,
+                                "old": null
+                            }
+                        }
+                    ]
+                },
+                "creation_method": "auto",
+                "content_signatory": ""
+            },
+            {
+                "uid": "01a2744c-e3c3-774b-a728-9b0eb5a4fdc8",
+                "site": null,
+                "author": {
+                    "pk": 439921,
+                    "email": "rbernonexploitationvm@gmail.com",
+                    "company": 1333184,
+                    "display_name": "Rodrigue Bernon",
+                    "phone_number": "+33685308118"
+                },
+                "target": null,
+                "content": "",
+                "created": "2026-12-14T11:25:25.828077Z",
+                "invoice": null,
+                "segment": null,
+                "site_id": null,
+                "category": "updated",
+                "delivery": null,
+                "latitude": null,
+                "longitude": null,
+                "signature": null,
+                "transport": "01a273fc-601c-7969-8dea-b9237d58da7d",
+                "credit_note": null,
+                "author_company": 1333184,
+                "created_device": null,
+                "update_details": {
+                    "origin": "transport_activities_changed",
+                    "origins": [
+                        "transport_global_status_changed",
+                        "transport_activities_changed"
+                    ],
+                    "invoiced_price": {
+                        "new_total_price_with_fuel_surcharge": "284.10",
+                        "old_total_price_with_fuel_surcharge": "None"
+                    },
+                    "origin_entity_uids": null,
+                    "requesting_user_id": 439921,
+                    "requesting_company_id": 1333184
+                },
+                "creation_method": "auto",
+                "content_signatory": ""
+            },
+            {
+                "uid": "01a27541-c889-7ae0-907b-5392677f7fe7",
+                "site": null,
+                "author": {
+                    "pk": 439921,
+                    "email": "rbernonexploitationvm@gmail.com",
+                    "company": 1333184,
+                    "display_name": "Rodrigue Bernon",
+                    "phone_number": "+33685308118"
+                },
+                "target": {
+                    "pk": 219224,
+                    "email": "",
+                    "company": 1333184,
+                    "display_name": "Sebastien Dubois",
+                    "phone_number": "+33651719414"
+                },
+                "content": "",
+                "created": "2026-12-14T15:52:55.169915Z",
+                "invoice": null,
+                "segment": "01a273fc-6092-7a26-b8e5-306e33681233",
+                "site_id": null,
+                "category": "assigned",
+                "delivery": null,
+                "latitude": null,
+                "longitude": null,
+                "signature": null,
+                "transport": "01a273fc-601c-7969-8dea-b9237d58da7d",
+                "credit_note": null,
+                "author_company": 1333184,
+                "created_device": null,
+                "update_details": {
+                    "trucker": {
+                        "new": {
+                            "pk": 175607,
+                            "user": {
+                                "pk": 219224
+                            },
+                            "carrier": {
+                                "pk": 1333184
+                            },
+                            "remote_id": "(0)7 64 63 52 69",
+                            "display_name": "Sebastien Dubois"
+                        },
+                        "old": {
+                            "pk": 175631,
+                            "user": {
+                                "pk": 219248
+                            },
+                            "carrier": {
+                                "pk": 1333184
+                            },
+                            "remote_id": "",
+                            "display_name": "Jeremy Suc"
+                        }
+                    }
+                },
+                "creation_method": "auto",
+                "content_signatory": ""
+            },
+            {
+                "uid": "01a27541-c88a-79e9-a1db-7c8b5afbcd13",
+                "site": null,
+                "author": {
+                    "pk": 439921,
+                    "email": "rbernonexploitationvm@gmail.com",
+                    "company": 1333184,
+                    "display_name": "Rodrigue Bernon",
+                    "phone_number": "+33685308118"
+                },
+                "target": null,
+                "content": "",
+                "created": "2026-12-14T15:52:55.170033Z",
+                "invoice": null,
+                "segment": "01a273fc-6092-7a26-b8e5-306e33681233",
+                "site_id": null,
+                "category": "updated",
+                "delivery": null,
+                "latitude": null,
+                "longitude": null,
+                "signature": null,
+                "transport": "01a273fc-601c-7969-8dea-b9237d58da7d",
+                "credit_note": null,
+                "author_company": 1333184,
+                "created_device": null,
+                "update_details": {
+                    "segments": [
+                        {
+                            "vehicle": {
+                                "new": "GA031PH",
+                                "old": "HL994LD"
+                            },
+                            "trailers": [
+                                {
+                                    "new": "ER385AY",
+                                    "old": "GG433EV"
+                                }
+                            ],
+                            "trailer_original": [
+                                {
+                                    "new": 10587968,
+                                    "old": 10600011
+                                }
+                            ],
+                            "vehicle_original": {
+                                "new": 8558559,
+                                "old": 48467198
+                            }
+                        }
+                    ]
+                },
+                "creation_method": "auto",
+                "content_signatory": ""
+            },
+            {
+                "uid": "01a27543-5004-74a6-b50f-b1a939f47146",
+                "site": null,
+                "author": {
+                    "pk": 439921,
+                    "email": "rbernonexploitationvm@gmail.com",
+                    "company": 1333184,
+                    "display_name": "Rodrigue Bernon",
+                    "phone_number": "+33685308118"
+                },
+                "target": {
+                    "pk": 219224,
+                    "email": "",
+                    "company": 1333184,
+                    "display_name": "Sebastien Dubois",
+                    "phone_number": "+33651719414"
+                },
+                "content": "",
+                "created": "2026-12-14T15:54:35.438154Z",
+                "invoice": null,
+                "segment": "01a273fc-6092-7a26-b8e5-306e33681233",
+                "site_id": null,
+                "category": "sent_to_trucker",
+                "delivery": null,
+                "latitude": null,
+                "longitude": null,
+                "signature": null,
+                "transport": "01a273fc-601c-7969-8dea-b9237d58da7d",
+                "credit_note": null,
+                "author_company": 1333184,
+                "created_device": null,
+                "update_details": null,
+                "creation_method": "auto",
+                "content_signatory": ""
+            },
+            {
+                "uid": "01a27543-c159-7666-ad7b-75498ceea6ec",
+                "site": null,
+                "author": {
+                    "pk": 219224,
+                    "email": "",
+                    "company": 1333184,
+                    "display_name": "Sebastien Dubois",
+                    "phone_number": "+33651719414"
+                },
+                "target": null,
+                "content": "",
+                "created": "2026-12-14T15:55:04.418494Z",
+                "invoice": null,
+                "segment": "01a273fc-6092-7a26-b8e5-306e33681233",
+                "site_id": null,
+                "category": "acknowledged",
+                "delivery": null,
+                "latitude": null,
+                "longitude": null,
+                "signature": null,
+                "transport": "01a273fc-601c-7969-8dea-b9237d58da7d",
+                "credit_note": null,
+                "author_company": 1333184,
+                "created_device": "2026-12-14T15:55:04.002000Z",
+                "update_details": null,
+                "creation_method": "trucker",
+                "content_signatory": ""
+            },
+            {
+                "uid": "01a27547-d475-7395-ac03-806398b2967d",
+                "site": "01a273fc-5ff8-70d8-8d12-d802b6042383",
+                "author": {
+                    "pk": 219224,
+                    "email": "",
+                    "company": 1333184,
+                    "display_name": "Sebastien Dubois",
+                    "phone_number": "+33651719414"
+                },
+                "target": null,
+                "content": "",
+                "created": "2026-12-14T15:59:31.445784Z",
+                "invoice": null,
+                "segment": null,
+                "site_id": {
+                    "uid": "01a273fc-5ff8-70d8-8d12-d802b6042383",
+                    "remote_id": ""
+                },
+                "category": "truck_wash",
+                "delivery": null,
+                "latitude": null,
+                "longitude": null,
+                "signature": null,
+                "transport": "01a273fc-601c-7969-8dea-b9237d58da7d",
+                "credit_note": null,
+                "author_company": 1333184,
+                "created_device": "2026-12-14T15:59:30.928000Z",
+                "update_details": {
+                    "truck_wash": {
+                        "method": "B",
+                        "vehicle": {
+                            "pk": 55725699,
+                            "license_plate": "GA031PH"
+                        },
+                        "version": "2",
+                        "trailers": [
+                            {
+                                "pk": 54894555,
+                                "license_plate": "ER385AY"
+                            }
+                        ],
+                        "detergent": "",
+                        "stationName": "",
+                        "disinfectant": ""
+                    }
+                },
+                "creation_method": "trucker",
+                "content_signatory": ""
+            },
+            {
+                "uid": "01a27548-5e2a-7e04-b394-e0c1ea132b55",
+                "site": null,
+                "author": {
+                    "pk": 439921,
+                    "email": "rbernonexploitationvm@gmail.com",
+                    "company": 1333184,
+                    "display_name": "Rodrigue Bernon",
+                    "phone_number": "+33685308118"
+                },
+                "target": {
+                    "pk": 219245,
+                    "email": "",
+                    "company": 1333184,
+                    "display_name": "Fabien Ravet",
+                    "phone_number": "+33764635408"
+                },
+                "content": "",
+                "created": "2026-12-14T16:00:06.693718Z",
+                "invoice": null,
+                "segment": "01a273fc-6092-7a26-b8e5-306e33681233",
+                "site_id": null,
+                "category": "assigned",
+                "delivery": null,
+                "latitude": null,
+                "longitude": null,
+                "signature": null,
+                "transport": "01a273fc-601c-7969-8dea-b9237d58da7d",
+                "credit_note": null,
+                "author_company": 1333184,
+                "created_device": null,
+                "update_details": {
+                    "trucker": {
+                        "new": {
+                            "pk": 175628,
+                            "user": {
+                                "pk": 219245
+                            },
+                            "carrier": {
+                                "pk": 1333184
+                            },
+                            "remote_id": "",
+                            "display_name": "Fabien Ravet"
+                        },
+                        "old": {
+                            "pk": 175607,
+                            "user": {
+                                "pk": 219224
+                            },
+                            "carrier": {
+                                "pk": 1333184
+                            },
+                            "remote_id": "(0)7 64 63 52 69",
+                            "display_name": "Sebastien Dubois"
+                        }
+                    }
+                },
+                "creation_method": "auto",
+                "content_signatory": ""
+            },
+            {
+                "uid": "01a27548-5e2b-71dc-b01d-ade40093b3f9",
+                "site": null,
+                "author": {
+                    "pk": 439921,
+                    "email": "rbernonexploitationvm@gmail.com",
+                    "company": 1333184,
+                    "display_name": "Rodrigue Bernon",
+                    "phone_number": "+33685308118"
+                },
+                "target": null,
+                "content": "",
+                "created": "2026-12-14T16:00:06.693796Z",
+                "invoice": null,
+                "segment": "01a273fc-6092-7a26-b8e5-306e33681233",
+                "site_id": null,
+                "category": "updated",
+                "delivery": null,
+                "latitude": null,
+                "longitude": null,
+                "signature": null,
+                "transport": "01a273fc-601c-7969-8dea-b9237d58da7d",
+                "credit_note": null,
+                "author_company": 1333184,
+                "created_device": null,
+                "update_details": {
+                    "segments": [
+                        {
+                            "vehicle": {
+                                "new": "GG995QD",
+                                "old": "GA031PH"
+                            },
+                            "trailers": [
+                                {
+                                    "new": "BK878WT",
+                                    "old": "ER385AY"
+                                }
+                            ],
+                            "trailer_original": [
+                                {
+                                    "new": 10587309,
+                                    "old": 10587968
+                                }
+                            ],
+                            "vehicle_original": {
+                                "new": 17414116,
+                                "old": 8558559
+                            }
+                        }
+                    ]
+                },
+                "creation_method": "auto",
+                "content_signatory": ""
+            },
+            {
+                "uid": "01a27562-301f-7378-864c-532267ac1b9f",
+                "site": null,
+                "author": {
+                    "pk": 439921,
+                    "email": "rbernonexploitationvm@gmail.com",
+                    "company": 1333184,
+                    "display_name": "Rodrigue Bernon",
+                    "phone_number": "+33685308118"
+                },
+                "target": {
+                    "pk": 219245,
+                    "email": "",
+                    "company": 1333184,
+                    "display_name": "Fabien Ravet",
+                    "phone_number": "+33764635408"
+                },
+                "content": "",
+                "created": "2026-12-14T16:28:18.864028Z",
+                "invoice": null,
+                "segment": "01a273fc-6092-7a26-b8e5-306e33681233",
+                "site_id": null,
+                "category": "sent_to_trucker",
+                "delivery": null,
+                "latitude": null,
+                "longitude": null,
+                "signature": null,
+                "transport": "01a273fc-601c-7969-8dea-b9237d58da7d",
+                "credit_note": null,
+                "author_company": 1333184,
+                "created_device": null,
+                "update_details": null,
+                "creation_method": "auto",
+                "content_signatory": ""
+            },
+            {
+                "uid": "01a27564-be98-7c04-bdb5-c473eb8e24a2",
+                "site": null,
+                "author": {
+                    "pk": 219245,
+                    "email": "",
+                    "company": 1333184,
+                    "display_name": "Fabien Ravet",
+                    "phone_number": "+33764635408"
+                },
+                "target": null,
+                "content": "",
+                "created": "2026-12-14T16:31:06.412768Z",
+                "invoice": null,
+                "segment": "01a273fc-6092-7a26-b8e5-306e33681233",
+                "site_id": null,
+                "category": "acknowledged",
+                "delivery": null,
+                "latitude": null,
+                "longitude": null,
+                "signature": null,
+                "transport": "01a273fc-601c-7969-8dea-b9237d58da7d",
+                "credit_note": null,
+                "author_company": 1333184,
+                "created_device": "2026-12-14T16:31:02.991000Z",
+                "update_details": null,
+                "creation_method": "trucker",
+                "content_signatory": ""
+            },
+            {
+                "uid": "01a277ea-25de-7f9c-a7fd-627329ee71cd",
+                "site": "01a273fc-5ff8-70d8-8d12-d802b6042383",
+                "author": {
+                    "pk": 219245,
+                    "email": "",
+                    "company": 1333184,
+                    "display_name": "Fabien Ravet",
+                    "phone_number": "+33764635408"
+                },
+                "target": null,
+                "content": "",
+                "created": "2026-12-15T04:16:03.550698Z",
+                "invoice": null,
+                "segment": null,
+                "site_id": {
+                    "uid": "01a273fc-5ff8-70d8-8d12-d802b6042383",
+                    "remote_id": ""
+                },
+                "category": "truck_wash",
+                "delivery": null,
+                "latitude": null,
+                "longitude": null,
+                "signature": null,
+                "transport": "01a273fc-601c-7969-8dea-b9237d58da7d",
+                "credit_note": null,
+                "author_company": 1333184,
+                "created_device": "2026-12-15T04:15:58.713000Z",
+                "update_details": {
+                    "truck_wash": {
+                        "method": "B",
+                        "vehicle": {
+                            "pk": 55726654,
+                            "license_plate": "GG995QD"
+                        },
+                        "version": "2",
+                        "trailers": [
+                            {
+                                "pk": 54895300,
+                                "license_plate": "BK878WT"
+                            }
+                        ],
+                        "detergent": "",
+                        "stationName": "",
+                        "disinfectant": ""
+                    }
+                },
+                "creation_method": "trucker",
+                "content_signatory": ""
+            },
+            {
+                "uid": "01a27839-e36d-79ad-a7fa-d18ab6996fac",
+                "site": "01a273fc-5ff8-70d8-8d12-d802b6042383",
+                "author": {
+                    "pk": 219245,
+                    "email": "",
+                    "company": 1333184,
+                    "display_name": "Fabien Ravet",
+                    "phone_number": "+33764635408"
+                },
+                "target": null,
+                "content": "",
+                "created": "2026-12-15T05:43:09.422303Z",
+                "invoice": null,
+                "segment": null,
+                "site_id": {
+                    "uid": "01a273fc-5ff8-70d8-8d12-d802b6042383",
+                    "remote_id": ""
+                },
+                "category": "on_loading_site",
+                "delivery": null,
+                "latitude": 44.075422,
+                "longitude": 4.3162242,
+                "signature": null,
+                "transport": "01a273fc-601c-7969-8dea-b9237d58da7d",
+                "credit_note": null,
+                "author_company": 1333184,
+                "created_device": "2026-12-15T05:43:04.905000Z",
+                "update_details": null,
+                "creation_method": "trucker",
+                "content_signatory": ""
+            },
+            {
+                "uid": "01a2784b-867b-7200-b2db-ee79835ae3e7",
+                "site": "01a273fc-5ff8-70d8-8d12-d802b6042383",
+                "author": {
+                    "pk": 219245,
+                    "email": "",
+                    "company": 1333184,
+                    "display_name": "Fabien Ravet",
+                    "phone_number": "+33764635408"
+                },
+                "target": null,
+                "content": "",
+                "created": "2026-12-15T06:02:25.421186Z",
+                "invoice": null,
+                "segment": null,
+                "site_id": {
+                    "uid": "01a273fc-5ff8-70d8-8d12-d802b6042383",
+                    "remote_id": ""
+                },
+                "category": "loading_complete",
+                "delivery": null,
+                "latitude": 44.0527216,
+                "longitude": 4.4846599,
+                "signature": {
+                    "uid": "1797314543219245WtKsTRY",
+                    "created": "2026-12-15T06:02:25.282558Z",
+                    "checksum": "",
+                    "signatory": {
+                        "uid": "17500576722192415zLHTDh",
+                        "user": {
+                            "email": "vallabrix@fulchiron.com"
+                        },
+                        "email": "vallabrix@fulchiron.com",
+                        "language": "fr",
+                        "last_name": "Fulchiron",
+                        "first_name": "",
+                        "phone_number": "",
+                        "latest_signature": "2026-12-15T06:02:23.387000Z"
+                    },
+                    "trucker_name": "Fabien Ravet",
+                    "status_update": "01a2784b-867b-7200-b2db-ee79835ae3e7",
+                    "created_device": "2026-12-15T06:02:23.387000Z",
+                    "failure_reason": "",
+                    "signatory_name": "Fulchiron",
+                    "signature_method": "sign_on_glass",
+                    "signature_trucker": null,
+                    "signatory_signed_at": "2026-12-15T06:02:23.387000Z",
+                    "signature_signatory": null,
+                    "signature_image_trucker": "https://media.dashdoc.eu/dashdoc-media/media/truckers/94e325a9-c23a-4943-9b4f-9e6a125ecb7c.png",
+                    "signature_image_signatory": "https://media.dashdoc.eu/dashdoc-media/media/shipments/01a2784b-8682-77ed-8102-1e655c6ebe39.png"
+                },
+                "transport": "01a273fc-601c-7969-8dea-b9237d58da7d",
+                "credit_note": null,
+                "author_company": 1333184,
+                "created_device": "2026-12-15T06:02:23.387000Z",
+                "update_details": {
+                    "loads": {
+                        "01a273fc-5ffa-78fb-9908-0e3ec8c91e46": [
+                            {
+                                "uid": "01a273fc-1764-7bf5-86d9-e0330afbbf6e",
+                                "good": null,
+                                "type": "other",
+                                "steres": null,
+                                "volume": 0,
+                                "weight": "29680",
+                                "category": "bulk_qualimat",
+                                "delivery": "01a273fc-5ffa-78fb-9908-0e3ec8c91e46",
+                                "good_uid": null,
+                                "quantity": null,
+                                "reference": "",
+                                "remote_id": "Q61116",
+                                "other_type": "bulk_qualimat",
+                                "adr_un_code": "",
+                                "description": "SABLE VX 500",
+                                "identifiers": [],
+                                "idtf_number": "40417",
+                                "length_unit": "meter",
+                                "tare_weight": null,
+                                "temperature": "",
+                                "volume_unit": "m3",
+                                "weight_unit": "kilogram",
+                                "is_dangerous": false,
+                                "refrigerated": false,
+                                "handling_unit": null,
+                                "linear_meters": 0,
+                                "legal_mentions": "",
+                                "use_identifiers": false,
+                                "container_number": "",
+                                "temperature_unit": "celsius",
+                                "unloading_status": "",
+                                "wood_volume_unit": "stere",
+                                "handling_unit_uid": null,
+                                "pallet_equivalence": null,
+                                "trucker_observations": "",
+                                "use_container_number": false,
+                                "container_seal_number": "",
+                                "dangerous_goods_category": "",
+                                "identifiers_observations": "",
+                                "complementary_information": "3142",
+                                "use_container_seal_number": false,
+                                "adr_un_description_by_language": {}
+                            }
+                        ]
+                    }
+                },
+                "creation_method": "trucker",
+                "content_signatory": ""
+            },
+            {
+                "uid": "01a2784b-aa91-780b-9ada-9d4d4010d437",
+                "site": null,
+                "author": {
+                    "pk": 219245,
+                    "email": "",
+                    "company": 1333184,
+                    "display_name": "Fabien Ravet",
+                    "phone_number": "+33764635408"
+                },
+                "target": null,
+                "content": "",
+                "created": "2026-12-15T06:02:34.513852Z",
+                "invoice": null,
+                "segment": null,
+                "site_id": null,
+                "category": "updated",
+                "delivery": null,
+                "latitude": null,
+                "longitude": null,
+                "signature": null,
+                "transport": "01a273fc-601c-7969-8dea-b9237d58da7d",
+                "credit_note": null,
+                "author_company": 1333184,
+                "created_device": null,
+                "update_details": {
+                    "origin": "transport_activity_done",
+                    "origins": [
+                        "transport_activity_done"
+                    ],
+                    "invoiced_price": {
+                        "new_total_price_with_fuel_surcharge": "281.07",
+                        "old_total_price_with_fuel_surcharge": "284.10"
+                    },
+                    "origin_entity_uids": null,
+                    "requesting_user_id": 219245,
+                    "requesting_company_id": 1333184
+                },
+                "creation_method": "auto",
+                "content_signatory": ""
+            }
+        ],
+        "billing_metrics": null,
+        "carrier_address": {
+            "pk": 35689019,
+            "city": "MONTELIMAR",
+            "name": "VIEL - MOUTON",
+            "radius": 500,
+            "address": "19 AVENUE DU MEYROL - ZI NORD",
+            "company": {
+                "pk": 1333184,
+                "name": "VIEL - MOUTON",
+                "email": "exploitation@vielmouton.fr",
+                "siren": "642980023",
+                "country": "FR",
+                "website": "",
+                "remote_id": "",
+                "vat_number": "FR21642980023",
+                "is_verified": true,
+                "phone_number": "+33475008450",
+                "trade_number": "64298002300021"
+            },
+            "country": "FR",
+            "created": "2022-04-15T13:38:18.493098Z",
+            "is_demo": false,
+            "latitude": 44.5757524,
+            "original": null,
+            "postcode": "26200",
+            "is_origin": false,
+            "longitude": 4.7434072,
+            "remote_id": "",
+            "created_by": 1333184,
+            "is_carrier": true,
+            "is_shipper": true,
+            "instructions": "",
+            "is_destination": false,
+            "coords_validated": false,
+            "administrative_area": "",
+            "theoretical_activity_duration_in_min": null
+        },
+        "creation_method": "api",
+        "business_privacy": false,
+        "carbon_footprint": 523.2214875775999,
+        "has_observations": false,
+        "parent_transport": null,
+        "requires_washing": true,
+        "carrier_reference": "",
+        "invoicing_address": null,
+        "parent_transports": [],
+        "rental_deliveries": [],
+        "requested_vehicle": "",
+        "estimated_distance": 66.08,
+        "external_transport": null,
+        "customer_to_invoice": {
+            "pk": 1311352,
+            "name": "SATM MALATAVERNE",
+            "notes": "",
+            "invoicing_address": {
+                "city": "MALATAVERNE",
+                "address": "255 chemin du Razas",
+                "country": "FR",
+                "postcode": "26780",
+                "administrative_area": ""
+            }
+        },
+        "pricing_total_price": "281.07",
+        "requires_acceptance": false,
+        "volume_display_unit": "L",
+        "quotation_total_price": null,
+        "has_weight_to_be_checked": null,
+        "is_multiple_compartments": false,
+        "carrier_assignation_status": "assigned"
+    },
+    "type": "transport.updated",
+    "event": {
+        "uid": "01a2784b-aa91-780b-9ada-9d4d4010d437",
+        "site": null,
+        "author": {
+            "pk": 219245,
+            "email": "",
+            "company": 1333184,
+            "display_name": "Fabien Ravet",
+            "phone_number": "+33764635408"
+        },
+        "target": null,
+        "content": "",
+        "created": "2026-12-15T06:02:34.513852Z",
+        "invoice": null,
+        "segment": null,
+        "site_id": null,
+        "category": "updated",
+        "delivery": null,
+        "latitude": null,
+        "longitude": null,
+        "signature": null,
+        "transport": "01a273fc-601c-7969-8dea-b9237d58da7d",
+        "credit_note": null,
+        "author_company": 1333184,
+        "created_device": null,
+        "update_details": {
+            "origin": "transport_activity_done",
+            "origins": [
+                "transport_activity_done"
+            ],
+            "invoiced_price": {
+                "new_total_price_with_fuel_surcharge": "281.07",
+                "old_total_price_with_fuel_surcharge": "284.10"
+            },
+            "origin_entity_uids": null,
+            "requesting_user_id": 219245,
+            "requesting_company_id": 1333184
+        },
+        "creation_method": "auto",
+        "content_signatory": ""
+    },
+    "version": "v4",
+    "created": "2026-12-15T06:02:35.359851+00:00",
+    "webhook_event_pk": 125435907
+}

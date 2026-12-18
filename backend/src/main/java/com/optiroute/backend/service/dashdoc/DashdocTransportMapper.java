@@ -93,6 +93,10 @@ public class DashdocTransportMapper {
         return readTimings(sortedSegments(transport));
     }
 
+    List<SegmentTiming> snapshotTimings(JsonNode transport) {
+        return readTimings(sortedSegments(transport), false);
+    }
+
     private static List<JsonNode> sortedSegments(JsonNode transport) {
         JsonNode nodes = transport.path("segments");
         if (!nodes.isArray() || nodes.isEmpty()) {
@@ -105,6 +109,10 @@ public class DashdocTransportMapper {
     }
 
     private static List<SegmentTiming> readTimings(List<JsonNode> sorted) {
+        return readTimings(sorted, true);
+    }
+
+    private static List<SegmentTiming> readTimings(List<JsonNode> sorted, boolean requireReference) {
         List<TimeWindow> starts = new ArrayList<>();
         List<TimeWindow> ends = new ArrayList<>();
         List<OffsetDateTime> loadingStarts = new ArrayList<>();
@@ -150,10 +158,15 @@ public class DashdocTransportMapper {
             } else {
                 if ((starts.get(i) != null && starts.get(i).start() == null && starts.get(i).end() == null)
                         || (end != null && end.start() == null && end.end() == null)) {
-                    throw new IgnoredException("Créneaux sans heure précise : aucune référence horaire pour le segment Dashdoc "
-                        + ids.get(i));
+                    if (requireReference) {
+                        throw new IgnoredException("Créneaux sans heure précise : aucune référence horaire pour le segment Dashdoc "
+                            + ids.get(i));
+                    }
+                    reference = null;
+                    mode = null;
+                } else {
+                    throw new MissingDateException("Aucune date de référence pour le segment Dashdoc " + ids.get(i));
                 }
-                throw new MissingDateException("Aucune date de référence pour le segment Dashdoc " + ids.get(i));
             }
             result.add(new SegmentTiming(ids.get(i), i, reference, mode, loadingStarts.get(i), loadingEnds.get(i),
                 end == null ? null : end.end()));

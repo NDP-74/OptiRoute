@@ -28,7 +28,7 @@ public class DashdocSnapshotService {
 
     private Map<String, DashdocTransportMapper.SegmentTiming> read(String payload) {
         try {
-            List<DashdocTransportMapper.SegmentTiming> segments = mapper.segmentTimings(
+            List<DashdocTransportMapper.SegmentTiming> segments = mapper.snapshotTimings(
                 objectMapper.readTree(payload).path("data"));
             return segments.stream().collect(Collectors.toMap(DashdocTransportMapper.SegmentTiming::uid, Function.identity()));
         } catch (JsonProcessingException ex) {

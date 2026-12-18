@@ -26,6 +26,13 @@ Webhook: Updated / deleted / assigned
 Update des trajets: Appel à here / ptv -> uniquement si modification sur lieu de départ / d'arrivée sinon juste mettre à jour la db
 
 ------ Nom -----
-ÉcoNova / planéco /
+ÉcoNova / planéco / 
 
-"type": "transport. / "display_name"
+Questions:
+- En update; Si conducteur retiré ou changé par un conducteur hors optiroute -> supprimé / masqué ?
+- Revoir la durée des temps de chargement / déchargement + leur prise en compte
+- Revoir la persistence / calcul des avertissements (pour les trajets à vide ET en charge)
+
+
+SELECT * FROM route WHERE fuel_cost = 20.68; -> revele 3 trajets (au lieu de 1 car 3 segments) -> double erreur 3 services on été crées -> 163 / 165 / 166
+SELECT * FROM service WHERE ID = 162 OR ID = 165 OR ID = 166;

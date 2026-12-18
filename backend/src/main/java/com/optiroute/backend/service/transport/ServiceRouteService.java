@@ -151,7 +151,8 @@ public class ServiceRouteService {
             throw new DashdocConflictException("Dernier webhook synchronisé introuvable pour le segment " + segment.uid());
         }
         boolean timeChanged = !newlyPlanned
-            && (previous.mode() != request.timeMode() || !previous.reference().isEqual(request.routeTime()) || !Objects.equals(previous.loadingStart(),segment.loadingStart()));
+            && (previous.reference() == null || previous.mode() != request.timeMode()
+                || !previous.reference().isEqual(request.routeTime()) || !Objects.equals(previous.loadingStart(),segment.loadingStart()));
         Duration shift = Duration.ZERO;
         if (timeChanged || (!newlyPlanned && request.timeMode() == RouteTimeMode.ARRIVAL && segment.loadingStart() != null)) {
             OffsetDateTime anchor = request.timeMode() == RouteTimeMode.ARRIVAL ? last.getArrivalStart() : first.getDepartureStart();
