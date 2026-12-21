@@ -28,9 +28,6 @@ public class Service extends EntityUtils {
 
     private Long customerId;
 
-    private Integer loadingDurationMinutes;
-    private Integer unloadingDurationMinutes;
-
     private OffsetDateTime departureStart;
     private OffsetDateTime departureEnd;
     private OffsetDateTime arrivalStart;

@@ -18,6 +18,7 @@ import com.optiroute.backend.dto.request.transport.TransportRequest;
 import com.optiroute.backend.entity.driver.Driver;
 import com.optiroute.backend.entity.vehicle.SemiTrailer;
 import com.optiroute.backend.entity.vehicle.Tractor;
+import com.optiroute.backend.entity.vehicle.TrailerType;
 import com.optiroute.backend.type.RouteTimeMode;
 
 class DashdocTransportMapperTest {
@@ -55,7 +56,7 @@ class DashdocTransportMapperTest {
         Tractor secondTractor = new Tractor();
         secondTractor.setId(10L); secondTractor.setRegistration("ZZ999YY");
 
-        var segments = mapper.mapSegments(transport, List.of(driver, secondDriver), List.of(tractor, secondTractor), List.of(), 45, 45);
+        var segments = mapper.mapSegments(transport, List.of(driver, secondDriver), List.of(tractor, secondTractor), List.of(trailer(1L, "XY456ZZ")));
 
         assertEquals(2, segments.size());
         assertEquals(OffsetDateTime.parse("2026-11-20T09:30:00+01:00"), segments.getFirst().loadingStart());
@@ -99,13 +100,13 @@ class DashdocTransportMapperTest {
         driver.setId(7L); driver.setFirstName("Camille"); driver.setLastName("Martin");
         Tractor tractor = new Tractor();
         tractor.setId(9L); tractor.setRegistration("AB123CD");
-        var segments = mapper.mapSegments(transport, List.of(driver), List.of(tractor), List.of(), 45, 45);
+        var segments = mapper.mapSegments(transport, List.of(driver), List.of(tractor), List.of(trailer(1L, "XY456ZZ")));
         assertEquals(RouteTimeMode.ARRIVAL, segments.getFirst().request().timeMode());
         assertEquals(OffsetDateTime.parse("2026-11-20T14:00:00Z"), segments.getFirst().request().routeTime());
         assertEquals(RouteTimeMode.DEPARTURE, segments.getLast().request().timeMode());
         second.remove("scheduled_start_range");
         assertThrows(DashdocTransportMapper.MissingDateException.class,
-            () -> mapper.mapSegments(transport, List.of(driver), List.of(tractor), List.of(), 45, 45));
+            () -> mapper.mapSegments(transport, List.of(driver), List.of(tractor), List.of(trailer(1L, "XY456ZZ"))));
     }
 
     @Test
@@ -120,7 +121,7 @@ class DashdocTransportMapperTest {
         Tractor tractor = new Tractor();
         tractor.setId(9L); tractor.setRegistration("AB123CD");
         assertThrows(DashdocTransportMapper.IgnoredException.class,
-            () -> mapper.mapSegments(transport, List.of(driver), List.of(tractor), List.of(), 45, 45));
+            () -> mapper.mapSegments(transport, List.of(driver), List.of(tractor), List.of(trailer(1L, "XY456ZZ"))));
     }
 
     @Test
@@ -238,6 +239,74 @@ class DashdocTransportMapperTest {
             () -> mapWebhook(transport, List.of(trailer(1L, "XY-456-ZZ"), trailer(2L, "XY456ZZ"))));
     }
 
+    @Test
+    void missingTrailerOrTypeIgnoresTheWholeTransport() throws Exception {
+        ObjectNode transport = webhookTransport();
+        ((ObjectNode) transport.withArray("segments").get(0)).putArray("trailers");
+        assertThrows(DashdocTransportMapper.IgnoredException.class, () -> mapWebhook(transport, List.of()));
+
+        ((ObjectNode) transport.withArray("segments").get(0))
+            .putArray("trailers").addObject().put("license_plate", "XY456ZZ");
+        SemiTrailer trailer = trailer(1L, "XY456ZZ");
+        trailer.setTrailerType(null);
+        assertThrows(DashdocTransportMapper.IgnoredException.class, () -> mapWebhook(transport, List.of(trailer)));
+    }
+
+    @Test
+    void onlyFirstAndLastSegmentsUseTheirOwnTrailerTypeDurations() throws Exception {
+        ObjectNode transport = webhookTransport();
+        ObjectNode first = (ObjectNode) transport.withArray("segments").get(0);
+        first.put("sort_order", 0);
+        ObjectNode second = first.deepCopy();
+        second.put("uid", "second");
+        second.put("sort_order", 1);
+        ObjectNode third = first.deepCopy();
+        third.put("uid", "third");
+        third.put("sort_order", 2);
+        third.putArray("trailers").addObject().put("license_plate", "ZZ999YY");
+        second.putArray("trailers").addObject().put("license_plate", "ZZ999YY");
+        transport.withArray("segments").add(second);
+        transport.withArray("segments").add(third);
+        Driver driver = new Driver();
+        driver.setId(7L); driver.setFirstName("Camille"); driver.setLastName("Martin");
+        Tractor tractor = new Tractor();
+        tractor.setId(9L); tractor.setRegistration("AB123CD");
+        SemiTrailer firstTrailer = trailer(1L, "XY456ZZ");
+        firstTrailer.getTrailerType().setLoadingDuration(15);
+        firstTrailer.getTrailerType().setUnloadingDuration(20);
+        SemiTrailer secondTrailer = trailer(2L, "ZZ999YY");
+        secondTrailer.getTrailerType().setLoadingDuration(45);
+        secondTrailer.getTrailerType().setUnloadingDuration(60);
+
+        var segments = mapper.mapSegments(transport, List.of(driver), List.of(tractor), List.of(firstTrailer, secondTrailer));
+
+        assertEquals(15, segments.getFirst().request().serviceTiming().loadingDurationMinutes());
+        assertEquals(0, segments.getFirst().request().serviceTiming().unloadingDurationMinutes());
+        assertEquals(0, segments.get(1).request().serviceTiming().loadingDurationMinutes());
+        assertEquals(0, segments.get(1).request().serviceTiming().unloadingDurationMinutes());
+        assertEquals(0, segments.getLast().request().serviceTiming().loadingDurationMinutes());
+        assertEquals(60, segments.getLast().request().serviceTiming().unloadingDurationMinutes());
+
+        third.put("sort_order", -1);
+        var reordered = mapper.mapSegments(transport, List.of(driver), List.of(tractor), List.of(firstTrailer, secondTrailer));
+        assertEquals(45, reordered.getFirst().request().serviceTiming().loadingDurationMinutes());
+        assertEquals(0, reordered.get(1).request().serviceTiming().loadingDurationMinutes());
+        assertEquals(0, reordered.get(1).request().serviceTiming().unloadingDurationMinutes());
+        assertEquals(60, reordered.getLast().request().serviceTiming().unloadingDurationMinutes());
+    }
+
+    @Test
+    void singleSegmentUsesBothDurationsOfItsTrailerType() throws Exception {
+        ObjectNode transport = webhookTransport();
+        SemiTrailer trailer = trailer(1L, "XY456ZZ");
+        trailer.getTrailerType().setLoadingDuration(15);
+        trailer.getTrailerType().setUnloadingDuration(60);
+
+        var timing = mapWebhook(transport, List.of(trailer)).serviceTiming();
+        assertEquals(15, timing.loadingDurationMinutes());
+        assertEquals(60, timing.unloadingDurationMinutes());
+    }
+
     private ObjectNode webhookTransport() throws Exception {
         return (ObjectNode) jsonMapper.readTree("""
             {
@@ -247,7 +316,7 @@ class DashdocTransportMapperTest {
                 "uid": "segment-1",
                 "trucker": {"display_name": "Camille Martin"},
                 "vehicle": {"license_plate": "AB123CD"},
-                "trailers": [],
+                "trailers": [{"license_plate":"XY456ZZ"}],
                 "origin": {"address": {"name": "Dépôt", "latitude": 45, "longitude": 4}},
                 "destination": {"address": {"name": "Client", "latitude": 48, "longitude": 2}},
                 "scheduled_start_range": {"start": "2026-11-20T07:00:00Z", "end": "2026-11-20T08:00:00Z"},
@@ -266,13 +335,15 @@ class DashdocTransportMapperTest {
         Tractor tractor = new Tractor();
         tractor.setId(9L);
         tractor.setRegistration("AB-123-CD");
-        return mapper.mapSegments(transport, List.of(driver), List.of(tractor), trailers, 45, 45).getFirst().request();
+        List<SemiTrailer> available = trailers.isEmpty() ? List.of(trailer(99L, "XY456ZZ")) : trailers;
+        return mapper.mapSegments(transport, List.of(driver), List.of(tractor), available).getFirst().request();
     }
 
     private SemiTrailer trailer(Long id, String registration) {
         SemiTrailer trailer = new SemiTrailer();
         trailer.setId(id);
         trailer.setRegistration(registration);
+        trailer.setTrailerType(new TrailerType());
         return trailer;
     }
 
@@ -298,7 +369,7 @@ class DashdocTransportMapperTest {
                 "uid": "segment-1",
                 "trucker": {"display_name": " ELODIE  DUPONT "},
                 "vehicle": {"license_plate": "ab 123 cd"},
-                "trailers": [],
+                "trailers": [{"license_plate":"XY456ZZ"}],
                 "sort_order": 0,
                 "origin": {
                   "address": {"name": "Origine segment", "address": "3 rue C", "city": "Avignon", "latitude": 44.12312, "longitude": 5.18025}
@@ -324,15 +395,13 @@ class DashdocTransportMapperTest {
             transport,
             List.of(driver),
             List.of(tractor),
-            List.of(),
-            45,
-            45).getFirst().request();
+            List.of(trailer(1L, "XY456ZZ"))).getFirst().request();
 
         assertEquals("dashdoc-uid-1", request.externalId());
         assertEquals("DASHDOC", request.externalSource());
         assertEquals(7L, request.driverId());
         assertEquals(9L, request.tractorId());
-        assertNull(request.semiTrailerId());
+        assertEquals(1L, request.semiTrailerId());
         assertEquals(RouteTimeMode.ARRIVAL, request.timeMode());
         assertEquals(OffsetDateTime.parse("2026-11-20T10:00:00Z"), request.routeTime());
         assertEquals(912.34, request.revenue().doubleValue());
@@ -342,7 +411,7 @@ class DashdocTransportMapperTest {
         assertEquals("4 rue D, Marseille", request.destinationAddress());
         assertEquals(43.2965, request.destinationLat());
         assertEquals(5.3698, request.destinationLng());
-        assertEquals(45, request.serviceTiming().loadingDurationMinutes());
+        assertEquals(30, request.serviceTiming().loadingDurationMinutes());
         assertEquals(OffsetDateTime.parse("2026-11-20T08:00:00Z"), request.serviceTiming().departureStart());
         assertEquals(OffsetDateTime.parse("2026-11-20T09:00:00Z"), request.serviceTiming().departureEnd());
         assertEquals(OffsetDateTime.parse("2026-11-20T10:00:00Z"), request.serviceTiming().arrivalStart());
@@ -377,7 +446,7 @@ class DashdocTransportMapperTest {
         DashdocTransportMappingException exception = assertThrows(
             DashdocTransportMappingException.class,
             () -> mapper.mapSegments(transport,
-                List.of(), List.of(tractor), List.of(), 45, 45));
+                List.of(), List.of(tractor), List.of()));
 
         assertEquals("Correspondance conducteur introuvable ou ambiguë", exception.getMessage());
     }
@@ -408,7 +477,7 @@ class DashdocTransportMapperTest {
                 "scheduled_end_range": {"start": "2026-03-29T02:00:00Z", "end": "2026-03-29T02:30:00Z"},
                 "trucker": {"display_name": "Camille Martin"},
                 "vehicle": {"license_plate": "AB123CD"},
-                "trailers": []
+                "trailers": [{"license_plate":"XY456ZZ"}]
               }]
             }
             """);
@@ -424,9 +493,7 @@ class DashdocTransportMapperTest {
             transport,
             List.of(driver),
             List.of(tractor),
-            List.of(),
-            45,
-            45).getFirst().request();
+            List.of(trailer(1L, "XY456ZZ"))).getFirst().request();
 
         assertEquals(OffsetDateTime.parse("2026-03-29T02:00:00Z"), request.routeTime());
         assertEquals(OffsetDateTime.parse("2026-03-29T04:00+02:00"), request.routeTime().atZoneSameInstant(

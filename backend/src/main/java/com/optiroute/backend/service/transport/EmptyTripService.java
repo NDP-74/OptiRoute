@@ -200,8 +200,7 @@ public class EmptyTripService {
             target = service.getDepartureStart();
             deadline = service.getDepartureEnd() == null ? target : service.getDepartureEnd();
         }
-        int unloading = previous.getService().getUnloadingDurationMinutes() == null ? 0
-            : previous.getService().getUnloadingDurationMinutes();
+        int unloading = previous.getUnloadingDuration() == null ? 0 : previous.getUnloadingDuration();
         return new Connection(previous, next, previous.getArrivalStart().plusMinutes(unloading), target, deadline);
     }
 

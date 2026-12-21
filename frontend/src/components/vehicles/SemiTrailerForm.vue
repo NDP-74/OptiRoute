@@ -1,9 +1,13 @@
 <script setup lang="ts">
+import { computed, ref } from "vue"
+import { Pencil } from "lucide-vue-next"
+
 import type { TrailerTypeOption } from "@/api/vehicle/semiTrailerApi"
 import type { SemiTrailerFormData } from "@/models/vehicle/SemiTrailer"
 
+import CreateSelect from "@/components/ui/CreateSelect.vue"
 import VehicleRegistrationInput from "@/components/vehicles/VehicleRegistrationInput.vue"
-import TrailerTypeSelect from "@/components/vehicles/TrailerTypeSelect.vue"
+import TrailerTypeModal from "@/components/vehicles/TrailerTypeModal.vue"
 
 const form = defineModel<SemiTrailerFormData>({
     required: true,
@@ -12,6 +16,23 @@ const form = defineModel<SemiTrailerFormData>({
 const trailerTypes = defineModel<TrailerTypeOption[]>("trailerTypes", { default: () => [] })
 
 defineProps<{ disabled?: boolean }>()
+
+const selectedType = computed(() => trailerTypes.value.find(type => type.label === form.value.trailerType))
+const typeOptions = computed(() => trailerTypes.value.map(type => ({ value: type.label, label: type.label })))
+const showTypeModal = ref(false)
+const editingType = ref<TrailerTypeOption | null>(null)
+
+function openTypeModal(type: TrailerTypeOption | null) {
+    editingType.value = type
+    showTypeModal.value = true
+}
+
+function onTypeSaved(type: TrailerTypeOption) {
+    trailerTypes.value = [...trailerTypes.value.filter(item => item.id !== type.id), type]
+        .sort((a, b) => a.label.localeCompare(b.label))
+    form.value.trailerType = type.label
+    showTypeModal.value = false
+}
 </script>
 
 <template>
@@ -50,7 +71,31 @@ defineProps<{ disabled?: boolean }>()
                         Type de semi-remorque
                     </label>
 
-                    <TrailerTypeSelect v-model="form.trailerType" v-model:types="trailerTypes" :disabled="disabled" />
+                    <div class="flex items-center gap-2">
+                        <CreateSelect v-model="form.trailerType" :options="typeOptions" :disabled="disabled"
+                            class="min-w-0 flex-1" label="Type de semi-remorque" placeholder="Sélectionner un type"
+                            clear-label="Aucun type" create-label="Ajouter un type" @create="openTypeModal(null)" />
+                        <button type="button" :disabled="disabled || !selectedType"
+                            aria-label="Modifier le type de semi-remorque" title="Modifier le type de semi-remorque"
+                            class="rounded-xl border border-slate-300 p-3 text-slate-600 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+                            @click="selectedType && openTypeModal(selectedType)">
+                            <Pencil :size="18" aria-hidden="true" />
+                        </button>
+                    </div>
+                </div>
+                <div v-if="selectedType" class="mt-4 space-y-3">
+                    <div class="grid gap-4 sm:grid-cols-2">
+                        <label class="block text-sm font-medium text-slate-700">
+                            Chargement (minutes)
+                            <input :value="selectedType.loadingDuration" type="number" readonly
+                                class="mt-1 block w-full rounded-xl border border-slate-300 bg-slate-100 px-4 py-3" />
+                        </label>
+                        <label class="block text-sm font-medium text-slate-700">
+                            Déchargement (minutes)
+                            <input :value="selectedType.unloadingDuration" type="number" readonly
+                                class="mt-1 block w-full rounded-xl border border-slate-300 bg-slate-100 px-4 py-3" />
+                        </label>
+                    </div>
                 </div>
             </div>
         </section>
@@ -115,5 +160,7 @@ defineProps<{ disabled?: boolean }>()
             </div>
         </section>
 
+        <TrailerTypeModal :show="showTypeModal" :types="trailerTypes" :trailer-type="editingType"
+            @close="showTypeModal = false" @saved="onTypeSaved" />
     </div>
 </template>

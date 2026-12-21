@@ -42,6 +42,8 @@ export interface TransportRouteDetail {
     routeType: "FASTEST" | "CHEAPEST" | null;
     departureStart: string | null;
     arrivalStart: string | null;
+    loadingDuration: number | null;
+    unloadingDuration: number | null;
     waypoints: Position[];
     costs: TransportCosts;
     routingCosts: RouteCostDetailsDto;

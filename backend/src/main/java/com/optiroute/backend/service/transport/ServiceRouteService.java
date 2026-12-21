@@ -68,7 +68,7 @@ public class ServiceRouteService {
         TransportRequest last = segments.getLast().request();
         ServiceTiming firstTiming = first.serviceTiming();
         ServiceTiming lastTiming = last.serviceTiming();
-        ServiceTiming serviceTiming = new ServiceTiming(firstTiming.loadingDurationMinutes(), firstTiming.unloadingDurationMinutes(), firstTiming.departureStart(),
+        ServiceTiming serviceTiming = new ServiceTiming(firstTiming.loadingDurationMinutes(), lastTiming.unloadingDurationMinutes(), firstTiming.departureStart(),
             firstTiming.departureEnd(), lastTiming.arrivalStart(), lastTiming.arrivalEnd());
         TransportRequest serviceRequest = copyDashdocRequest(first,service.getCustomerId(),serviceTiming,first.waypoints());
         BigDecimal previousRevenue = service.getRevenue();
@@ -139,7 +139,8 @@ public class ServiceRouteService {
         return service;
     }
 
-    private void shiftDashdocSegment(List<Route> routes, DashdocTransportMapper.Segment segment, DashdocTransportMapper.SegmentTiming previous, boolean newlyPlanned) {
+    private void shiftDashdocSegment(List<Route> routes, DashdocTransportMapper.Segment segment, DashdocTransportMapper.SegmentTiming previous,
+            boolean newlyPlanned) {
         TransportRequest request = segment.request();
         Route first = routes.getFirst();
         Route last = routes.getLast();
@@ -152,7 +153,8 @@ public class ServiceRouteService {
         }
         boolean timeChanged = !newlyPlanned
             && (previous.reference() == null || previous.mode() != request.timeMode()
-                || !previous.reference().isEqual(request.routeTime()) || !Objects.equals(previous.loadingStart(),segment.loadingStart()));
+                || !previous.reference().isEqual(request.routeTime()) || !Objects.equals(previous.loadingStart(),segment.loadingStart())
+                || !Objects.equals(first.getLoadingDuration(), request.serviceTiming().loadingDurationMinutes()));
         Duration shift = Duration.ZERO;
         if (timeChanged || (!newlyPlanned && request.timeMode() == RouteTimeMode.ARRIVAL && segment.loadingStart() != null)) {
             OffsetDateTime anchor = request.timeMode() == RouteTimeMode.ARRIVAL ? last.getArrivalStart() : first.getDepartureStart();
@@ -166,6 +168,8 @@ public class ServiceRouteService {
         for (int i = 0; i < routes.size(); i++) {
             Route route = routes.get(i);
             route.setSegmentUid(segment.uid());
+            route.setLoadingDuration(i == 0 ? request.serviceTiming().loadingDurationMinutes() : Integer.valueOf(0));
+            route.setUnloadingDuration(i == routes.size() - 1 ? request.serviceTiming().unloadingDurationMinutes() : Integer.valueOf(0));
             route.setDepartureStart(route.getDepartureStart().plus(shift));
             route.setArrivalStart(route.getArrivalStart().plus(shift));
             route.setDriverId(request.driverId());
@@ -215,10 +219,12 @@ public class ServiceRouteService {
         applyService(service,req);
         service = serviceRepository.save(service);
 
-        for (TransportRouteSegment segment : segments) {
+        for (int i = 0; i < segments.size(); i++) {
+            TransportRouteSegment segment = segments.get(i);
             Route route = new Route();
             route.setService(service);
             applyRoute(route,segment);
+            applyDurations(route, req.serviceTiming(), i, segments.size());
             routeRepository.save(route);
         }
 
@@ -246,6 +252,7 @@ public class ServiceRouteService {
             Route route = index < existingRoutes.size() ? existingRoutes.get(index) : new Route();
             route.setService(service);
             applyRoute(route,segments.get(index));
+            applyDurations(route, req.serviceTiming(), index, segments.size());
             plannedRoutes.add(routeRepository.save(route));
         }
         reassignEvents(events,segments,plannedRoutes);
@@ -272,6 +279,8 @@ public class ServiceRouteService {
     public Route updateRoute(Long serviceId, Long routeId, RouteSegmentRequest req) {
         Route route = routeRepository.findById(routeId).filter(candidate -> candidate.getService().getId().equals(serviceId))
             .orElseThrow(() -> new EntityNotFoundException("Route " + routeId + " not found for service " + serviceId));
+        boolean durationsChanged = !Objects.equals(route.getLoadingDuration(), req.loadingDuration())
+            || !Objects.equals(route.getUnloadingDuration(), req.unloadingDuration());
         RouteDto routeDto = req.selectedRoute();
         boolean endpointsChanged = Double.compare(route.getOriginLat(),req.originLat()) != 0 || Double.compare(route.getOriginLng(),req.originLng()) != 0
             || Double.compare(route.getDestinationLat(),req.destinationLat()) != 0 || Double.compare(route.getDestinationLng(),req.destinationLng()) != 0;
@@ -281,6 +290,8 @@ public class ServiceRouteService {
         route.setTractorId(req.tractorId());
         route.setSemiTrailerId(req.semiTrailerId());
         route.setEmptyTrip(req.emptyTrip());
+        route.setLoadingDuration(req.loadingDuration());
+        route.setUnloadingDuration(req.unloadingDuration());
         route.setWaypoints(userWaypoints(req.waypoints()));
 
         route.setOriginName(req.originName());
@@ -311,6 +322,9 @@ public class ServiceRouteService {
             attachEvent(event,route);
         }
         eventRepository.saveAll(events);
+        if (durationsChanged && routeRepository.requestEmptyTripRefresh() != 1) {
+            throw new IllegalStateException("État des liaisons à vide absent.");
+        }
 
         return route;
     }
@@ -344,9 +358,6 @@ public class ServiceRouteService {
         }
         service.setCustomerId(req.customerId());
         service.setRevenue(req.revenue());
-        service.setLoadingDurationMinutes(req.loadingDurationMinutes());
-        service.setUnloadingDurationMinutes(req.unloadingDurationMinutes());
-
         return serviceRepository.save(service);
     }
 
@@ -430,6 +441,15 @@ public class ServiceRouteService {
             }
         }
         applyService(service,req);
+        if (req.serviceTiming() != null) {
+            boolean durationsChanged = !Objects.equals(routes.getFirst().getLoadingDuration(), req.serviceTiming().loadingDurationMinutes())
+                || !Objects.equals(routes.getLast().getUnloadingDuration(), req.serviceTiming().unloadingDurationMinutes());
+            routes.getFirst().setLoadingDuration(req.serviceTiming().loadingDurationMinutes());
+            routes.getLast().setUnloadingDuration(req.serviceTiming().unloadingDurationMinutes());
+            if (durationsChanged && routeRepository.requestEmptyTripRefresh() != 1) {
+                throw new IllegalStateException("État des liaisons à vide absent.");
+            }
+        }
         routes.getFirst().setOriginName(req.originName());
         routes.getFirst().setOriginAddress(req.originAddress());
         routes.getLast().setDestinationName(req.destinationName());
@@ -540,12 +560,17 @@ public class ServiceRouteService {
         }
         if (req.serviceTiming() != null) {
             var timing = req.serviceTiming();
-            service.setLoadingDurationMinutes(timing.loadingDurationMinutes());
-            service.setUnloadingDurationMinutes(timing.unloadingDurationMinutes());
             service.setDepartureStart(timing.departureStart());
             service.setDepartureEnd(timing.departureEnd());
             service.setArrivalStart(timing.arrivalStart());
             service.setArrivalEnd(timing.arrivalEnd());
+        }
+    }
+
+    private static void applyDurations(Route route, ServiceTiming timing, int index, int count) {
+        if (timing != null) {
+            route.setLoadingDuration(index == 0 ? timing.loadingDurationMinutes() : Integer.valueOf(0));
+            route.setUnloadingDuration(index == count - 1 ? timing.unloadingDurationMinutes() : Integer.valueOf(0));
         }
     }
 

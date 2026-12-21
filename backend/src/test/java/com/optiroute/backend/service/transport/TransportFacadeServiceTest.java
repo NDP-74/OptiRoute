@@ -196,7 +196,7 @@ class TransportFacadeServiceTest {
         verify(drafts).update(1L, request, segments, pending, List.of(101L));
 
         var segment = new RouteSegmentRequest(7L, 20L, null, false, request.routeTime(), request.timeMode(),
-            "Origine", null, 48, 2, "Livraison", null, 46, 4, List.of(), selected, false, List.of(), pending);
+            "Origine", null, 48, 2, "Livraison", null, 46, 4, List.of(), selected, false, List.of(), pending, null, null);
         facade.updateRoute(1L, 12L, segment);
         verify(drafts).updateRoute(1L, 12L, segment);
     }

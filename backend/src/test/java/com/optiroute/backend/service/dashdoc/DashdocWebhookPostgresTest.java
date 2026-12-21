@@ -63,6 +63,7 @@ class DashdocWebhookPostgresTest {
         route.setArrivalStart(departure.plusHours(2));
         when(services.findById(7L)).thenReturn(Optional.of(service));
         when(routes.findByServiceIdOrderByIdAsc(7L)).thenReturn(List.of(route));
+        when(routes.requestEmptyTripRefresh()).thenReturn(1);
         var request = new TransportRequest("Transport", 1L, 2L, null, null, false, "uid", "DASHDOC",
             departure.plusHours(2), RouteTimeMode.DEPARTURE, "Origine", null, 45, 4,
             "Destination", null, 48, 2, null,
@@ -104,7 +105,7 @@ class DashdocWebhookPostgresTest {
         long stale = first + 2;
         try {
             when(services.findAllByExternalSourceAndExternalId("DASHDOC", uid)).thenReturn(List.of());
-            when(mapper.mapSegments(any(), anyList(), anyList(), anyList(), eq(30), eq(30)))
+            when(mapper.mapSegments(any(), anyList(), anyList(), anyList()))
                 .thenThrow(new DashdocTransportMappingException("Conducteur introuvable"));
             String assigned = """
                 {"type":"transport.updated","webhook_event_pk":%d,

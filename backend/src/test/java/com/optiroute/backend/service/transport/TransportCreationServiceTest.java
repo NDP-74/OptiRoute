@@ -155,7 +155,7 @@ class TransportCreationServiceTest {
         route.setId(10L);
         var request = new RouteSegmentRequest(1L, 20L, null, false,
             java.time.OffsetDateTime.parse("2026-10-30T10:00:00+01:00"), RouteTimeMode.DEPARTURE,
-            "A", null, 48, 2, "B", null, 46, 4, List.of(), new RouteDto(), false, List.of(101L), List.of(draft));
+            "A", null, 48, 2, "B", null, 46, 4, List.of(), new RouteDto(), false, List.of(101L), List.of(draft), null, null);
         when(points.findById(5L)).thenReturn(Optional.of(point));
         when(serviceRoutes.updateRoute(7L, 10L, request)).thenReturn(route);
 
@@ -178,9 +178,9 @@ class TransportCreationServiceTest {
         route.setId(10L);
         var time = java.time.OffsetDateTime.parse("2026-10-30T10:00:00+01:00");
         var request = new RouteSegmentRequest(1L, 20L, null, false, time, RouteTimeMode.DEPARTURE,
-            "A", null, 48, 2, "B", null, 46, 4, List.of(waypoint), new RouteDto(), true, List.of(101L), List.of(draft));
+            "A", null, 48, 2, "B", null, 46, 4, List.of(waypoint), new RouteDto(), true, List.of(101L), List.of(draft), null, null);
         var stale = new RouteSegmentRequest(1L, 20L, null, false, time, RouteTimeMode.DEPARTURE,
-            "A", null, 48, 2, "B", null, 46, 4, List.of(waypoint), new RouteDto(), false, List.of(101L), List.of(draft));
+            "A", null, 48, 2, "B", null, 46, 4, List.of(waypoint), new RouteDto(), false, List.of(101L), List.of(draft), null, null);
         when(points.findById(5L)).thenReturn(Optional.of(point));
         when(serviceRoutes.updateRoute(7L, 10L, request)).thenReturn(route);
 

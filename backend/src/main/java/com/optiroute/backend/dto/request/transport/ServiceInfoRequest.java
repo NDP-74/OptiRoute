@@ -9,7 +9,5 @@ import jakarta.validation.constraints.Size;
 public record ServiceInfoRequest(
         @Size(max = 255) String name,
         Long customerId,
-        @PositiveOrZero BigDecimal revenue,
-        @PositiveOrZero Integer loadingDurationMinutes,
-        @PositiveOrZero Integer unloadingDurationMinutes) {
+        @PositiveOrZero BigDecimal revenue) {
 }

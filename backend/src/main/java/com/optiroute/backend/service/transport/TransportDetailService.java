@@ -120,7 +120,7 @@ public class TransportDetailService {
             route.getPolyline(), route.getRouteType(),
 
             costs, selectedRouteDetail.routingCosts(), revenue,
-            new ServiceTiming(service.getLoadingDurationMinutes(), service.getUnloadingDurationMinutes(),
+            new ServiceTiming(route.getLoadingDuration(), route.getUnloadingDuration(),
                 service.getDepartureStart(), service.getDepartureEnd(), service.getArrivalStart(), service.getArrivalEnd()),
             route.getDepartureStart(), route.getArrivalStart(),
             route.getWaypoints() == null ? List.of() : route.getWaypoints(),
@@ -145,7 +145,7 @@ public class TransportDetailService {
             route.getOriginAddress(), route.getOriginLat(), route.getOriginLng(), route.getDestinationName(),
             route.getDestinationAddress(), route.getDestinationLat(), route.getDestinationLng(),
             route.getDistanceMeters(), route.getDurationSeconds(), route.getPolyline(), route.getRouteType(),
-            route.getDepartureStart(), route.getArrivalStart(),
+            route.getDepartureStart(), route.getArrivalStart(), route.getLoadingDuration(), route.getUnloadingDuration(),
             route.getWaypoints() == null ? List.of() : route.getWaypoints(), transportCostService.calculate(route),
             routingCosts(route),
             ServiceRouteRevenueAllocator.allocate(service.getRevenue(), serviceRoutes, route),

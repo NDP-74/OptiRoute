@@ -397,10 +397,10 @@ watch(
                         :value="formatDateTime(activeTransport.departureStart)" />
                     <TransportDetailItem v-if="activeTransport.arrivalStart" label="Arrivée"
                         :value="formatDateTime(activeTransport.arrivalStart)" />
-                    <TransportDetailItem v-if="activeTransport.serviceTiming?.loadingDurationMinutes != null"
-                        label="Chargement" :value="`${activeTransport.serviceTiming.loadingDurationMinutes} min`" />
-                    <TransportDetailItem v-if="activeTransport.serviceTiming?.unloadingDurationMinutes != null"
-                        label="Déchargement" :value="`${activeTransport.serviceTiming.unloadingDurationMinutes} min`" />
+                    <TransportDetailItem v-if="activeRoute?.loadingDuration != null"
+                        label="Chargement" :value="`${activeRoute.loadingDuration} min`" />
+                    <TransportDetailItem v-if="activeRoute?.unloadingDuration != null"
+                        label="Déchargement" :value="`${activeRoute.unloadingDuration} min`" />
                 </div>
             </section>
 

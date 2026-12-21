@@ -31,6 +31,8 @@ public record TransportRouteDetailResponse(
     GpsModeType routeType,
     OffsetDateTime departureStart,
     OffsetDateTime arrivalStart,
+    Integer loadingDuration,
+    Integer unloadingDuration,
     List<Position> waypoints,
     TransportCostDetailsResponse costs,
     RouteCostDetailsDto routingCosts,

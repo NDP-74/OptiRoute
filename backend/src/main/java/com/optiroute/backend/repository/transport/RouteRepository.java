@@ -6,6 +6,8 @@ import java.util.Optional;
 
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.EntityGraph;
+import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.data.jpa.repository.Query;
 
 import com.optiroute.backend.entity.transport.Route;
 
@@ -37,4 +39,8 @@ public interface RouteRepository extends JpaRepository<Route, Long> {
     );
 
     void deleteByServiceId(Long serviceId);
+
+    @Modifying
+    @Query(value = "update empty_trip_refresh set requested = true, next_attempt = current_timestamp where id = 1", nativeQuery = true)
+    int requestEmptyTripRefresh();
 }

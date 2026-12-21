@@ -170,8 +170,8 @@ function onCustomerCreated(customer: CustomerSummary) {
 }
 
 const isSaving = ref(false)
-const loadingDurationMinutes = ref<number | ''>('')
-const unloadingDurationMinutes = ref<number | ''>('')
+const loadingDurationMinutes = ref<number | ''>(0)
+const unloadingDurationMinutes = ref<number | ''>(0)
 
 // Segments du service en cours de modification : la modification porte sur le service entier
 const editingRoutes = computed(() => props.editingTransport?.routes ?? [])
@@ -394,8 +394,8 @@ function serviceRevenue(transport: TransportDetail): number | null {
 
 async function initializeFromProps() {
     routeDirty.value = false
-    loadingDurationMinutes.value = props.editingTransport?.serviceTiming?.loadingDurationMinutes ?? ''
-    unloadingDurationMinutes.value = props.editingTransport?.serviceTiming?.unloadingDurationMinutes ?? ''
+    loadingDurationMinutes.value = props.editingTransport ? (props.editingTransport.routes[0]?.loadingDuration ?? '') : 0
+    unloadingDurationMinutes.value = props.editingTransport ? (props.editingTransport.routes.at(-1)?.unloadingDuration ?? '') : 0
 
     if (props.editingTransport) {
         const transport = props.editingTransport
@@ -750,14 +750,13 @@ onMounted(async () => {
                                 <RouteForm :key="formSession" :initial-request="initialFormRequest" :events="formEvents"
                                     v-model:tractor-id="tractorId" v-model:semi-trailer-id="semiTrailerId"
                                     v-model:driver-id="driverId" v-model:empty-trip="emptyTrip" removable-events
-                                    :edit-mode="!!editingTransport"
-                                    :recalculation-required="requiresRecalculation"
+                                    :edit-mode="!!editingTransport" :recalculation-required="requiresRecalculation"
                                     auto-calculate-events
                                     :event-calculation-mode="editingTransport ? displayedRoutes[selectedRouteIndex]?.type ?? initialFormRequest?.mode : undefined"
                                     :only-mode="editingTransport ? calculationMode ?? undefined : undefined"
-                                    :disable-calculation="disableCalculation"
-                                    @remove-event="eventToDelete = $event" @edit-event="openEvent($event)"
-                                    @changed="handleFormChanged" @route-calculated="handleRouteCalculated" />
+                                    :disable-calculation="disableCalculation" @remove-event="eventToDelete = $event"
+                                    @edit-event="openEvent($event)" @changed="handleFormChanged"
+                                    @route-calculated="handleRouteCalculated" />
                                 <p v-if="requiresRecalculation" class="mt-3 text-xs text-amber-700" role="status">
                                     Recalculez l’itinéraire pour prendre en compte vos modifications.
                                 </p>
@@ -777,7 +776,7 @@ onMounted(async () => {
                                 <div class="mt-2 flex items-center justify-between gap-3">
                                     <span class="font-semibold">{{ formatCurrency(route.costs.totalCost) }}</span>
                                     <span class="text-sm font-semibold">{{ formatDurationSeconds(route.duration)
-                                        }}</span>
+                                    }}</span>
                                 </div>
                                 <div class="mt-1 text-xs text-slate-500">{{ formatDistance(route.distanceMeters) }}
                                 </div>
@@ -809,7 +808,7 @@ onMounted(async () => {
                                         <div>
                                             <p class="text-slate-500">Durée</p>
                                             <p class="font-semibold">{{ formatDurationSeconds(effectiveRoute.duration)
-                                                }}
+                                            }}
                                             </p>
                                         </div>
                                     </div>
@@ -837,7 +836,7 @@ onMounted(async () => {
                                         <div>
                                             <p class="text-slate-500">Coût total</p>
                                             <p class="font-semibold">{{ formatCurrency(effectiveRoute.costs.totalCost)
-                                                }}
+                                            }}
                                             </p>
                                         </div>
                                     </div>
@@ -901,10 +900,10 @@ onMounted(async () => {
     </component>
     <ConfirmDeleteModal :show="eventToDelete !== null" title="Supprimer l’événement" :message="editingTransport
         ? 'Supprimer cet événement ? La suppression sera enregistrée avec les modifications du service.'
-        : 'Supprimer cet événement provisoire ?'" @close="eventToDelete = null"
-        @confirm="confirmDeleteEvent" />
-    <AssignEventModal :show="showEventModal" :transport="eventTransport" :event="eventToEdit" :draft="!editingTransport || !eventToEdit || eventToEdit.id < 0"
-        @draft-saved="saveDraftEvent" @saved="emit('saved')" @close="showEventModal = false; eventToEdit = null" />
+        : 'Supprimer cet événement provisoire ?'" @close="eventToDelete = null" @confirm="confirmDeleteEvent" />
+    <AssignEventModal :show="showEventModal" :transport="eventTransport" :event="eventToEdit"
+        :draft="!editingTransport || !eventToEdit || eventToEdit.id < 0" @draft-saved="saveDraftEvent"
+        @saved="emit('saved')" @close="showEventModal = false; eventToEdit = null" />
     <TractorModal :show="showCreateTractor" @close="showCreateTractor = false" @created="onTractorCreated" />
     <SemiTrailerModal :show="showCreateSemiTrailer" @close="showCreateSemiTrailer = false"
         @created="onSemiTrailerCreated" />

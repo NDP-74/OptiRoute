@@ -10,6 +10,7 @@ import com.optiroute.backend.type.RouteTimeMode;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
+import jakarta.validation.constraints.PositiveOrZero;
 
 // Modification d'un seul segment (route) d'un service, sans impact sur les autres segments
 public record RouteSegmentRequest(
@@ -26,5 +27,6 @@ public record RouteSegmentRequest(
         List<@NotNull @Valid Position> waypoints,
 
         @NotNull RouteDto selectedRoute, boolean replaceRoute, List<@NotNull @Positive Long> deletedEventIds,
-        List<@NotNull @Valid PendingEventRequest> events) {
+        List<@NotNull @Valid PendingEventRequest> events,
+        @PositiveOrZero Integer loadingDuration, @PositiveOrZero Integer unloadingDuration) {
 }

@@ -10,10 +10,14 @@ import type {
 export type TrailerTypeOption = {
     id: number;
     label: string;
+    loadingDuration: number;
+    unloadingDuration: number;
 };
 
 export type TrailerTypeRequest = {
     label: string;
+    loadingDuration: number;
+    unloadingDuration: number;
 };
 
 export const getSemiTrailers = async (): Promise<SemiTrailerSummary[]> => {

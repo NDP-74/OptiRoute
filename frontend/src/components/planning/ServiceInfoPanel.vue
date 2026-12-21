@@ -34,8 +34,6 @@ const customerOptions = computed(() => customers.value.map(customer => ({
 })))
 const customerId = ref<number | null>(props.transport.customerId)
 const revenue = ref<number | ''>(serviceRevenue(props.transport))
-const loadingDurationMinutes = ref<number | ''>(props.transport.serviceTiming?.loadingDurationMinutes ?? '')
-const unloadingDurationMinutes = ref<number | ''>(props.transport.serviceTiming?.unloadingDurationMinutes ?? '')
 const isSaving = ref(false)
 
 function onCustomerCreated(customer: CustomerSummary) {
@@ -74,11 +72,6 @@ function cancel() {
 
 async function save() {
     if (isSaving.value) return
-    if ([loadingDurationMinutes.value, unloadingDurationMinutes.value]
-        .some(value => value !== '' && (!Number.isInteger(value) || value < 0))) {
-        notification.error('Enregistrement impossible', 'Les durées doivent être des nombres entiers positifs ou nuls.')
-        return
-    }
     if (revenue.value !== '' && revenue.value < 0) {
         notification.error('Enregistrement impossible', 'Le chiffre d’affaires ne peut pas être négatif.')
         return
@@ -90,8 +83,6 @@ async function save() {
             name: serviceName.value,
             customerId: customerId.value,
             revenue: revenue.value === '' ? null : revenue.value,
-            loadingDurationMinutes: loadingDurationMinutes.value === '' ? null : loadingDurationMinutes.value,
-            unloadingDurationMinutes: unloadingDurationMinutes.value === '' ? null : unloadingDurationMinutes.value,
         })
         notification.success('Service mis à jour', 'Les itinéraires et horaires sont inchangés.')
         emit('saved')
@@ -132,19 +123,6 @@ async function save() {
                     </span>
                 </label>
 
-                <fieldset class="grid grid-cols-2 gap-3">
-                    <legend class="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">Durées (minutes)</legend>
-                    <label class="block text-xs text-slate-500">
-                        Chargement
-                        <input v-model.number="loadingDurationMinutes" type="number" min="0" step="1"
-                            class="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm" />
-                    </label>
-                    <label class="block text-xs text-slate-500">
-                        Déchargement
-                        <input v-model.number="unloadingDurationMinutes" type="number" min="0" step="1"
-                            class="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm" />
-                    </label>
-                </fieldset>
             </section>
 
             <section class="space-y-3 rounded-2xl border border-slate-200 p-5">

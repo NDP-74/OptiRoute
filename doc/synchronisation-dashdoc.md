@@ -6,7 +6,7 @@ Pour une présentation métier du fonctionnement actuel, voir la [documentation 
 
 ## 1. Modèle métier
 
-- Un **service** représente la mission Dashdoc : client, chiffre d'affaires, identifiant/source externes, fenêtres horaires d'origine et durées de chargement/déchargement.
+- Un **service** représente la mission Dashdoc : client, chiffre d'affaires, identifiant/source externes et fenêtres horaires d'origine.
 - Un **trajet (`Route`)** représente une portion opérationnelle calculée de cette mission. Un service peut avoir plusieurs trajets, notamment après découpage sur plusieurs journées.
 - Le service conserve les **fenêtres sources**. Un trajet conserve ses propres horaires calculés, sa géométrie, ses kilomètres, sa durée, ses coûts et ses waypoints.
 - Les fenêtres horaires ne sont pas des heures fixes de trajet : elles expriment les limites autorisées sur les opérations logistiques.
@@ -100,14 +100,16 @@ Les webhooks `transport.updated` créent ou mettent à jour le service ; `transp
 
 ### 3.2 Durées de manutention
 
-Le service conserve :
+Chaque route conserve :
 
-- `loadingDurationMinutes` ;
-- `unloadingDurationMinutes`.
+- `loadingDuration` ;
+- `unloadingDuration`.
 
-Valeur initiale pour les imports Dashdoc : **30 minutes pour le chargement et 30 minutes pour le déchargement**.
+Pour l'ensemble du service Dashdoc, le premier trajet porte le chargement du type de sa semi-remorque et le dernier trajet le déchargement du type de la sienne ; tous les autres trajets portent 0/0. Si le service ne comporte qu'un trajet, il porte les deux durées. Cela s'applique aussi aux portions issues d'un découpage multijour. Les durées sont modifiables depuis le formulaire d'une semi-remorque et sont communes à toutes celles de ce type. Les types existants et nouveaux commencent à **30 minutes pour chaque opération**. Une semi-remorque ou un type absent rend l'événement `IGNORED` sans modifier le service.
 
-Ces champs sont renseignables manuellement dans OptiRoute. Lors d'une mise à jour Dashdoc, conserver toute durée déjà enregistrée ; appliquer 30 minutes à la création ou lorsque la durée est absente. Les anciennes valeurs de 45 minutes ne sont donc pas modifiées automatiquement. Le modèle ne porte pas de marqueur de provenance de ces durées.
+À chaque synchronisation, cette répartition remplace les durées des trajets, y compris les valeurs modifiées manuellement dans l'onglet du trajet ; elle est réévaluée si les segments changent ou sont réordonnés. Modifier un type ne déclenche pas de synchronisation : les durées prennent effet au prochain webhook du transport. Les événements déjà terminés ne sont pas retraités automatiquement.
+
+Avant le déploiement, sauvegarder la base et arrêter les anciens backends, puis appliquer dans l'ordre `backend/src/main/resources/db/manual/2026-12-21-trailer-type-durations.sql` et `backend/src/main/resources/db/manual/2026-12-21-move-service-durations-to-route.sql`. Le second script, à usage unique, remplace les durées de **toutes les routes existantes** par 30/30 minutes, y compris les portions multijours et les trajets à vide, supprime les colonnes du service et demande la réconciliation des liaisons à vide. Les coûts et disponibilités peuvent changer, sans recalcul automatique des horaires des trajets chargés. Vérifier les résultats avant la remise en service. Les deux scripts n'ont pas été exécutés automatiquement.
 
 Une durée s'applique à l'opération réelle de chargement ou de déchargement. Un point d'arrêt nocturne ne constitue pas un nouveau chargement/déchargement et ne duplique pas la durée. Si le conducteur est déjà chargé, le chargement restant à effectuer vaut zéro.
 
@@ -166,7 +168,7 @@ Après le traitement de la file Dashdoc, un traitement indépendant réconcilie 
 - Origine : livraison du trajet précédent. Destination : chargement du suivant. Si les coordonnées sont identiques, aucun trajet à vide.
 - Si le trajet chargé suivant part avant l'arrivée du précédent, ne pas générer de liaison à vide entre ces trajets. Une liaison existante devenue inutile est retirée selon les règles de conservation des étapes et événements ci-dessous. Un départ exactement à l'arrivée n'est pas considéré comme un chevauchement.
 - Cible de calcul : début du créneau prévu du segment suivant dans le dernier webhook `DONE`. Pour un service manuel, utiliser son début de chargement enregistré. Sans cette heure exploitable, ne pas inventer d'horaire : signaler un conflit.
-- Calculer une arrivée à cette heure, puis vérifier la disponibilité : **arrivée précédente + durée de déchargement du service précédent**.
+- Calculer une arrivée à cette heure, puis vérifier la disponibilité : **arrivée précédente + durée de déchargement de la route précédente**.
 - Si nécessaire, décaler le départ à cette disponibilité, **sans refaire le calcul GPS**. L'arrivée suit avec la même durée. Si elle dépasse la fin du créneau de chargement, conserver le trajet et signaler le retard ; si aucune fin de créneau n'est connue, comparer au début cible. Le trajet chargé suivant n'est pas décalé automatiquement.
 - Le trajet est créé dans un **service à vide séparé**, nommé « nom du lieu de départ - nom du lieu d'arrivée », avec un CA nul, sans chargement/déchargement propre. Ses coûts sont calculés normalement et ne sont pas répartis sur les services chargés. Sa semi-remorque est celle du trajet suivant. Les services existants sont renommés lors d'une prochaine mise à jour de leur liaison, pas simplement lors du déploiement.
 - Une nouvelle version des horaires ou affectations actualise la liaison existante sans nouveau GPS. Seul un changement de coordonnées recalcule son itinéraire, en conservant son mode GPS. L'association repose sur les services/segments, pas uniquement sur les identifiants des portions : un nouveau découpage ne crée pas de doublon.
@@ -463,7 +465,7 @@ Le retour au stationnement retenu peut dépasser 20 h. Les waypoints sont répar
 ## 5. Vérifications de la synchronisation
 
 1. Un `updated` crée le service absent et un ou plusieurs trajets par segment, avec leurs affectations propres et sans doublon au rejeu.
-2. Un segment sans conducteur ou tracteur associé dans OptiRoute rend l'événement `IGNORED` sans modifier le service. Une suppression Dashdoc supprime le service.
+2. Un segment sans conducteur ou tracteur associé dans OptiRoute, ou sans semi-remorque et type renseignés, rend l'événement `IGNORED` sans modifier le service. Une suppression Dashdoc supprime le service.
 3. L'arrivée minimale est la cible GPS ; après chargement, le départ et l'arrivée sont décalés ensemble. Un dépassement de la borne maximale apparaît en rouge dans le planning.
 4. Les changements d'horaire ne recalculent pas l'itinéraire ; un changement de coordonnées recalcule seulement le segment concerné, en utilisant le mode rapide ou économique enregistré. La création utilise le mode rapide.
 5. Si un segment n'a aucune date de référence utilisable, l'événement est immédiatement `FAILED`. Les erreurs temporaires sont retentées ; aucune synchronisation partielle n'est enregistrée.
@@ -474,8 +476,8 @@ Le retour au stationnement retenu peut dépasser 20 h. Les waypoints sont répar
 - La [documentation Dashdoc v4](https://developer.dashdoc.com/docs/webhooks/webhooks-v2) indique que `data` reflète le transport au moment de la création du webhook, sous réserve des droits de visibilité de la connexion ; `created` permet d'ordonner les versions. Les changements d'état et de suivi (`assigned`, `on_loading_site`, `loading_complete`, etc.) possèdent leurs propres événements : l'abonnement actuel à `updated` et `deleted` ne garantit donc pas leur réception immédiate.
 - Appliquer les scripts `backend/src/main/resources/db/manual/2026-12-02-add-dashdoc-webhook-events.sql` et `backend/src/main/resources/db/manual/2026-12-14-add-dashdoc-segment-route.sql`. Ce dernier migre les identifiants de l'ancienne colonne puis supprime les champs Dashdoc précédemment ajoutés à `route`. Supprimer préalablement les anciens services Dashdoc sans association de segment. Une réponse 202 confirme l'enregistrement de l'événement, pas la fin du calcul.
 - Les événements `PENDING` sont traités dans l'ordre par transport ; un échec temporaire est retenté toutes les cinq minutes, jusqu'à cinq nouvelles tentatives, puis passe en `FAILED`. Une suppression plus récente peut dépasser un événement bloqué. Un événement est `IGNORED` si son affectation est absente ou non reconnue, ou s'il est remplacé par un événement plus récent. Le motif est consultable dans son détail. Les événements `DONE`, `IGNORED` et `FAILED` ne sont pas retentés.
-- Chaque conducteur est associé par `trucker.display_name` au prénom et nom OptiRoute normalisés ; chaque véhicule par `vehicle.license_plate`. Une remorque renseignée doit correspondre à une semi-remorque OptiRoute.
-- Le service est identifié par `data.uid`, son nom vient du premier donneur d'ordre ou des adresses du premier segment, et son chiffre d'affaires de `pricing_total_price` si présent. Le client et les durées de manutention OptiRoute sont conservés.
+- Chaque conducteur est associé par `trucker.display_name` au prénom et nom OptiRoute normalisés ; chaque véhicule par `vehicle.license_plate`. Une semi-remorque avec type est obligatoire pour chaque segment ; une plaque inconnue ou ambiguë provoque une erreur retentée.
+- Le service est identifié par `data.uid`, son nom vient du premier donneur d'ordre ou des adresses du premier segment, et son chiffre d'affaires de `pricing_total_price` si présent. Le client OptiRoute est conservé ; les durées proviennent des types de semi-remorques.
 - Lorsqu'un segment est supprimé dans Dashdoc, tous ses trajets OptiRoute sont supprimés avec leurs étapes et événements internes, sans bloquer la synchronisation ni supprimer les autres segments du service. Un recalcul d'un segment conservé préserve les étapes, les événements et leur mode GPS. Si les portions du segment ont des modes ou états à vide différents, le recalcul est refusé pour éviter un choix arbitraire.
 - Ne pas purger le dernier événement `DONE` d'un transport encore synchronisé : son payload est nécessaire pour retrouver l'ordre, les créneaux et les références d'horaires, sans colonnes supplémentaires sur les trajets.
 - Un ancien événement `DONE` contenant uniquement des dates sans heure précise reste lisible pour conserver les trajets déjà enregistrés ; une nouvelle référence prévue précise permet ensuite de les réactualiser. Les nouveaux événements sans référence horaire exploitable restent `IGNORED`.

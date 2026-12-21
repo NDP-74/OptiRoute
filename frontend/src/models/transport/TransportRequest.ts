@@ -74,14 +74,14 @@ export interface RouteSegmentRequest {
     replaceRoute?: boolean
     deletedEventIds?: number[]
     events?: PendingEventRequest[]
+    loadingDuration: number | null
+    unloadingDuration: number | null
 }
 
 export interface ServiceInfoRequest {
     name: string
     customerId?: number | null
     revenue?: number | null
-    loadingDurationMinutes?: number | null
-    unloadingDurationMinutes?: number | null
 }
 
 export interface AssignTransport {

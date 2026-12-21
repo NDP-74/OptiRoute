@@ -57,6 +57,8 @@ public class SemiTrailerService {
 
         TrailerType trailerType = new TrailerType();
         trailerType.setLabel(label);
+        trailerType.setLoadingDuration(request.loadingDuration());
+        trailerType.setUnloadingDuration(request.unloadingDuration());
         return toTrailerTypeResponse(trailerTypeRepository.save(trailerType));
     }
 
@@ -70,6 +72,8 @@ public class SemiTrailerService {
         });
 
         trailerType.setLabel(label);
+        trailerType.setLoadingDuration(request.loadingDuration());
+        trailerType.setUnloadingDuration(request.unloadingDuration());
         return toTrailerTypeResponse(trailerTypeRepository.save(trailerType));
     }
 
@@ -143,7 +147,8 @@ public class SemiTrailerService {
     }
 
     private TrailerTypeResponse toTrailerTypeResponse(TrailerType trailerType) {
-        return new TrailerTypeResponse(trailerType.getId(), trailerType.getLabel());
+        return new TrailerTypeResponse(trailerType.getId(), trailerType.getLabel(),
+            trailerType.getLoadingDuration(), trailerType.getUnloadingDuration());
     }
 
     private String validateTrailerTypeLabel(String label) {

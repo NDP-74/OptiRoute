@@ -28,10 +28,12 @@ import com.optiroute.backend.dto.response.route.RouteCostDetailsDto;
 import com.optiroute.backend.dto.response.route.RouteDto;
 import com.optiroute.backend.entity.event.Event;
 import com.optiroute.backend.entity.event.PointOfInterest;
+import com.optiroute.backend.entity.driver.Driver;
 import com.optiroute.backend.entity.transport.Route;
 import com.optiroute.backend.entity.transport.Service;
 import com.optiroute.backend.entity.vehicle.SemiTrailer;
 import com.optiroute.backend.entity.vehicle.Tractor;
+import com.optiroute.backend.entity.vehicle.TrailerType;
 import com.optiroute.backend.exception.TransportPlanningException;
 import com.optiroute.backend.mapper.RouteRequestFactory;
 import com.optiroute.backend.model.Position;
@@ -77,6 +79,139 @@ class ServiceRouteServiceTest {
 
         assertEquals(java.time.OffsetDateTime.parse("2026-12-18T11:00:00+01:00"), route.getDepartureStart());
         assertEquals(java.time.OffsetDateTime.parse("2026-12-18T12:00:00+01:00"), route.getArrivalStart());
+    }
+
+    @Test
+    void changingTrailerLoadingDurationReanchorsDepartureWithoutGps() throws Exception {
+        Service service = new Service(); service.setId(3L);
+        Route route = new Route(); route.setId(10L); route.setService(service); route.setSegmentUid("segment");
+        route.setLoadingDuration(45);
+        route.setDepartureStart(java.time.OffsetDateTime.parse("2026-12-18T10:45:00Z"));
+        route.setArrivalStart(java.time.OffsetDateTime.parse("2026-12-18T11:45:00Z"));
+        when(routes.findByServiceIdOrderByIdAsc(3L)).thenReturn(List.of(route));
+        when(services.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
+        var loadingStart = java.time.OffsetDateTime.parse("2026-12-18T10:00:00Z");
+        TransportRequest shorter = mapper.readValue("""
+            {"driverId":1,"routeTime":"2026-12-18T10:00:00Z","timeMode":"DEPARTURE",
+             "serviceTiming":{"loadingDurationMinutes":15,"unloadingDurationMinutes":20}}
+            """, TransportRequest.class);
+        var shortSegment = new DashdocTransportMapper.Segment("segment", 0, shorter, loadingStart);
+        var snapshot = timing(shortSegment);
+
+        subject.synchronizeDashdoc(service, List.of(shortSegment), Map.of("segment", snapshot),
+            (ignored, mode) -> { throw new AssertionError("Unexpected GPS recalculation"); });
+        assertEquals(loadingStart.plusMinutes(15), route.getDepartureStart());
+        assertEquals(15, route.getLoadingDuration());
+        assertEquals(20, route.getUnloadingDuration());
+
+        TransportRequest longer = mapper.readValue("""
+            {"driverId":1,"routeTime":"2026-12-18T10:00:00Z","timeMode":"DEPARTURE",
+             "serviceTiming":{"loadingDurationMinutes":60,"unloadingDurationMinutes":35}}
+            """, TransportRequest.class);
+        subject.synchronizeDashdoc(service, List.of(new DashdocTransportMapper.Segment("segment", 0, longer, loadingStart)),
+            Map.of("segment", snapshot), (ignored, mode) -> { throw new AssertionError("Unexpected GPS recalculation"); });
+        assertEquals(loadingStart.plusMinutes(60), route.getDepartureStart());
+        assertEquals(loadingStart.plusMinutes(120), route.getArrivalStart());
+        assertEquals(35, route.getUnloadingDuration());
+    }
+
+    @Test
+    void segmentDurationsAreStoredOnlyAtItsFirstAndLastPortions() throws Exception {
+        Service service = new Service(); service.setId(3L);
+        Route first = new Route(); first.setId(10L); first.setSegmentUid("segment");
+        first.setDepartureStart(java.time.OffsetDateTime.parse("2026-12-18T10:00:00Z"));
+        first.setArrivalStart(java.time.OffsetDateTime.parse("2026-12-18T12:00:00Z"));
+        Route last = new Route(); last.setId(11L); last.setSegmentUid("segment");
+        last.setDepartureStart(java.time.OffsetDateTime.parse("2026-12-19T08:00:00Z"));
+        last.setArrivalStart(java.time.OffsetDateTime.parse("2026-12-19T10:00:00Z"));
+        when(routes.findByServiceIdOrderByIdAsc(3L)).thenReturn(List.of(first, last));
+        when(services.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
+        TransportRequest request = mapper.readValue("""
+            {"driverId":1,"routeTime":"2026-12-19T10:00:00Z","timeMode":"ARRIVAL",
+             "serviceTiming":{"loadingDurationMinutes":15,"unloadingDurationMinutes":60}}
+            """, TransportRequest.class);
+        var segment = new DashdocTransportMapper.Segment("segment", 0, request, null);
+        subject.synchronizeDashdoc(service, List.of(segment), Map.of("segment", timing(segment)),
+            (ignored, mode) -> { throw new AssertionError("Unexpected GPS recalculation"); });
+        assertEquals(15, first.getLoadingDuration());
+        assertEquals(0, first.getUnloadingDuration());
+        assertEquals(0, last.getLoadingDuration());
+        assertEquals(60, last.getUnloadingDuration());
+    }
+
+    @Test
+    void dashdocDurationsFollowServiceBoundariesAfterSegmentReordering() throws Exception {
+        var transport = (com.fasterxml.jackson.databind.node.ObjectNode) mapper.readTree("""
+            {"uid":"transport","segments":[
+              {"uid":"a","sort_order":0,"trucker":{"display_name":"Camille Martin"},
+               "vehicle":{"license_plate":"AB123CD"},"trailers":[{"license_plate":"XY456ZZ"}],
+               "origin":{"address":{"name":"A","latitude":44,"longitude":4}},
+               "destination":{"address":{"name":"B","latitude":43,"longitude":4}},
+               "scheduled_end_range":{"start":"2026-12-18T12:00:00Z"}},
+              {"uid":"b","sort_order":1,"trucker":{"display_name":"Camille Martin"},
+               "vehicle":{"license_plate":"AB123CD"},"trailers":[{"license_plate":"XY456ZZ"}],
+               "origin":{"address":{"name":"B","latitude":43,"longitude":4}},
+               "destination":{"address":{"name":"C","latitude":42,"longitude":4}},
+               "scheduled_end_range":{"start":"2026-12-18T15:00:00Z"}},
+              {"uid":"c","sort_order":2,"trucker":{"display_name":"Camille Martin"},
+               "vehicle":{"license_plate":"AB123CD"},"trailers":[{"license_plate":"XY456ZZ"}],
+               "origin":{"address":{"name":"C","latitude":42,"longitude":4}},
+               "destination":{"address":{"name":"D","latitude":41,"longitude":4}},
+               "scheduled_end_range":{"start":"2026-12-18T18:00:00Z"}}
+            ]}
+            """);
+        Driver driver = new Driver(); driver.setId(1L); driver.setFirstName("Camille"); driver.setLastName("Martin");
+        Tractor tractor = new Tractor(); tractor.setId(2L); tractor.setRegistration("AB123CD");
+        TrailerType type = new TrailerType(); type.setLoadingDuration(15); type.setUnloadingDuration(60);
+        SemiTrailer trailer = new SemiTrailer(); trailer.setId(3L); trailer.setRegistration("XY456ZZ"); trailer.setTrailerType(type);
+        var dashdoc = new DashdocTransportMapper();
+        var mapped = dashdoc.mapSegments(transport, List.of(driver), List.of(tractor), List.of(trailer));
+        var previous = dashdoc.segmentTimings(transport).stream()
+            .collect(java.util.stream.Collectors.toMap(DashdocTransportMapper.SegmentTiming::uid, timing -> timing));
+        when(services.save(any())).thenAnswer(call -> {
+            Service service = call.getArgument(0); service.setId(3L); return service;
+        });
+        List<Route> saved = new java.util.ArrayList<>();
+        when(routes.save(any())).thenAnswer(call -> {
+            Route route = call.getArgument(0);
+            if (route.getId() == null) { route.setId((long) saved.size() + 1); saved.add(route); }
+            return route;
+        });
+        java.util.function.BiFunction<TransportRequest, GpsModeType, List<TransportRouteSegment>> planner = (request, mode) -> {
+            TransportRouteSegment portion = new TransportRouteSegment(request, estimate(), true);
+            return request.originLat() == 44 ? List.of(portion, portion) : List.of(portion);
+        };
+        Service service = subject.synchronizeDashdoc(null, mapped, Map.of(), planner);
+        assertEquals(List.of(15, 0, 0, 0), saved.stream().map(Route::getLoadingDuration).toList());
+        assertEquals(List.of(0, 0, 0, 60), saved.stream().map(Route::getUnloadingDuration).toList());
+
+        ((com.fasterxml.jackson.databind.node.ObjectNode) transport.withArray("segments").get(2)).put("sort_order", -1);
+        when(routes.findByServiceIdOrderByIdAsc(3L)).thenReturn(saved);
+        subject.synchronizeDashdoc(service, dashdoc.mapSegments(transport, List.of(driver), List.of(tractor), List.of(trailer)), previous,
+            (request, mode) -> { throw new AssertionError("Unexpected GPS recalculation"); });
+
+        assertEquals(List.of(0, 0, 0, 15), saved.stream().map(Route::getLoadingDuration).toList());
+        assertEquals(List.of(0, 0, 60, 0), saved.stream().map(Route::getUnloadingDuration).toList());
+    }
+
+    @Test
+    void manualMultidayTransportStoresHandlingOnlyOnFirstAndLastPortions() throws Exception {
+        TransportRequest request = mapper.readValue("""
+            {"driverId":1,"routeTime":"2026-12-18T10:00:00Z","timeMode":"DEPARTURE",
+             "serviceTiming":{"loadingDurationMinutes":15,"unloadingDurationMinutes":60}}
+            """, TransportRequest.class);
+        when(services.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
+        var planned = List.of(new TransportRouteSegment(request, estimate(), false),
+            new TransportRouteSegment(request, estimate(), false));
+
+        subject.create(request, planned);
+
+        ArgumentCaptor<Route> capture = ArgumentCaptor.forClass(Route.class);
+        verify(routes, times(2)).save(capture.capture());
+        assertEquals(15, capture.getAllValues().getFirst().getLoadingDuration());
+        assertEquals(0, capture.getAllValues().getFirst().getUnloadingDuration());
+        assertEquals(0, capture.getAllValues().getLast().getLoadingDuration());
+        assertEquals(60, capture.getAllValues().getLast().getUnloadingDuration());
     }
 
     @Test
@@ -445,13 +580,13 @@ class ServiceRouteServiceTest {
 
         Service saved = subject.create(request,estimate);
 
-        assertEquals(45,saved.getLoadingDurationMinutes());
-        assertEquals(30,saved.getUnloadingDurationMinutes());
         assertEquals(request.serviceTiming().departureStart(),saved.getDepartureStart());
         assertEquals(request.serviceTiming().arrivalEnd(),saved.getArrivalEnd());
         ArgumentCaptor<Route> capture = ArgumentCaptor.forClass(Route.class);
         verify(routes).save(capture.capture());
         Route route = capture.getValue();
+        assertEquals(45,route.getLoadingDuration());
+        assertEquals(30,route.getUnloadingDuration());
         assertSame(saved,route.getService());
         assertEquals(new BigDecimal("53.55"),route.getFuelCost());
         assertEquals(new BigDecimal("10.00"),route.getTollCost());
@@ -476,7 +611,6 @@ class ServiceRouteServiceTest {
             {"routeTime": "2026-10-29T05:00:00+01:00", "timeMode": "DEPARTURE"}
             """,TransportRequest.class);
         Service existing = new Service();
-        existing.setLoadingDurationMinutes(30);
         Route route = new Route();
         route.setWaypoints(List.of(new Position(48, 2)));
         when(services.findById(1L)).thenReturn(Optional.of(existing));
@@ -485,7 +619,7 @@ class ServiceRouteServiceTest {
 
         subject.update(1L,request,estimate());
 
-        assertEquals(30,existing.getLoadingDurationMinutes());
+        assertNull(route.getLoadingDuration());
         assertEquals(1,route.getWaypoints().size());
         assertEquals(request.routeTime(),route.getDepartureStart());
         assertEquals(request.routeTime().plusSeconds(900),route.getArrivalStart());
@@ -544,9 +678,9 @@ class ServiceRouteServiceTest {
     @Test
     void shouldReturnServiceTimingAndUserWaypointsInDetailResponse() {
         Service service = new Service();
-        service.setLoadingDurationMinutes(45);
         Route route = new Route();
         route.setId(1L);
+        route.setLoadingDuration(45);
         route.setWaypoints(List.of(new Position(48, 2)));
         route.setArrivalStart(java.time.OffsetDateTime.parse("2026-10-29T10:00:00Z"));
         when(services.findById(1L)).thenReturn(Optional.of(service));
@@ -577,9 +711,13 @@ class ServiceRouteServiceTest {
         Route first = new Route();
         first.setId(11L);
         first.setDistanceMeters(300_000L);
+        first.setLoadingDuration(15);
+        first.setUnloadingDuration(20);
         Route second = new Route();
         second.setId(12L);
         second.setDistanceMeters(500_000L);
+        second.setLoadingDuration(45);
+        second.setUnloadingDuration(60);
         when(services.findById(1L)).thenReturn(Optional.of(service));
         when(routes.findByServiceIdOrderByIdAsc(1L)).thenReturn(List.of(first,second));
         CostCategoryResponse firstVehicle = new CostCategoryResponse(List.of(), BigDecimal.valueOf(100));
@@ -602,6 +740,9 @@ class ServiceRouteServiceTest {
         assertEquals(11L,response.routes().getFirst().routeId());
         assertEquals(100.0,response.routes().getFirst().costs().vehicle().totalCost().doubleValue());
         assertEquals(12L,response.routes().get(1).routeId());
+        assertEquals(15, response.routes().getFirst().loadingDuration());
+        assertEquals(60, response.routes().getLast().unloadingDuration());
+        assertEquals(45, response.serviceTiming().loadingDurationMinutes());
         assertEquals(200.0,response.routes().get(1).costs().vehicle().totalCost().doubleValue());
     }
 
@@ -772,9 +913,10 @@ class ServiceRouteServiceTest {
         RouteDto selected = estimate();
         selected.setType(GpsModeType.CHEAPEST);
         RouteSegmentRequest request = new RouteSegmentRequest(4L, 7L, null, true, java.time.OffsetDateTime.parse("2026-10-30T10:00:00+01:00"), RouteTimeMode.ARRIVAL, "Départ",
-            "Adresse départ", 48, 2, "Arrivée", "Adresse arrivée", 46, 4, List.of(position(47,3,null),position(46.5,3.5,101L)), selected, false, null, null);
+            "Adresse départ", 48, 2, "Arrivée", "Adresse arrivée", 46, 4, List.of(position(47,3,null),position(46.5,3.5,101L)), selected, false, null, null, 15, 20);
         when(routes.findById(12L)).thenReturn(Optional.of(route));
         when(routes.save(route)).thenReturn(route);
+        when(routes.requestEmptyTripRefresh()).thenReturn(1);
         when(events.findByRouteIdOrderByIdAsc(12L)).thenReturn(List.of(event));
 
         subject.updateRoute(1L,12L,request);
@@ -785,6 +927,9 @@ class ServiceRouteServiceTest {
         assertEquals(List.of(47.0),route.getWaypoints().stream().map(Position::getLat).toList());
         assertEquals("Départ",route.getOriginName());
         assertTrue(route.isEmptyTrip());
+        assertEquals(15, route.getLoadingDuration());
+        assertEquals(20, route.getUnloadingDuration());
+        verify(routes).requestEmptyTripRefresh();
         assertSame(route,event.getRoute());
         assertEquals(route.getDepartureStart().toLocalDateTime(),event.getEventDate());
         verify(routes,times(1)).save(any());
@@ -809,7 +954,7 @@ class ServiceRouteServiceTest {
         RouteDto staleSelection = estimate();
         RouteSegmentRequest request = new RouteSegmentRequest(4L, 7L, null, false,
             java.time.OffsetDateTime.parse("2026-10-30T10:00:00+01:00"), RouteTimeMode.ARRIVAL,
-            "Départ", null, 48, 2, "Arrivée", null, 46, 4, List.of(), staleSelection, false, null, null);
+            "Départ", null, 48, 2, "Arrivée", null, 46, 4, List.of(), staleSelection, false, null, null, null, null);
         when(routes.findById(12L)).thenReturn(Optional.of(route));
         when(routes.save(route)).thenReturn(route);
 
@@ -838,7 +983,7 @@ class ServiceRouteServiceTest {
         selected.setType(GpsModeType.CHEAPEST);
         RouteSegmentRequest request = new RouteSegmentRequest(4L, 7L, null, false,
             java.time.OffsetDateTime.parse("2026-10-30T10:00:00+01:00"), RouteTimeMode.ARRIVAL,
-            "Départ", null, 48, 2, "Arrivée", null, 46, 4, List.of(), selected, true, null, null);
+            "Départ", null, 48, 2, "Arrivée", null, 46, 4, List.of(), selected, true, null, null, null, null);
         when(routes.findById(12L)).thenReturn(Optional.of(route));
         when(routes.save(route)).thenReturn(route);
 
@@ -866,7 +1011,7 @@ class ServiceRouteServiceTest {
         Event deleted = Event.builder().id(101L).route(route).build();
         RouteSegmentRequest request = new RouteSegmentRequest(4L, 7L, null, false,
             java.time.OffsetDateTime.parse("2026-10-30T10:00:00+01:00"), RouteTimeMode.ARRIVAL,
-            "Départ", null, 48, 2, "Arrivée", null, 46, 4, List.of(), estimate(), false, List.of(101L), null);
+            "Départ", null, 48, 2, "Arrivée", null, 46, 4, List.of(), estimate(), false, List.of(101L), null, null, null);
         when(routes.findById(12L)).thenReturn(Optional.of(route));
         when(routes.save(route)).thenReturn(route);
         when(events.findAllById(List.of(101L))).thenReturn(List.of(deleted));
@@ -897,7 +1042,7 @@ class ServiceRouteServiceTest {
         Event deleted = Event.builder().id(101L).route(route).pointOfInterest(point).build();
         RouteSegmentRequest request = new RouteSegmentRequest(4L, 7L, null, false,
             java.time.OffsetDateTime.parse("2026-10-30T10:00:00+01:00"), RouteTimeMode.ARRIVAL,
-            "Départ", null, 48, 2, "Arrivée", null, 46, 4, List.of(), estimate(), false, List.of(101L), null);
+            "Départ", null, 48, 2, "Arrivée", null, 46, 4, List.of(), estimate(), false, List.of(101L), null, null, null);
         when(routes.findById(12L)).thenReturn(Optional.of(route));
         when(events.findAllById(List.of(101L))).thenReturn(List.of(deleted));
 
@@ -914,7 +1059,7 @@ class ServiceRouteServiceTest {
         when(routes.save(route)).thenReturn(route);
         RouteSegmentRequest recalculated = new RouteSegmentRequest(4L, 7L, null, false,
             request.routeTime(), request.timeMode(), "Départ", null, 48, 2, "Arrivée", null, 46, 4,
-            List.of(), estimate(), true, List.of(101L), null);
+            List.of(), estimate(), true, List.of(101L), null, null, null);
         subject.updateRoute(1L, 12L, recalculated);
         verify(events).deleteAll(List.of(deleted));
         assertEquals(recalculated.selectedRoute().getDuration(), route.getDurationSeconds());
@@ -976,13 +1121,11 @@ class ServiceRouteServiceTest {
         service.setName("Ancien");
         when(services.findById(1L)).thenReturn(Optional.of(service));
 
-        subject.updateInfo(1L,new ServiceInfoRequest("Client", 9L, new java.math.BigDecimal("1500.00"), 30, 45));
+        subject.updateInfo(1L,new ServiceInfoRequest("Client", 9L, new java.math.BigDecimal("1500.00")));
 
         assertEquals("Client",service.getName());
         assertEquals(9L,service.getCustomerId());
         assertEquals(new java.math.BigDecimal("1500.00"),service.getRevenue());
-        assertEquals(30,service.getLoadingDurationMinutes());
-        assertEquals(45,service.getUnloadingDurationMinutes());
         verify(services).save(service);
         verifyNoInteractions(routes);
     }

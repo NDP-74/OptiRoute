@@ -64,8 +64,8 @@ class TransportCostServiceTest {
 
         OffsetDateTime departure = OffsetDateTime.parse("2026-10-12T08:00:00+02:00");
         Route targetRoute = route(10L,departure,3600L,10L);
-        targetRoute.getService().setLoadingDurationMinutes(30);
-        targetRoute.getService().setUnloadingDurationMinutes(30);
+        targetRoute.setLoadingDuration(0);
+        targetRoute.setUnloadingDuration(15);
         Route otherRoute = route(11L,departure.plusHours(4),10800L,11L);
         Route nextDayRoute = route(12L,departure.plusDays(1),3600L,12L);
         Event event = Event.builder().durationMinutes(60).route(targetRoute).build();
@@ -90,7 +90,7 @@ class TransportCostServiceTest {
         ArgumentCaptor<CostCalculationContext> context = ArgumentCaptor.forClass(CostCalculationContext.class);
         verify(driverCostService,times(2)).calculateCosts(org.mockito.ArgumentMatchers.any(Driver.class),context.capture(),anyList(),
             org.mockito.ArgumentMatchers.any(CostParameterSnapshot.class));
-        assertEquals(3.0,context.getAllValues().get(0).driverWorkDurationHours());
+        assertEquals(2.25,context.getAllValues().get(0).driverWorkDurationHours());
         assertEquals(3.0,context.getAllValues().get(1).driverWorkDurationHours());
         assertEquals(3,context.getAllValues().get(0).nightTransportCount());
         verify(routeRepository,times(1)).findByDriverIdInAndDepartureStartGreaterThanEqualAndDepartureStartLessThan(eq(List.of(1L)),any(),any());
@@ -116,8 +116,8 @@ class TransportCostServiceTest {
 
         OffsetDateTime departure = OffsetDateTime.parse("2026-10-12T08:00:00+02:00");
         Route targetRoute = route(10L,departure,3600L,10L);
-        targetRoute.getService().setLoadingDurationMinutes(30);
-        targetRoute.getService().setUnloadingDurationMinutes(30);
+        targetRoute.setLoadingDuration(30);
+        targetRoute.setUnloadingDuration(30);
         Route otherRoute = route(11L,departure.plusHours(4),10800L,11L);
         Event event = Event.builder().durationMinutes(60).build();
         Driver driver = new Driver();

@@ -320,10 +320,7 @@ public class TransportCostService {
 
     private double calculateDriverWorkDurationHours(Route route, List<Event> events) {
         double durationHours = route.getDurationSeconds() / 3600.0;
-        var service = route.getService();
-        if (service != null) {
-            durationHours += toHours(service.getLoadingDurationMinutes()) + toHours(service.getUnloadingDurationMinutes());
-        }
+        durationHours += toHours(route.getLoadingDuration()) + toHours(route.getUnloadingDuration());
         durationHours += events.stream().map(Event::getDurationMinutes).filter(minutes -> minutes != null).mapToInt(Integer::intValue).sum() / 60.0;
         return durationHours;
     }

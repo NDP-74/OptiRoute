@@ -56,7 +56,7 @@ class EmptyTripServiceTest {
         previous = loaded(1, 11, "09:00", "10:00");
         previous.setDestinationLat(44); previous.setDestinationLng(4);
         previous.setDestinationName("Verfeuil"); previous.setDestinationAddress("Rue A");
-        previous.getService().setUnloadingDurationMinutes(45);
+        previous.setUnloadingDuration(45);
         next = loaded(2, 12, "12:45", "14:00");
         next.setOriginLat(45); next.setOriginLng(5);
         next.setOriginName("Sorgues"); next.setOriginAddress("Rue B");
@@ -112,6 +112,16 @@ class EmptyTripServiceTest {
         verify(routing).calculateRoute(routeCapture.capture(), eq(GpsModeType.FASTEST));
         assertEquals(RouteTimeMode.ARRIVAL, routeCapture.getValue().getTimeMode());
         assertEquals(time("12:00"), routeCapture.getValue().getRouteTime());
+    }
+
+    @Test
+    void previousSegmentUnloadingDurationDeterminesAvailability() {
+        previous.setUnloadingDuration(90);
+        EmptyTripLink link = reconcile();
+        subject.generate(link);
+        ArgumentCaptor<TransportRequest> capture = ArgumentCaptor.forClass(TransportRequest.class);
+        verify(transports).create(capture.capture(), same(gps));
+        assertEquals(time("11:30"), capture.getValue().routeTime());
     }
 
     @Test

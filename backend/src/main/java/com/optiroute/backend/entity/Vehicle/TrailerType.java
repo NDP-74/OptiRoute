@@ -24,4 +24,10 @@ public class TrailerType {
 
     @Column(nullable = false, length = 100)
     private String label;
+
+    @Column(nullable = false)
+    private Integer loadingDuration = 30;
+
+    @Column(nullable = false)
+    private Integer unloadingDuration = 30;
 }

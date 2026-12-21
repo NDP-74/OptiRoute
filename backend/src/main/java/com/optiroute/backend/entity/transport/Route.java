@@ -40,6 +40,9 @@ public class Route extends EntityUtils {
 
     private String segmentUid;
 
+    private Integer loadingDuration;
+    private Integer unloadingDuration;
+
     @JdbcTypeCode(SqlTypes.JSON)
     @Column(columnDefinition = "jsonb")
     private List<Position> waypoints = new ArrayList<>();

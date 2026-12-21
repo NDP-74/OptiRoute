@@ -75,6 +75,8 @@ const driverId = ref<number | null>(null)
 const tractorId = ref<number | null>(null)
 const semiTrailerId = ref<number | null>(null)
 const emptyTrip = ref(false)
+const loadingDuration = ref<number | ''>('')
+const unloadingDuration = ref<number | ''>('')
 const drivers = ref<DriverSummary[]>([])
 const tractors = ref<TractorSummary[]>([])
 const semiTrailers = ref<SemiTrailerSummary[]>([])
@@ -141,7 +143,9 @@ const eventTransport = computed<TransportDetail | null>(() => {
 const hasUnsavedChanges = computed(() =>
     formChanged.value || dirty.value || routeResponse.value !== null || deletedEventIds.value.length > 0 || draftEvents.value.length > 0
     || driverId.value !== segment.value?.driverId || tractorId.value !== segment.value?.tractorId
-    || semiTrailerId.value !== segment.value?.semiTrailerId || emptyTrip.value !== segment.value?.emptyTrip)
+    || semiTrailerId.value !== segment.value?.semiTrailerId || emptyTrip.value !== segment.value?.emptyTrip
+    || (loadingDuration.value === '' ? null : loadingDuration.value) !== segment.value?.loadingDuration
+    || (unloadingDuration.value === '' ? null : unloadingDuration.value) !== segment.value?.unloadingDuration)
 
 function handleEventSaved() {
     showEventModal.value = false
@@ -285,6 +289,8 @@ async function initialize() {
     tractorId.value = route.tractorId
     semiTrailerId.value = route.semiTrailerId
     emptyTrip.value = route.emptyTrip
+    loadingDuration.value = route.loadingDuration ?? ''
+    unloadingDuration.value = route.unloadingDuration ?? ''
     deletedEventIds.value = []
     draftEvents.value = []
     nextDraftId = -1
@@ -372,6 +378,11 @@ async function save() {
         notification.error('Enregistrement impossible', 'Une heure de départ ou d’arrivée est requise.')
         return
     }
+    if ([loadingDuration.value, unloadingDuration.value]
+        .some(value => value !== '' && (!Number.isInteger(value) || value < 0))) {
+        notification.error('Enregistrement impossible', 'Les durées doivent être des nombres entiers positifs ou nuls.')
+        return
+    }
 
     isSaving.value = true
     try {
@@ -380,6 +391,8 @@ async function save() {
             tractorId: tractorId.value,
             semiTrailerId: semiTrailerId.value ?? undefined,
             emptyTrip: emptyTrip.value,
+            loadingDuration: loadingDuration.value === '' ? null : loadingDuration.value,
+            unloadingDuration: unloadingDuration.value === '' ? null : unloadingDuration.value,
             routeTime: request.routeTime,
             timeMode: request.timeMode ?? 'DEPARTURE',
             originName: request.origin.name,
@@ -448,6 +461,17 @@ async function save() {
                             </span>
                             <input v-model="emptyTrip" type="checkbox" class="h-4 w-4" />
                         </label>
+                        <fieldset class="grid grid-cols-2 gap-3">
+                            <legend class="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">Durées (minutes)</legend>
+                            <label class="block text-xs text-slate-500">Chargement
+                                <input v-model.number="loadingDuration" type="number" min="0" step="1" :disabled="isSaving"
+                                    class="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm" />
+                            </label>
+                            <label class="block text-xs text-slate-500">Déchargement
+                                <input v-model.number="unloadingDuration" type="number" min="0" step="1" :disabled="isSaving"
+                                    class="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm" />
+                            </label>
+                        </fieldset>
                     </div>
                 </section>
 

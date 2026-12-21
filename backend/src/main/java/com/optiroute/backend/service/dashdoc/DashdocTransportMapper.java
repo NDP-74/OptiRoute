@@ -40,7 +40,7 @@ public class DashdocTransportMapper {
     }
 
     public List<Segment> mapSegments(JsonNode transport, List<Driver> drivers, List<Tractor> tractors,
-            List<SemiTrailer> trailers, int loadingMinutes, int unloadingMinutes) {
+            List<SemiTrailer> trailers) {
         String transportId = externalId(transport);
         List<JsonNode> sorted = sortedSegments(transport);
         List<Assignment> assignments = new ArrayList<>();
@@ -53,7 +53,15 @@ public class DashdocTransportMapper {
             } catch (DashdocTransportMappingException ex) {
                 throw new IgnoredException(ex.getMessage());
             }
-            assignments.add(new Assignment(driver, tractor, findSemiTrailer(node.path("trailers"), trailers)));
+            SemiTrailer trailer = findSemiTrailer(node.path("trailers"), trailers);
+            if (trailer == null || trailer.getTrailerType() == null) {
+                throw new IgnoredException("Semi-remorque ou type de semi-remorque absent pour un segment Dashdoc.");
+            }
+            if (trailer.getTrailerType().getLoadingDuration() == null
+                    || trailer.getTrailerType().getUnloadingDuration() == null) {
+                throw new DashdocTransportMappingException("Durées du type de semi-remorque non renseignées.");
+            }
+            assignments.add(new Assignment(driver, tractor, trailer));
         }
         List<SegmentTiming> times = readTimings(sorted);
         JsonNode shipper = transport.path("deliveries").path(0).path("shipper_address");
@@ -74,7 +82,8 @@ public class DashdocTransportMapper {
                 text(node, "scheduled_end"), "arrivée");
             SegmentTiming time = times.get(i);
             Assignment assignment = assignments.get(i);
-            ServiceTiming timing = new ServiceTiming(loadingMinutes, unloadingMinutes,
+            ServiceTiming timing = new ServiceTiming(i == 0 ? assignment.semiTrailer().getTrailerType().getLoadingDuration() : 0,
+                i == sorted.size() - 1 ? assignment.semiTrailer().getTrailerType().getUnloadingDuration() : 0,
                 start == null ? null : start.start(), start == null ? null : start.end(),
                 end == null ? null : end.start(), end == null ? null : end.end());
             String segmentName = name == null ? origin.name() + " - " + destination.name() : name;

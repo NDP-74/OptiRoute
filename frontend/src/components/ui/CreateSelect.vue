@@ -9,6 +9,7 @@ const props = defineProps<{
     label: string
     placeholder: string
     createLabel: string
+    clearLabel?: string
     disabled?: boolean
     editable?: boolean
 }>()
@@ -112,6 +113,13 @@ onBeforeUnmount(() => document.removeEventListener("mousedown", onOutsideClick))
                     class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100" />
             </div>
             <ul class="max-h-60 overflow-y-auto py-1">
+                <li v-if="clearLabel && !search.trim()">
+                    <button type="button" :aria-pressed="selected === null"
+                        class="w-full px-4 py-2 text-left text-sm text-slate-500 hover:bg-slate-50 focus:bg-slate-50"
+                        @click="choose(null)">
+                        {{ clearLabel }}
+                    </button>
+                </li>
                 <li v-for="option in filteredOptions" :key="option.value" class="flex items-center"
                     :class="{ 'bg-blue-50': editable && selected === option.value }">
                     <button type="button" :aria-pressed="selected === option.value"

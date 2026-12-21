@@ -54,12 +54,12 @@ public class SemiTrailerController {
     }
 
     @PostMapping("/types")
-    public ResponseEntity<TrailerTypeResponse> createTrailerType(@RequestBody TrailerTypeRequest request) {
+    public ResponseEntity<TrailerTypeResponse> createTrailerType(@Valid @RequestBody TrailerTypeRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED).body(semiTrailerService.createTrailerType(request));
     }
 
     @PutMapping("/types/{id}")
-    public ResponseEntity<TrailerTypeResponse> updateTrailerType(@PathVariable Long id, @RequestBody TrailerTypeRequest request) {
+    public ResponseEntity<TrailerTypeResponse> updateTrailerType(@PathVariable Long id, @Valid @RequestBody TrailerTypeRequest request) {
         return ResponseEntity.ok(semiTrailerService.updateTrailerType(id,request));
     }
 
