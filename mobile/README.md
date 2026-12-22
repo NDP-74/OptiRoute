@@ -40,3 +40,49 @@ npm run dev
 ```sh
 npm run build
 ```
+
+### Mettre à jour l'application Android
+
+Après chaque modification de l'application mobile, depuis le dossier `mobile` :
+
+```sh
+npm run build
+npx cap sync android
+```
+
+Dans Android Studio, lancez à nouveau l'application sur l'émulateur ou le téléphone.
+Un simple rafraîchissement du navigateur ne met pas à jour l'application Android.
+
+### Tester la connexion conducteur
+
+Cet accès temporaire vérifie uniquement que le login existe en base. Il ne prouve
+pas l'identité du conducteur, ne crée pas de session authentifiée et ne doit pas
+être activé en production.
+
+Sur l'ordinateur, démarrez le backend avec la base de données habituelle et ces
+variables d'environnement (PowerShell) :
+
+```powershell
+$env:APP_MOBILE_DRIVER_LOGIN_ENABLED = "true"
+$env:CORS_ALLOWED_ORIGINS = "http://localhost:5173,http://localhost"
+```
+
+Le backend écoute par défaut sur le port 8080. Après une modification de ces
+variables, redémarrez-le. Pour le navigateur, `npm run dev` utilise un proxy vers
+ce port ; redémarrez aussi Vite après modification de sa configuration.
+
+L'application Android compilée utilise par défaut `http://10.0.2.2:8080` pour
+l'émulateur. Pour un téléphone physique connecté en USB, autorisez le débogage USB,
+puis exécutez `adb reverse tcp:8080 tcp:8080`. Avant de compiler et synchroniser
+le mobile, définissez dans le même terminal :
+
+```powershell
+$env:VITE_API_BASE_URL = "http://localhost:8080"
+npm run build
+npx cap sync android
+```
+
+Relancez ensuite l'application depuis Android Studio. Pour revenir à l'émulateur,
+supprimez cette variable (`Remove-Item Env:VITE_API_BASE_URL`), puis recompilez et
+synchronisez de nouveau. HTTP est autorisé uniquement dans la version Android de
+débogage ; une version de production nécessite HTTPS et une vraie authentification.
