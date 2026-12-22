@@ -22,9 +22,6 @@ public record TransportDetailResponse(Long id, Long routeId, int routeNumber, in
         // Semi-trailer
         Long semiTrailerId, String semiTrailerRegistration,
 
-        // Customer
-        Long customerId, String customerName, String customerAddress,
-
         // Origin
         String originName, String originAddress, double originLat, double originLng,
 

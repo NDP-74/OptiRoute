@@ -8,6 +8,5 @@ import jakarta.validation.constraints.Size;
 // Informations du service modifiables sans recalcul d'itinéraire
 public record ServiceInfoRequest(
         @Size(max = 255) String name,
-        Long customerId,
         @PositiveOrZero BigDecimal revenue) {
 }

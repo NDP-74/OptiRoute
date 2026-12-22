@@ -71,10 +71,6 @@ export interface TransportDetail {
     semiTrailerId: number | null;
     semiTrailerRegistration: string | null;
 
-    customerId: number | null;
-    customerName: string | null;
-    customerAddress: string | null;
-
     originName: string;
     originAddress: string | null;
     originLat: number;

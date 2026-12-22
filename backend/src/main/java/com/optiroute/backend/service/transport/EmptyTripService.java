@@ -521,7 +521,7 @@ public class EmptyTripService {
 
         private TransportRequest request(OffsetDateTime time, RouteTimeMode mode, String name) {
             return new TransportRequest(name, next.getDriverId(), next.getTractorId(), next.getSemiTrailerId(),
-                null, true, null, "MANUAL", time, mode,
+                true, null, "MANUAL", time, mode,
                 previous.getDestinationName(), previous.getDestinationAddress(), previous.getDestinationLat(), previous.getDestinationLng(),
                 next.getOriginName(), next.getOriginAddress(), next.getOriginLat(), next.getOriginLng(), BigDecimal.ZERO,
                 new ServiceTiming(0, 0, null, null, null, null), null);

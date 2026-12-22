@@ -7,20 +7,17 @@ import CreateSelect from '@/components/ui/CreateSelect.vue'
 import TractorModal from '@/components/vehicles/TractorModal.vue'
 import SemiTrailerModal from '@/components/vehicles/SemiTrailerModal.vue'
 import DriverModal from '@/components/drivers/DriverModal.vue'
-import CustomerModal from '@/components/customers/CustomerModal.vue'
 import HereMap from '@/components/maps/HereMap.vue'
 import RouteForm from '@/components/maps/RouteForm.vue'
 import AssignEventModal from '@/components/transports/AssignEventModal.vue'
 
 import { createTransportFromRoute, updateTransportFromRoute } from '@/api/transportApi'
-import { getCustomers } from '@/api/customerApi'
 import { getDriver, getDrivers } from '@/api/driver/driverApi'
 import { getTractors } from '@/api/vehicle/tractorApi'
 import { getSemiTrailers } from '@/api/vehicle/semiTrailerApi'
 import { getApiErrorMessage } from '@/api/utils'
 import { useNotification } from '@/composables/useNotification'
 
-import type { CustomerSummary } from '@/models/Customer'
 import type { DriverSummary } from '@/models/driver/Driver'
 import type { TractorSummary } from '@/models/vehicle/Tractor'
 import type { SemiTrailerSummary } from '@/models/vehicle/SemiTrailer'
@@ -35,7 +32,6 @@ import { missingRouteMode, routingPointsChanged } from '@/utils/routeAlternative
 import { toPendingEvents } from '@/utils/eventUtils'
 
 import {
-    Building2,
     CalendarPlus,
     Clock,
     Fuel,
@@ -95,14 +91,9 @@ const calculatedEmptyTrip = ref(false)
 const initialFormRequest = ref<RouteRequest | null>(null)
 const calculatedRequest = ref<RouteRequest | null>(null)
 const driverId = ref<number>()
-const customerId = ref<number>()
 const selectedDriverId = computed({
     get: () => driverId.value ?? null,
     set: (value: number | null) => { driverId.value = value ?? undefined },
-})
-const selectedCustomerId = computed({
-    get: () => customerId.value ?? null,
-    set: (value: number | null) => { customerId.value = value ?? undefined },
 })
 const tractorId = ref<number | null>(null)
 const semiTrailerId = ref<number | null>(null)
@@ -113,18 +104,12 @@ const hasUnsavedChanges = computed(() => hasOtherUnsavedChanges.value || deleted
 const requiresRecalculation = computed(() => routeDirty.value || emptyTrip.value !== calculatedEmptyTrip.value)
 const revenue = ref<number | null>(null)
 const drivers = ref<DriverSummary[]>([])
-const customers = ref<CustomerSummary[]>([])
 const tractors = ref<TractorSummary[]>([])
 const semiTrailers = ref<SemiTrailerSummary[]>([])
 const showCreateDriver = ref(false)
-const showCreateCustomer = ref(false)
 const driverOptions = computed(() => drivers.value.map(driver => ({
     value: driver.id,
     label: `${driver.firstName} ${driver.lastName}`,
-})))
-const customerOptions = computed(() => customers.value.map(customer => ({
-    value: customer.id,
-    label: customer.name,
 })))
 const showCreateTractor = ref(false)
 const showCreateSemiTrailer = ref(false)
@@ -161,12 +146,6 @@ async function onDriverCreated(driver: DriverSummary) {
     } catch (error) {
         notification.error('Chargement impossible', getApiErrorMessage(error, 'Les véhicules du chauffeur n’ont pas pu être actualisés.'))
     }
-}
-
-function onCustomerCreated(customer: CustomerSummary) {
-    customers.value.push(customer)
-    customerId.value = customer.id
-    showCreateCustomer.value = false
 }
 
 const isSaving = ref(false)
@@ -226,11 +205,7 @@ function isStoredRoute(route: RouteDto | null): boolean {
 }
 
 const transportTitle = computed(() => {
-    const customerName = customers.value.find(customer => customer.id === customerId.value)?.name?.trim()
-
-    if (customerName) {
-        return customerName
-    }
+    if (props.editingTransport) return props.editingTransport.name
 
     if (emptyTrip.value) {
         return 'Trajet à vide'
@@ -405,7 +380,6 @@ async function initializeFromProps() {
         selectedRouteIndex.value = 0
 
         driverId.value = transport.driverId ?? undefined
-        customerId.value = transport.customerId ?? undefined
         tractorId.value = transport.tractorId
         semiTrailerId.value = transport.semiTrailerId
         emptyTrip.value = transport.emptyTrip
@@ -467,7 +441,6 @@ async function saveRoute() {
         const request: CreateTransportFromRouteRequest = {
             transport: {
                 name: transportTitle.value,
-                customerId: customerId.value,
                 driverId: driverId.value,
                 tractorId: tractorId.value,
                 semiTrailerId: semiTrailerId.value ?? undefined,
@@ -530,7 +503,6 @@ function openForm() {
     eventToEdit.value = null
     showEventModal.value = false
     driverId.value = undefined
-    customerId.value = undefined
     revenue.value = null
     void initializeFromProps()
 }
@@ -568,7 +540,7 @@ function openEvent(id?: number) {
     showEventModal.value = true
 }
 
-watch([driverId, tractorId, semiTrailerId, customerId, revenue,
+watch([driverId, tractorId, semiTrailerId, revenue,
     loadingDurationMinutes, unloadingDurationMinutes], () => {
         if (props.editingTransport) hasOtherUnsavedChanges.value = true
     }, { deep: true, flush: 'sync' })
@@ -606,14 +578,12 @@ onMounted(async () => {
     // Monté déjà ouvert (mode intégré) : le watch sur show ne se déclenche pas
     if (props.show) openForm()
 
-    const [loadedDrivers, loadedCustomers, loadedTractors, loadedSemiTrailers] = await Promise.all([
+    const [loadedDrivers, loadedTractors, loadedSemiTrailers] = await Promise.all([
         getDrivers(),
-        getCustomers(),
         getTractors(),
         getSemiTrailers(),
     ])
     drivers.value = loadedDrivers
-    customers.value = loadedCustomers
     tractors.value = loadedTractors
     semiTrailers.value = loadedSemiTrailers
 })
@@ -688,17 +658,6 @@ onMounted(async () => {
                                 <CreateSelect v-model="semiTrailerId" :options="semiTrailerOptions" :disabled="isSaving"
                                     label="Semi-remorque" placeholder="Sélectionner une semi-remorque"
                                     create-label="Nouveau véhicule" @create="showCreateSemiTrailer = true" />
-                            </div>
-
-                            <div class="space-y-1.5">
-                                <label
-                                    class="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-slate-500">
-                                    <Building2 :size="14" />
-                                    Donneur d’ordre
-                                </label>
-                                <CreateSelect v-model="selectedCustomerId" :options="customerOptions"
-                                    :disabled="isSaving" label="Donneur d’ordre" placeholder="Aucun donneur d’ordre"
-                                    create-label="Nouveau donneur d’ordre" @create="showCreateCustomer = true" />
                             </div>
 
                             <label
@@ -908,5 +867,4 @@ onMounted(async () => {
     <SemiTrailerModal :show="showCreateSemiTrailer" @close="showCreateSemiTrailer = false"
         @created="onSemiTrailerCreated" />
     <DriverModal :show="showCreateDriver" @close="showCreateDriver = false" @created="onDriverCreated" />
-    <CustomerModal :show="showCreateCustomer" @close="showCreateCustomer = false" @created="onCustomerCreated" />
 </template>

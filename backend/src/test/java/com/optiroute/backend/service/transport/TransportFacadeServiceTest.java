@@ -48,7 +48,7 @@ class TransportFacadeServiceTest {
         TransportFacadeService facade = new TransportFacadeService(services, new RouteRequestFactory(), routing, planner,
             mock(TransportCreationService.class), PlanningSettingsTestSupport.defaultSettings());
         OffsetDateTime arrival = OffsetDateTime.parse("2026-12-08T12:00:00+01:00");
-        TransportRequest request = new TransportRequest("Mission", 7L, 2L, null, null, true, "uid", "DASHDOC",
+        TransportRequest request = new TransportRequest("Mission", 7L, 2L, null, true, "uid", "DASHDOC",
             arrival, RouteTimeMode.ARRIVAL, "Origine", null, 48, 2, "Livraison", null, 46, 4,
             null, new ServiceTiming(0, 45, null, null, arrival, arrival), List.of());
         var segment = new DashdocTransportMapper.Segment("segment", 0, request, null);
@@ -87,7 +87,7 @@ class TransportFacadeServiceTest {
                 PlanningSettingsTestSupport.defaultSettings()), mock(TransportCreationService.class),
             PlanningSettingsTestSupport.defaultSettings());
         OffsetDateTime departure = OffsetDateTime.parse("2026-10-29T08:00:00+01:00");
-        TransportRequest request = new TransportRequest("Mission", null, null, null, null, false, "uid", source,
+        TransportRequest request = new TransportRequest("Mission", null, null, null, false, "uid", source,
             departure, RouteTimeMode.DEPARTURE, "Origine", null, 48, 2, "Livraison", null, 46, 4,
             null, new ServiceTiming(loadingMinutes, null, departure, null, null, null), List.of());
 
@@ -107,7 +107,7 @@ class TransportFacadeServiceTest {
         TransportRoutePlanner planner = mock(TransportRoutePlanner.class);
         TransportFacadeService facade = new TransportFacadeService(services, new RouteRequestFactory(), routing, planner,
             mock(TransportCreationService.class), PlanningSettingsTestSupport.defaultSettings());
-        TransportRequest request = new TransportRequest("Mission", 7L, null, null, null, false, null, "MANUAL",
+        TransportRequest request = new TransportRequest("Mission", 7L, null, null, false, null, "MANUAL",
             OffsetDateTime.parse("2026-10-29T09:00:00+01:00"), RouteTimeMode.DEPARTURE,
             "Origine", null, 48, 2, "Livraison", null, 46, 4, null, null, List.of());
         when(services.hasSameEndpoints(1L, request)).thenReturn(true);
@@ -125,7 +125,7 @@ class TransportFacadeServiceTest {
         TransportRoutePlanner planner = mock(TransportRoutePlanner.class);
         TransportFacadeService facade = new TransportFacadeService(services, new RouteRequestFactory(), routing, planner,
             mock(TransportCreationService.class), PlanningSettingsTestSupport.defaultSettings());
-        TransportRequest request = new TransportRequest("Mission", 7L, null, null, null, true, null, "MANUAL",
+        TransportRequest request = new TransportRequest("Mission", 7L, null, null, true, null, "MANUAL",
             OffsetDateTime.parse("2026-10-29T09:00:00+01:00"), RouteTimeMode.DEPARTURE,
             "Origine", null, 48, 2, "Livraison", null, 46, 4, null, null, List.of());
         RouteDto selectedRoute = route(3600);
@@ -156,7 +156,7 @@ class TransportFacadeServiceTest {
         TransportFacadeService facade = new TransportFacadeService(services, new RouteRequestFactory(),
             mock(RouteOptimizationService.class), planner, mock(TransportCreationService.class),
             PlanningSettingsTestSupport.defaultSettings());
-        TransportRequest request = new TransportRequest("Mission", 7L, null, null, null, false, null, "MANUAL",
+        TransportRequest request = new TransportRequest("Mission", 7L, null, null, false, null, "MANUAL",
             OffsetDateTime.parse("2026-10-29T09:00:00+01:00"), RouteTimeMode.DEPARTURE,
             "Origine", null, 48, 2, "Livraison", null, 46, 4, null, null, List.of());
         RouteDto selected = route(3600);
@@ -180,7 +180,7 @@ class TransportFacadeServiceTest {
         TransportFacadeService facade = new TransportFacadeService(services, new RouteRequestFactory(),
             mock(RouteOptimizationService.class), planner, drafts, PlanningSettingsTestSupport.defaultSettings());
         var pending = List.of(new PendingEventRequest(-1L, 3L, null, 20L, null, 0));
-        TransportRequest request = new TransportRequest("Mission", 7L, 20L, null, null, false, null, "MANUAL",
+        TransportRequest request = new TransportRequest("Mission", 7L, 20L, null, false, null, "MANUAL",
             OffsetDateTime.parse("2026-10-29T09:00:00+01:00"), RouteTimeMode.DEPARTURE,
             "Origine", null, 48, 2, "Livraison", null, 46, 4, null, null, List.of());
         RouteDto selected = route(3600);
@@ -239,7 +239,7 @@ class TransportFacadeServiceTest {
             factory, routing, new TransportRoutePlanner(drivers, factory, routing, PlanningSettingsTestSupport.defaultSettings()),
             mock(TransportCreationService.class), PlanningSettingsTestSupport.defaultSettings());
         OffsetDateTime departure = OffsetDateTime.parse("2026-10-29T18:00:00+01:00");
-        TransportRequest request = new TransportRequest("Mission", 7L, null, null, null, false, null, "MANUAL",
+        TransportRequest request = new TransportRequest("Mission", 7L, null, null, false, null, "MANUAL",
             departure, RouteTimeMode.DEPARTURE, "Origine", null, 48, 2, "Livraison", null, 46, 4, null,
             new ServiceTiming(null, null, departure, null,
                 driverType == DriverType.REGIONAL ? departure.plusDays(1).withHour(10) : null,

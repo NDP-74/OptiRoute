@@ -1,16 +1,12 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
-import { Building2, Euro, RefreshCw, Trash2 } from 'lucide-vue-next'
-import CreateSelect from '@/components/ui/CreateSelect.vue'
-import CustomerModal from '@/components/customers/CustomerModal.vue'
+import { ref } from 'vue'
+import { Euro, RefreshCw, Trash2 } from 'lucide-vue-next'
 import DeleteTransportModal from '@/components/transports/DeleteTransportModal.vue'
 
-import { getCustomers } from '@/api/customerApi'
 import { updateServiceInfo } from '@/api/transportApi'
 import { getApiErrorMessage } from '@/api/utils'
 import { useNotification } from '@/composables/useNotification'
 
-import type { CustomerSummary } from '@/models/Customer'
 import type { TransportDetail } from '@/models/transport/TransportDetail'
 
 const props = defineProps<{
@@ -25,46 +21,15 @@ const emit = defineEmits<{
 }>()
 
 const notification = useNotification()
-const customers = ref<CustomerSummary[]>([])
-const showCreateCustomer = ref(false)
 const showDeleteModal = ref(false)
-const customerOptions = computed(() => customers.value.map(customer => ({
-    value: customer.id,
-    label: customer.name,
-})))
-const customerId = ref<number | null>(props.transport.customerId)
 const revenue = ref<number | ''>(serviceRevenue(props.transport))
 const isSaving = ref(false)
-
-function onCustomerCreated(customer: CustomerSummary) {
-    customers.value.push(customer)
-    customerId.value = customer.id
-    showCreateCustomer.value = false
-}
-
-// Même règle de nommage qu'à la création : donneur d'ordre, sinon trajet à vide, sinon origine - destination
-const serviceName = computed(() => {
-    const customerName = customers.value.find(customer => customer.id === customerId.value)?.name?.trim()
-    if (customerName) return customerName
-
-    const routes = props.transport.routes.length ? props.transport.routes : [props.transport]
-    if (routes.every(route => route.emptyTrip)) return 'Trajet à vide'
-    return `${routes[0]?.originName?.trim() || 'Départ'} - ${routes[routes.length - 1]?.destinationName?.trim() || 'Arrivée'}`
-})
 
 function serviceRevenue(transport: TransportDetail): number | '' {
     if (!transport.routes.length) return transport.revenue ?? ''
     const revenues = transport.routes.map(route => route.revenue)
     return Math.round(revenues.reduce((total, value) => total + value, 0) * 100) / 100
 }
-
-onMounted(async () => {
-    try {
-        customers.value = await getCustomers()
-    } catch (error) {
-        notification.error('Chargement impossible', getApiErrorMessage(error, 'Les donneurs d’ordre n’ont pas pu être chargés.'))
-    }
-})
 
 function cancel() {
     if (!isSaving.value) emit('cancel')
@@ -80,8 +45,7 @@ async function save() {
     isSaving.value = true
     try {
         await updateServiceInfo(props.transport.id, {
-            name: serviceName.value,
-            customerId: customerId.value,
+            name: props.transport.name,
             revenue: revenue.value === '' ? null : revenue.value,
         })
         notification.success('Service mis à jour', 'Les itinéraires et horaires sont inchangés.')
@@ -101,15 +65,6 @@ async function save() {
                 <div>
                     <h3 class="text-sm font-semibold text-slate-800">Informations du service</h3>
                     <p class="text-xs text-slate-500">Ces informations ne modifient ni les itinéraires ni les horaires.</p>
-                </div>
-
-                <div class="space-y-1.5">
-                    <span class="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-slate-500">
-                        <Building2 :size="14" /> Donneur d’ordre
-                    </span>
-                    <CreateSelect v-model="customerId" :options="customerOptions" :disabled="isSaving"
-                        label="Donneur d’ordre" placeholder="Aucun donneur d’ordre" create-label="Nouveau donneur d’ordre"
-                        @create="showCreateCustomer = true" />
                 </div>
 
                 <label class="block space-y-1.5">
@@ -161,7 +116,6 @@ async function save() {
             </button>
         </div>
     </div>
-    <CustomerModal :show="showCreateCustomer" @close="showCreateCustomer = false" @created="onCustomerCreated" />
     <DeleteTransportModal :show="showDeleteModal" :transport="transport"
         @close="showDeleteModal = false" @deleted="emit('deleted')" />
 </template>

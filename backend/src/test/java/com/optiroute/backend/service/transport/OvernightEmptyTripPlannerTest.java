@@ -36,7 +36,7 @@ class OvernightEmptyTripPlannerTest {
     private final Driver driver = new Driver();
     private final Route previous = new Route();
     private final OffsetDateTime available = time("2026-12-16T18:00:00+01:00");
-    private final TransportRequest base = new TransportRequest("Vide", 1L, 2L, null, null, true,
+    private final TransportRequest base = new TransportRequest("Vide", 1L, 2L, null, true,
         null, "MANUAL", available, RouteTimeMode.DEPARTURE, "A", null, 0, 0,
         "B", null, 0, 2, BigDecimal.ZERO, new ServiceTiming(0, 0, null, null, null, null), null);
 
@@ -56,7 +56,7 @@ class OvernightEmptyTripPlannerTest {
         when(planner.planAsLongHaul(any(), any(), any())).thenAnswer(call -> {
             TransportRequest request = call.getArgument(0);
             TransportRequest arrival = new TransportRequest(request.name(), request.driverId(), request.tractorId(),
-                request.semiTrailerId(), null, true, null, "MANUAL", request.serviceTiming().arrivalStart(),
+                request.semiTrailerId(), true, null, "MANUAL", request.serviceTiming().arrivalStart(),
                 RouteTimeMode.ARRIVAL, request.originName(), request.originAddress(), request.originLat(), request.originLng(),
                 request.destinationName(), request.destinationAddress(), request.destinationLat(), request.destinationLng(),
                 request.revenue(), request.serviceTiming(), null);
@@ -78,7 +78,7 @@ class OvernightEmptyTripPlannerTest {
     @Test
     void regionalStillReturnsToParkingWhenTheLoadedLocationsAreIdentical() {
         driver.setDriverType(DriverType.REGIONAL);
-        TransportRequest samePlace = new TransportRequest(base.name(), base.driverId(), base.tractorId(), null, null,
+        TransportRequest samePlace = new TransportRequest(base.name(), base.driverId(), base.tractorId(), null,
             true, null, "MANUAL", available, RouteTimeMode.DEPARTURE, "A", null, 0, 0,
             "A", null, 0, 0, BigDecimal.ZERO, base.serviceTiming(), null);
         var segments = subject.plan(samePlace, previous, available, time("2026-12-17T09:00:00+01:00"),
@@ -91,7 +91,7 @@ class OvernightEmptyTripPlannerTest {
     @Test
     void unloadingMustFinishBeforeTheNextWindowEvenWhenNoTravelIsNeeded() {
         driver.setDriverType(DriverType.LONG_HAUL);
-        TransportRequest samePlace = new TransportRequest(base.name(), base.driverId(), base.tractorId(), null, null,
+        TransportRequest samePlace = new TransportRequest(base.name(), base.driverId(), base.tractorId(), null,
             true, null, "MANUAL", available, RouteTimeMode.DEPARTURE, "A", null, 0, 0,
             "A", null, 0, 0, BigDecimal.ZERO, base.serviceTiming(), null);
         assertThrows(OvernightEmptyTripPlanner.Conflict.class, () -> subject.plan(samePlace, previous,

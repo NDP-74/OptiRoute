@@ -229,7 +229,7 @@ class TransportCreationServiceTest {
     }
 
     private TransportRouteSegment segment(List<Position> waypoints) {
-        return new TransportRouteSegment(new TransportRequest("Mission", 1L, 20L, null, null, false,
+        return new TransportRouteSegment(new TransportRequest("Mission", 1L, 20L, null, false,
             null, null, null, null, "Départ", null, 48, 2, "Arrivée", null, 46, 4,
             null, null, waypoints), new RouteDto(), true);
     }

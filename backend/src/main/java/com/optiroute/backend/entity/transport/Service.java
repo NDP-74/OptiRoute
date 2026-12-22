@@ -26,8 +26,6 @@ public class Service extends EntityUtils {
     private String name;
     private String status = "PLANNED";
 
-    private Long customerId;
-
     private OffsetDateTime departureStart;
     private OffsetDateTime departureEnd;
     private OffsetDateTime arrivalStart;

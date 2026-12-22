@@ -89,7 +89,7 @@ public class DashdocTransportMapper {
             String segmentName = name == null ? origin.name() + " - " + destination.name() : name;
             TransportRequest request = new TransportRequest(segmentName, assignment.driver().getId(),
                 assignment.tractor().getId(), assignment.semiTrailer() == null ? null : assignment.semiTrailer().getId(),
-                null, false, transportId, "DASHDOC", time.reference(), time.mode(),
+                false, transportId, "DASHDOC", time.reference(), time.mode(),
                 origin.name(), origin.address(), origin.latitude(), origin.longitude(),
                 destination.name(), destination.address(), destination.latitude(), destination.longitude(),
                 revenue, timing, List.of());

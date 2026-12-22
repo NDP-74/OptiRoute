@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
-import { ChevronDown, KeyRound, LogOut, CircleUser, Coins, Users, Truck, Container, Building2, CalendarDays, Route, House, MapPin, Settings } from 'lucide-vue-next'
+import { ChevronDown, KeyRound, LogOut, CircleUser, Coins, Users, Truck, Container, CalendarDays, Route, House, MapPin, Settings } from 'lucide-vue-next'
 import SidebarLink from '@/components/layout/SidebarLink.vue'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/authStore'
@@ -108,9 +108,6 @@ watch(isVehiclesSection, (isActive) => {
                     </div>
                 </div>
 
-                <div aria-hidden="true" class="mx-4 my-1 h-0.5 bg-blue-100/10"></div>
-                <SidebarLink to="/gestion/customers" label="Donneurs d’ordres" :icon="Building2" />
-                <div aria-hidden="true" class="mx-4 my-1 h-0.5 bg-blue-100/10"></div>
             </template>
 
             <!-- USER SECTION -->

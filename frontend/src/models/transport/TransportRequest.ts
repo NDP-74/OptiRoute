@@ -15,7 +15,6 @@ export interface ServiceTiming extends TimeWindows {
 
 export interface CreateTransportRequest {
     name: string
-    customerId?: number
 
     driverId: number
     tractorId: number
@@ -80,12 +79,10 @@ export interface RouteSegmentRequest {
 
 export interface ServiceInfoRequest {
     name: string
-    customerId?: number | null
     revenue?: number | null
 }
 
 export interface AssignTransport {
     title: string
     driverId: number
-    customerId?: number
 }

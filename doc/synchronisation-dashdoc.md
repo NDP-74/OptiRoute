@@ -285,7 +285,6 @@ $transportBody = @'
   "driverId": 1,
   "tractorId": 1,
   "semiTrailerId": null,
-  "customerId": null,
   "emptyTrip": false,
   "routeTime": "2026-11-03T15:00:00+01:00",
   "timeMode": "ARRIVAL",
@@ -490,7 +489,8 @@ Le retour au stationnement retenu peut dépasser 20 h. Les waypoints sont répar
 - Appliquer les scripts `backend/src/main/resources/db/manual/2026-12-02-add-dashdoc-webhook-events.sql` et `backend/src/main/resources/db/manual/2026-12-14-add-dashdoc-segment-route.sql`. Ce dernier migre les identifiants de l'ancienne colonne puis supprime les champs Dashdoc précédemment ajoutés à `route`. Supprimer préalablement les anciens services Dashdoc sans association de segment. Une réponse 202 confirme l'enregistrement de l'événement, pas la fin du calcul.
 - Les événements `PENDING` sont traités dans l'ordre par transport ; un échec temporaire est retenté toutes les cinq minutes, jusqu'à cinq nouvelles tentatives, puis passe en `FAILED`. Une suppression plus récente peut dépasser un événement bloqué. Un événement est `IGNORED` si son affectation est absente ou non reconnue, ou s'il est remplacé par un événement plus récent. Le motif est consultable dans son détail. Les événements `DONE`, `IGNORED` et `FAILED` ne sont pas retentés.
 - Chaque conducteur est associé par `trucker.display_name` au prénom et nom OptiRoute normalisés ; chaque véhicule par `vehicle.license_plate`. Une semi-remorque avec type est obligatoire pour chaque segment ; une plaque inconnue ou ambiguë provoque une erreur retentée.
-- Le service est identifié par `data.uid`, son nom vient du premier donneur d'ordre ou des adresses du premier segment, et son chiffre d'affaires de `pricing_total_price` si présent. Le client OptiRoute est conservé ; les durées proviennent des types de semi-remorques.
+- Le service est identifié par `data.uid`, son nom vient de `deliveries[0].shipper_address.name`, à défaut de `shipper_address.company.name`, puis des adresses du premier segment ; son chiffre d'affaires vient de `pricing_total_price` si présent. Les durées proviennent des types de semi-remorques.
+- Avant de supprimer la table `customer`, arrêter le backend puis appliquer le script manuel `backend/src/main/resources/db/manual/2026-12-22-remove-customer-links.sql` et déployer la nouvelle version. Le script retire les colonnes de liaison et adapte les signatures des liaisons à vide ; les noms des services existants sont conservés.
 - Lorsqu'un segment est supprimé dans Dashdoc, tous ses trajets OptiRoute sont supprimés avec leurs étapes et événements internes, sans bloquer la synchronisation ni supprimer les autres segments du service. Un recalcul d'un segment conservé préserve les étapes, les événements et leur mode GPS. Si les portions du segment ont des modes ou états à vide différents, le recalcul est refusé pour éviter un choix arbitraire.
 - Ne pas purger le dernier événement `DONE` d'un transport encore synchronisé : son payload est nécessaire pour retrouver l'ordre, les créneaux et les références d'horaires, sans colonnes supplémentaires sur les trajets.
 - Un ancien événement `DONE` contenant uniquement des dates sans heure précise reste lisible pour conserver les trajets déjà enregistrés ; une nouvelle référence prévue précise permet ensuite de les réactualiser. Les nouveaux événements sans référence horaire exploitable restent `IGNORED`.

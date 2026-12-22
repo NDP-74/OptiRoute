@@ -147,15 +147,10 @@ const activeTransport = computed<TransportDetail | null>(() => {
         tractorRegistration: transport.value.tractorRegistration,
         semiTrailerId: transport.value.semiTrailerId,
         semiTrailerRegistration: transport.value.semiTrailerRegistration,
-        customerId: transport.value.customerId,
-        customerName: transport.value.customerName,
-        customerAddress: transport.value.customerAddress,
         serviceTiming: transport.value.serviceTiming,
         revenue: activeRoute.value.revenue ?? 0,
     };
 });
-
-const customerAddress = computed<string | null>(() => transport.value?.customerAddress ?? null);
 
 const statusLabel = computed<string>(() => {
     if (!transport.value) {
@@ -408,19 +403,14 @@ watch(
                 </h3>
 
                 <div class="mt-4 grid gap-4 sm:grid-cols-2">
-                    <TransportDetailBlock title="Chauffeur" :primary="activeTransport.driverName"
+                    <TransportDetailBlock class="sm:col-span-2" title="Chauffeur" :primary="activeTransport.driverName"
                         :secondary="activeTransport.driverEmail" />
-
-                    <TransportDetailBlock title="Donneur d’ordre" :primary="activeTransport.customerName"
-                        :secondary="customerAddress" />
 
                     <TransportDetailBlock title="Tracteur"
                         :primary="activeTransport.tractorRegistration ? formatVehicleRegistration(activeTransport.tractorRegistration) : null" />
 
                     <TransportDetailBlock title="Semi-remorque"
                         :primary="activeTransport.semiTrailerRegistration ? formatVehicleRegistration(activeTransport.semiTrailerRegistration) : null" />
-
-
                 </div>
             </section>
 

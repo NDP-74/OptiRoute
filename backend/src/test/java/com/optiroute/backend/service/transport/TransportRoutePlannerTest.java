@@ -61,7 +61,7 @@ class TransportRoutePlannerTest {
 
     @Test
     void dashdocArrivalRetainsTheSelectedGpsRouteWithoutRecalculation() {
-        TransportRequest dashdoc = new TransportRequest("Dashdoc", 7L, null, null, null, false,
+        TransportRequest dashdoc = new TransportRequest("Dashdoc", 7L, null, null, false,
             "dashdoc-1", "DASHDOC", time("2026-12-08T12:00:00+01:00"), RouteTimeMode.ARRIVAL,
             "Origin", null, 0, 0, "Destination", null, 0, 1, BigDecimal.TEN,
             new ServiceTiming(0, 45, null, null, time("2026-12-08T12:00:00+01:00"),
@@ -169,7 +169,6 @@ class TransportRoutePlannerTest {
         TransportRequest dashdoc = new TransportRequest(
             "Dashdoc",
             7L,
-            null,
             null,
             null,
             false,
@@ -805,14 +804,14 @@ class TransportRoutePlannerTest {
     private TransportRequest request(String departure, String delivery, double hours) {
         ServiceTiming timing = delivery == null ? null
             : new ServiceTiming(null, null, time(departure), null, null, time(delivery));
-        return new TransportRequest("Mission", 7L, null, null, null, false, "external", "MANUAL",
+        return new TransportRequest("Mission", 7L, null, null, false, "external", "MANUAL",
             time(departure), RouteTimeMode.DEPARTURE, "Origin", null, 0, 0, "Destination", null, 0, hours,
             BigDecimal.valueOf(1000), timing, List.of());
     }
 
     private TransportRequest copy(TransportRequest source, Long driverId, OffsetDateTime time, RouteTimeMode mode,
             ServiceTiming timing, List<Position> waypoints) {
-        return new TransportRequest(source.name(), driverId, null, null, null, false, null, "MANUAL",
+        return new TransportRequest(source.name(), driverId, null, null, false, null, "MANUAL",
             time, mode, source.originName(), null, 0, 0, source.destinationName(), null, 0, source.destinationLng(),
             source.revenue(), timing, waypoints);
     }

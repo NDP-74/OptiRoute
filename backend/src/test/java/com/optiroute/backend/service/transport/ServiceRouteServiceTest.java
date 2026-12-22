@@ -346,13 +346,13 @@ class ServiceRouteServiceTest {
             return route;
         });
         TransportRequest first = mapper.readValue("""
-            {"driverId":1,"tractorId":2,"externalId":"uid","externalSource":"DASHDOC",
+            {"name":"Premier donneur","driverId":1,"tractorId":2,"externalId":"uid","externalSource":"DASHDOC",
              "routeTime":"2026-12-08T12:00:00Z","timeMode":"ARRIVAL",
              "originLat":44,"originLng":4,"destinationLat":43,"destinationLng":5,
              "serviceTiming":{"loadingDurationMinutes":45}}
             """, TransportRequest.class);
         TransportRequest second = mapper.readValue("""
-            {"driverId":3,"tractorId":4,"externalId":"uid","externalSource":"DASHDOC",
+            {"name":"Second donneur","driverId":3,"tractorId":4,"externalId":"uid","externalSource":"DASHDOC",
              "routeTime":"2026-12-08T15:00:00Z","timeMode":"ARRIVAL",
              "originLat":43,"originLng":5,"destinationLat":42,"destinationLng":6,
              "serviceTiming":{"loadingDurationMinutes":45}}
@@ -368,6 +368,7 @@ class ServiceRouteServiceTest {
         var firstSegment = new DashdocTransportMapper.Segment("first", 0, first, null);
         var secondSegment = new DashdocTransportMapper.Segment("second", 1, second, null);
         Service service = subject.synchronizeDashdoc(null, List.of(firstSegment, secondSegment), Map.of(), plan);
+        assertEquals("Premier donneur", service.getName());
         service.setRevenue(new BigDecimal("125.00"));
         when(routes.findByServiceIdOrderByIdAsc(3L)).thenReturn(saved);
         subject.synchronizeDashdoc(service, List.of(
@@ -376,6 +377,7 @@ class ServiceRouteServiceTest {
             Map.of("first", timing(firstSegment), "second", timing(secondSegment)), plan);
 
         assertEquals(2, calculations.get());
+        assertEquals("Second donneur", service.getName());
         assertEquals(1L, saved.getFirst().getId());
         assertEquals("first", saved.getFirst().getSegmentUid());
         assertEquals(2L, saved.getLast().getId());
@@ -634,7 +636,7 @@ class ServiceRouteServiceTest {
         EmptyTripService emptyTrips = mock(EmptyTripService.class);
         when(emptyTrips.warningsFor(any())).thenReturn(Map.of(1L, List.of("Liaison à vide en retard.")));
         when(emptyTrips.shiftedRouteIds(any())).thenReturn(java.util.Set.of(1L));
-        TransportDetailService details = new TransportDetailService(services, routes, null, null, null, null, costs,
+        TransportDetailService details = new TransportDetailService(services, routes, null, null, null, costs,
             null, emptyTrips);
 
         var response = details.getDetail(1L);
@@ -672,7 +674,7 @@ class ServiceRouteServiceTest {
         when(costs.calculate(first)).thenReturn(new TransportCostDetailsResponse(firstVehicle, noCosts, noCosts, BigDecimal.valueOf(100)));
         when(costs.calculate(second)).thenReturn(new TransportCostDetailsResponse(secondVehicle, noCosts, noCosts, BigDecimal.valueOf(200)));
         EmptyTripService emptyTrips = mock(EmptyTripService.class);
-        TransportDetailService details = new TransportDetailService(services, routes, null, null, null, null, costs,
+        TransportDetailService details = new TransportDetailService(services, routes, null, null, null, costs,
             null, emptyTrips);
 
         var response = details.getDetail(1L,12L);
@@ -717,7 +719,7 @@ class ServiceRouteServiceTest {
         CostCategoryResponse emptyCosts = new CostCategoryResponse(List.of(), BigDecimal.ZERO);
         TransportCostService costs = mock(TransportCostService.class);
         when(costs.calculate(any(Route.class))).thenReturn(new TransportCostDetailsResponse(emptyCosts, emptyCosts, emptyCosts, BigDecimal.ZERO));
-        TransportDetailService details = new TransportDetailService(services, routes, null, null, null, null, costs,
+        TransportDetailService details = new TransportDetailService(services, routes, null, null, null, costs,
             null, mock(EmptyTripService.class));
 
         var response = details.getDetail(1L,12L);
@@ -1074,10 +1076,9 @@ class ServiceRouteServiceTest {
         service.setName("Ancien");
         when(services.findById(1L)).thenReturn(Optional.of(service));
 
-        subject.updateInfo(1L,new ServiceInfoRequest("Client", 9L, new java.math.BigDecimal("1500.00")));
+        subject.updateInfo(1L,new ServiceInfoRequest("Client", new java.math.BigDecimal("1500.00")));
 
         assertEquals("Client",service.getName());
-        assertEquals(9L,service.getCustomerId());
         assertEquals(new java.math.BigDecimal("1500.00"),service.getRevenue());
         verify(services).save(service);
         verifyNoInteractions(routes);

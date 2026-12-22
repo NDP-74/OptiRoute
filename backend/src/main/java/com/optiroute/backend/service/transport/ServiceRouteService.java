@@ -69,7 +69,7 @@ public class ServiceRouteService {
         ServiceTiming lastTiming = last.serviceTiming();
         ServiceTiming serviceTiming = new ServiceTiming(firstTiming.loadingDurationMinutes(), lastTiming.unloadingDurationMinutes(), firstTiming.departureStart(),
             firstTiming.departureEnd(), lastTiming.arrivalStart(), lastTiming.arrivalEnd());
-        TransportRequest serviceRequest = TransportRequestCopies.withService(first,service.getCustomerId(),
+        TransportRequest serviceRequest = TransportRequestCopies.withService(first,
             first.emptyTrip(),serviceTiming,first.waypoints());
         BigDecimal previousRevenue = service.getRevenue();
         applyService(service,serviceRequest);
@@ -111,7 +111,7 @@ public class ServiceRouteService {
                 }
                 ServiceTiming planTiming = new ServiceTiming(0, request.serviceTiming().unloadingDurationMinutes(), null, null,
                     request.timeMode() == RouteTimeMode.ARRIVAL ? request.routeTime() : null, request.timeMode() == RouteTimeMode.ARRIVAL ? request.routeTime() : null);
-                TransportRequest planRequest = TransportRequestCopies.withService(request,service.getCustomerId(),
+                TransportRequest planRequest = TransportRequestCopies.withService(request,
                     emptyTrip,planTiming,waypoints);
                 List<TransportRouteSegment> planned = planner.apply(planRequest,mode);
                 if (planned.isEmpty())
@@ -359,7 +359,6 @@ public class ServiceRouteService {
         if (req.name() != null && !req.name().isBlank()) {
             service.setName(req.name());
         }
-        service.setCustomerId(req.customerId());
         service.setRevenue(req.revenue());
         return serviceRepository.save(service);
     }
@@ -548,7 +547,6 @@ public class ServiceRouteService {
 
     private void applyService(Service service, TransportRequest req) {
         service.setName(req.name());
-        service.setCustomerId(req.customerId());
         service.setRevenue(req.revenue());
         if (req.externalId() != null) {
             service.setExternalId(req.externalId());
