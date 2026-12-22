@@ -2,9 +2,11 @@ package com.optiroute.backend.controller.transport;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -18,6 +20,7 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.web.cors.CorsConfigurationSource;
@@ -25,10 +28,12 @@ import org.springframework.web.cors.CorsConfigurationSource;
 import com.optiroute.backend.config.SecurityConfig;
 import com.optiroute.backend.entity.transport.DashdocWebhookEvent;
 import com.optiroute.backend.repository.transport.DashdocWebhookEventRepository;
+import com.optiroute.backend.repository.transport.EmptyTripLinkRepository;
 import com.optiroute.backend.security.JwtAuthenticationFilter;
 import com.optiroute.backend.security.JwtService;
+import com.optiroute.backend.service.transport.EmptyTripService;
 
-@WebMvcTest(DashdocWebhookEventController.class)
+@WebMvcTest({DashdocWebhookEventController.class, EmptyTripController.class})
 @Import({SecurityConfig.class, JwtAuthenticationFilter.class})
 class DashdocWebhookEventApiTest {
     @Autowired
@@ -36,6 +41,12 @@ class DashdocWebhookEventApiTest {
 
     @MockitoBean
     private DashdocWebhookEventRepository repository;
+    @MockitoBean
+    private EmptyTripLinkRepository emptyTripLinks;
+    @MockitoBean
+    private EmptyTripService emptyTrips;
+    @MockitoBean
+    private JdbcTemplate jdbc;
     @MockitoBean
     private JwtService jwtService;
     @MockitoBean(name = "corsConfigurationSource")
@@ -46,6 +57,20 @@ class DashdocWebhookEventApiTest {
         mvc.perform(get("/api/dashdoc/webhook-events"))
             .andExpect(status().is4xxClientError());
         verifyNoInteractions(repository);
+    }
+
+    @Test
+    void reconciliationRequiresAuthentication() throws Exception {
+        mvc.perform(post("/api/dashdoc/empty-trips/reconcile"))
+            .andExpect(status().is4xxClientError());
+        verifyNoInteractions(emptyTrips);
+    }
+
+    @Test
+    void authenticatedUserCanRequestReconciliation() throws Exception {
+        mvc.perform(post("/api/dashdoc/empty-trips/reconcile").with(user("test")))
+            .andExpect(status().isAccepted());
+        verify(emptyTrips).requestReconciliation();
     }
 
     @Test

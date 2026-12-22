@@ -112,6 +112,19 @@ class EmptyTripServiceTest {
     }
 
     @Test
+    void requestingReconciliationMarksTheRefreshPending() {
+        subject.requestReconciliation();
+        verify(routes).requestEmptyTripRefresh();
+        verifyNoInteractions(routing, transports);
+    }
+
+    @Test
+    void requestingReconciliationFailsWhenRefreshStateIsMissing() {
+        when(routes.requestEmptyTripRefresh()).thenReturn(0);
+        assertThrows(IllegalStateException.class, subject::requestReconciliation);
+    }
+
+    @Test
     void arrivesAtLoadingStartWithoutChangingLoadedRoutes() {
         EmptyTripLink link = reconcile();
         subject.generate(link);
@@ -636,6 +649,81 @@ class EmptyTripServiceTest {
         verify(overnight).plan(any(), same(previous), eq(time("10:45")),
             eq(time("05:30").plusDays(1)), eq(time("05:30").plusDays(1)), any());
         verify(transports, never()).shiftDashdocRoutes(anyList(), any());
+    }
+
+    @Test
+    void previousDayLoadingWindowKeepsRegionalReturnAndMovesSecondLegToNextMorning() {
+        previous.setArrivalStart(time("13:00"));
+        previous.setUnloadingDuration(30);
+        next.setDepartureStart(time("06:10").plusDays(1).plusSeconds(42));
+        next.setArrivalStart(time("07:00").plusDays(1));
+        next.setLoadingDuration(30);
+        loading(time("12:00"), time("18:00"));
+        gps.setDuration(972);
+        var driver = new com.optiroute.backend.entity.driver.Driver();
+        driver.setDriverType(com.optiroute.backend.type.driver.DriverType.REGIONAL);
+        driver.setLocationLabel("Dépôt");
+        driver.setLocationLatitude(java.math.BigDecimal.valueOf(44.5));
+        driver.setLocationLongitude(java.math.BigDecimal.valueOf(4.5));
+        var drivers = mock(com.optiroute.backend.repository.driver.DriverRepository.class);
+        when(drivers.findById(1L)).thenReturn(java.util.Optional.of(driver));
+        var realOvernight = new OvernightEmptyTripPlanner(drivers, PlanningSettingsTestSupport.defaultSettings(),
+            new RouteRequestFactory(), routing, mock(TransportRoutePlanner.class));
+        var realSubject = new EmptyTripService(routes, links, events, snapshots, new RouteRequestFactory(),
+            routing, transports, realOvernight);
+        Service generated = new Service(); generated.setId(100L);
+        var saved = new java.util.concurrent.atomic.AtomicReference<List<TransportRouteSegment>>();
+        when(transports.create(any(), anyList())).thenAnswer(call -> {
+            saved.set(call.getArgument(1));
+            return generated;
+        });
+
+        realSubject.reconcile();
+        EmptyTripLink link = stored.getFirst();
+        link.setInputSignature("ancienne signature");
+        link.setStatus("DONE");
+        realSubject.reconcile();
+        assertEquals("PENDING", link.getStatus());
+        realSubject.generate(link);
+
+        var legs = saved.get();
+        assertNotNull(legs);
+        assertEquals(2, legs.size());
+        assertEquals(time("13:30"), legs.getFirst().request().routeTime());
+        assertEquals(RouteTimeMode.ARRIVAL, legs.getLast().request().timeMode());
+        assertEquals(time("05:40").plusDays(1).plusSeconds(42), legs.getLast().request().routeTime());
+        assertEquals("DONE", link.getStatus());
+        realSubject.reconcile();
+        assertEquals("DONE", link.getStatus());
+    }
+
+    @Test
+    void previousDayLoadingWindowReportsConflictWhenLoadingMustStartBeforeMidnight() {
+        next.setDepartureStart(time("00:15").plusDays(1));
+        next.setArrivalStart(time("07:00").plusDays(1));
+        next.setLoadingDuration(30);
+        loading(time("12:00"), time("18:00"));
+
+        EmptyTripLink link = reconcile();
+        subject.generate(link);
+
+        assertEquals("FAILED", link.getStatus());
+        assertTrue(link.getWarning().contains("minuit"));
+        verify(overnight, never()).plan(any(), any(), any(), any(), any(), any());
+    }
+
+    @Test
+    void loadingWindowAcrossMidnightUsesThePartOnTheNextDepartureDay() {
+        next.setDepartureStart(time("06:10").plusDays(1));
+        next.setArrivalStart(time("07:00").plusDays(1));
+        next.setLoadingDuration(30);
+        loading(time("18:00"), time("06:00").plusDays(1));
+
+        EmptyTripLink link = reconcile();
+        subject.generate(link);
+
+        verify(overnight).plan(any(), same(previous), eq(time("10:45")),
+            eq(time("00:00").plusDays(1)), eq(time("05:40").plusDays(1)), any());
     }
 
     @Test

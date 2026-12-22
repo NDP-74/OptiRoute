@@ -48,6 +48,13 @@ public class EmptyTripService {
     private final ServiceRouteService transports;
     private final OvernightEmptyTripPlanner overnight;
 
+    @Transactional
+    public void requestReconciliation() {
+        if (routes.requestEmptyTripRefresh() != 1) {
+            throw new IllegalStateException("État des liaisons à vide absent.");
+        }
+    }
+
     // Called in the queue transaction, under the same advisory lock as charged imports.
     public void reconcile() {
         List<Route> all = routes.findAll();
@@ -251,7 +258,8 @@ public class EmptyTripService {
     private String signature(Connection connection) {
         return connection.signature() + (connection.overnight()
             ? overnight.signature(connection.next().getDriverId()) + "|" + connection.next().getDepartureStart().toInstant()
-                + "|" + connection.next().getLoadingDuration() : "");
+                + "|" + connection.next().getLoadingDuration()
+                + (connection.previousDayLoading() ? "|next-day-loading" : "") : "");
     }
 
     private void generateOvernight(EmptyTripLink link, Connection connection, List<Route> current) {
@@ -263,6 +271,10 @@ public class EmptyTripService {
             ? GpsModeType.FASTEST : current.getFirst().getRouteType();
         int loading = connection.next().getLoadingDuration() == null ? 0 : connection.next().getLoadingDuration();
         OffsetDateTime latestForLoadedDeparture = connection.next().getDepartureStart().minusMinutes(loading);
+        if (connection.previousDayLoading() && !sameDay(connection.target(), connection.next().getDepartureStart())) {
+            conflict(link, "Liaison entre journées incompatible avec le chargement avant minuit.");
+            return;
+        }
         OffsetDateTime deadline = connection.deadline().isBefore(latestForLoadedDeparture)
             ? connection.deadline() : latestForLoadedDeparture;
         if (deadline.isBefore(connection.target())) {
@@ -311,8 +323,21 @@ public class EmptyTripService {
         }
         int unloading = previous.getUnloadingDuration() == null ? 0 : previous.getUnloadingDuration();
         OffsetDateTime available = previous.getArrivalStart().plusMinutes(unloading);
+        var departureDay = next.getDepartureStart().atZoneSameInstant(ZONE).toLocalDate();
+        boolean windowStartsEarlier = !overlap && !sameDay(previous.getArrivalStart(), next.getDepartureStart())
+            && target != null && deadline != null && target.atZoneSameInstant(ZONE).toLocalDate().isBefore(departureDay);
+        boolean previousDayLoading = windowStartsEarlier
+            && deadline.atZoneSameInstant(ZONE).toLocalDate().isBefore(departureDay);
+        if (previousDayLoading) {
+            int loading = next.getLoadingDuration() == null ? 0 : next.getLoadingDuration();
+            target = next.getDepartureStart().minusMinutes(loading);
+            deadline = target;
+        } else if (windowStartsEarlier) {
+            target = departureDay.atStartOfDay(ZONE).toOffsetDateTime();
+        }
         return new Connection(previous, next, available, overlap ? available : target, deadline,
-            originalDeparture(next, shifts), next.getArrivalStart().minusSeconds(shifts.getOrDefault(segmentKey(next), 0L)), overlap);
+            originalDeparture(next, shifts), next.getArrivalStart().minusSeconds(shifts.getOrDefault(segmentKey(next), 0L)),
+            overlap, previousDayLoading);
     }
 
     private void retire(EmptyTripLink link, String reason) {
@@ -501,7 +526,8 @@ public class EmptyTripService {
     }
 
     private record Connection(Route previous, Route next, OffsetDateTime available, OffsetDateTime target,
-            OffsetDateTime deadline, OffsetDateTime originalDeparture, OffsetDateTime originalArrival, boolean overlap) {
+            OffsetDateTime deadline, OffsetDateTime originalDeparture, OffsetDateTime originalArrival,
+            boolean overlap, boolean previousDayLoading) {
         String key() {
             return segmentKey(previous) + "|" + segmentKey(next);
         }

@@ -8,13 +8,16 @@ import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 
 import com.optiroute.backend.entity.transport.EmptyTripLink;
 import com.optiroute.backend.repository.transport.EmptyTripLinkRepository;
+import com.optiroute.backend.service.transport.EmptyTripService;
 
 import lombok.RequiredArgsConstructor;
 
@@ -24,6 +27,13 @@ import lombok.RequiredArgsConstructor;
 public class EmptyTripController {
     private final EmptyTripLinkRepository links;
     private final JdbcTemplate jdbc;
+    private final EmptyTripService emptyTrips;
+
+    @PostMapping("/reconcile")
+    @ResponseStatus(HttpStatus.ACCEPTED)
+    public void requestReconciliation() {
+        emptyTrips.requestReconciliation();
+    }
 
     @GetMapping
     public LinkPage list(@RequestParam(defaultValue = "0") int page,

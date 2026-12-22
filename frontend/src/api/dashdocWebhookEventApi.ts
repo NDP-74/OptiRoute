@@ -69,6 +69,10 @@ export interface EmptyTripLinkPage {
 export type EmptyTripSort = 'ID_DESC' | 'ID_ASC' | 'ROUTES' | 'STATUS'
 export type EmptyTripStatus = '' | 'PENDING' | 'DONE' | 'FAILED'
 
+export const requestEmptyTripReconciliation = async (): Promise<void> => {
+    await api.post('/dashdoc/empty-trips/reconcile')
+}
+
 export const getEmptyTripLinks = async (page: number, status: EmptyTripStatus, sort: EmptyTripSort): Promise<EmptyTripLinkPage> => {
     const response = await api.get<EmptyTripLinkPage>('/dashdoc/empty-trips', {
         params: { page, status: status || undefined, sort },

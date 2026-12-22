@@ -17,13 +17,14 @@ import org.springframework.web.server.ResponseStatusException;
 
 import com.optiroute.backend.entity.transport.EmptyTripLink;
 import com.optiroute.backend.repository.transport.EmptyTripLinkRepository;
+import com.optiroute.backend.service.transport.EmptyTripService;
 import com.optiroute.backend.controller.transport.EmptyTripController.LinkSort;
 import com.optiroute.backend.controller.transport.EmptyTripController.LinkStatus;
 
 class EmptyTripControllerTest {
     private final EmptyTripLinkRepository links = mock(EmptyTripLinkRepository.class);
     private final JdbcTemplate jdbc = mock(JdbcTemplate.class);
-    private final EmptyTripController controller = new EmptyTripController(links, jdbc);
+    private final EmptyTripController controller = new EmptyTripController(links, jdbc, mock(EmptyTripService.class));
 
     @Test
     void exposesTheLinkedRoutesIndependentRetriesAndBothKindsOfAnomalies() {

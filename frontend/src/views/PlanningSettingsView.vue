@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue'
 
+import { requestEmptyTripReconciliation } from '@/api/dashdocWebhookEventApi'
 import { getPlanningSettings, updatePlanningSettings } from '@/api/planningSettingsApi'
 import { getApiErrorMessage } from '@/api/utils'
 
@@ -17,6 +18,7 @@ const dashdocEnabled = computed({
 const loading = ref(true)
 const settingsLoaded = ref(false)
 const saving = ref(false)
+const reconciling = ref(false)
 const error = ref('')
 const success = ref('')
 
@@ -45,6 +47,20 @@ async function saveSettings() {
         error.value = getApiErrorMessage(reason, 'Impossible d’enregistrer les paramètres.')
     } finally {
         saving.value = false
+    }
+}
+
+async function reconcileEmptyTrips() {
+    reconciling.value = true
+    error.value = ''
+    success.value = ''
+    try {
+        await requestEmptyTripReconciliation()
+        success.value = 'La réconciliation a été demandée. Elle sera traitée lorsque la synchronisation sera active.'
+    } catch (reason) {
+        error.value = getApiErrorMessage(reason, 'Impossible de demander la réconciliation des trajets à vide.')
+    } finally {
+        reconciling.value = false
     }
 }
 
@@ -111,10 +127,21 @@ onMounted(loadSettings)
                         reprennent automatiquement à la réactivation. Une opération déjà en cours se termine.
                     </p>
                     <p class="mt-2 text-xs text-slate-500">Le changement s’applique après enregistrement.</p>
+                    <div class="mt-5">
+                        <button type="button" :disabled="reconciling || saving"
+                            class="rounded-md border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 shadow-sm hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+                            @click="reconcileEmptyTrips">
+                            {{ reconciling ? 'Demande en cours…' : 'Actualiser les trajets à vide' }}
+                        </button>
+                        <p class="mt-2 text-xs text-slate-500">
+                            Réexamine toutes les liaisons à vide en arrière-plan, sans enregistrer les paramètres modifiés.
+                            En pause, la demande attend la réactivation de la synchronisation.
+                        </p>
+                    </div>
                 </fieldset>
 
                 <div class="flex justify-end border-t border-slate-200 pt-5">
-                    <button type="submit" :disabled="loading || saving || !settingsLoaded || settings.dayStartTime >= settings.dayEndTime"
+                    <button type="submit" :disabled="loading || saving || reconciling || !settingsLoaded || settings.dayStartTime >= settings.dayEndTime"
                         class="rounded-md bg-blue-600 px-4 py-2 text-sm font-medium text-white shadow-sm hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50">
                         {{ saving ? 'Enregistrement…' : 'Enregistrer' }}
                     </button>
