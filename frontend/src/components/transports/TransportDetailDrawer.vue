@@ -101,7 +101,7 @@ async function selectRoute(index: number): Promise<void> {
 
     selectedRouteId.value = route.routeId;
     eventToDelete.value = null;
-    await loadEvents(props.transportId, route.routeId);
+    await loadTransport();
 }
 
 const showEditModal = ref(false)
@@ -319,7 +319,7 @@ watch(
                 <div v-if="transport && transport.routes.length > 1" class="flex shrink-0 items-center gap-1">
                     <button type="button"
                         class="inline-flex items-center gap-1 rounded-lg border border-slate-300 px-2 py-1.5 text-xs font-medium text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
-                        aria-label="Itinéraire précédent" :disabled="activeRouteIndex === 0 || loadingEvents"
+                        aria-label="Itinéraire précédent" :disabled="activeRouteIndex === 0 || loading || loadingEvents"
                         @click="selectRoute(activeRouteIndex - 1)">
                         <ChevronLeft class="h-4 w-4" />
                         <span class="hidden sm:inline">Précédent</span>
@@ -330,7 +330,7 @@ watch(
                     <button type="button"
                         class="inline-flex items-center gap-1 rounded-lg border border-slate-300 px-2 py-1.5 text-xs font-medium text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
                         aria-label="Itinéraire suivant"
-                        :disabled="activeRouteIndex >= transport.routes.length - 1 || loadingEvents"
+                        :disabled="activeRouteIndex >= transport.routes.length - 1 || loading || loadingEvents"
                         @click="selectRoute(activeRouteIndex + 1)">
                         <span class="hidden sm:inline">Suivant</span>
                         <ChevronRight class="h-4 w-4" />
@@ -716,7 +716,7 @@ watch(
         </div>
 
         <!-- Actions -->
-        <template v-if="activeTransport" #footer>
+        <template v-if="activeTransport && !loading" #footer>
             <div class="flex items-center justify-between gap-3">
                 <button type="button"
                     class="inline-flex items-center gap-2 rounded-xl border border-red-200 px-4 py-2 text-sm font-medium text-red-600 transition hover:bg-red-50"
