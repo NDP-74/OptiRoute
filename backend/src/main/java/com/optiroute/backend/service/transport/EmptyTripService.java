@@ -120,7 +120,9 @@ public class EmptyTripService {
                         && route.getDepartureStart().isAfter(previous.getDepartureStart()))
                     || all.stream().anyMatch(route -> sameSegment(route, next) && route.getDepartureStart() != null
                         && route.getDepartureStart().isBefore(next.getDepartureStart()))) continue;
-            var connection = connection(previous, next, timings, shifts, overlap);
+            boolean sequence = dashdoc(previous) && dashdoc(next)
+                && (overlap || !previous.getService().getId().equals(next.getService().getId()));
+            var connection = connection(previous, next, timings, shifts, sequence);
             desired.put(connection.key(), connection);
         }
     }
@@ -207,7 +209,10 @@ public class EmptyTripService {
             List<Route> nextPortions = routes.findByServiceIdOrderByIdAsc(next.getService().getId()).stream()
                 .filter(route -> sameSegment(route, next)).toList();
             OffsetDateTime businessDay = departure;
-            OffsetDateTime nextDeparture = arrival.isAfter(connection.originalDeparture()) ? arrival : connection.originalDeparture();
+            int loading = next.getLoadingDuration() == null ? 0 : next.getLoadingDuration();
+            OffsetDateTime readyToDepart = arrival.plusMinutes(loading);
+            OffsetDateTime nextDeparture = readyToDepart.isAfter(connection.originalDeparture())
+                ? readyToDepart : connection.originalDeparture();
             Duration shift = Duration.between(next.getDepartureStart(), nextDeparture);
             if (nextPortions.isEmpty() || nextPortions.stream().anyMatch(route -> route.getDepartureStart() == null
                     || route.getArrivalStart() == null || !sameDay(route.getDepartureStart().plus(shift), businessDay)
@@ -238,8 +243,9 @@ public class EmptyTripService {
         link.setStatus("DONE");
         link.setLastError(null);
         link.setWarning(connection.overlap()
-            ? "Chevauchement corrigé : départ du trajet suivant décalé après le trajet à vide et le déchargement précédent."
-            : arrival.isAfter(connection.deadline())
+            ? (link.getOverlapShiftSeconds() > 0
+                ? "Départ du trajet suivant décalé après le déchargement, la liaison à vide et le chargement." : null)
+            : connection.deadline() != null && arrival.isAfter(connection.deadline())
             ? "Arrivée à vide après l'heure limite de chargement : départ décalé après le déchargement précédent." : null);
         links.save(link);
     }
@@ -437,7 +443,8 @@ public class EmptyTripService {
             // Preserve persisted signatures when changing only the generated service's display name.
             return request(target, RouteTimeMode.ARRIVAL, "Liaison à vide").toString() + "|" + available.toInstant()
                 + "|" + (deadline == null ? "" : deadline.toInstant())
-                + (overlap ? "|overlap|" + originalDeparture.toInstant() + "|" + originalArrival.toInstant() : "");
+                + (overlap ? "|sequence|" + originalDeparture.toInstant() + "|" + originalArrival.toInstant()
+                    + "|" + (next.getLoadingDuration() == null ? 0 : next.getLoadingDuration()) : "");
         }
     }
 }

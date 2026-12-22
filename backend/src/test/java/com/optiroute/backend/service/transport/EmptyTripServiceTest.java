@@ -553,10 +553,140 @@ class EmptyTripServiceTest {
 
         previous.setDepartureStart(time("08:00")); previous.setArrivalStart(time("08:30"));
         subject.reconcile();
-        assertEquals(0, link.getOverlapShiftSeconds());
-        assertEquals(time("09:00"), next.getDepartureStart());
+        subject.generate(link);
+        assertEquals(4500, link.getOverlapShiftSeconds());
+        assertEquals(time("10:15"), next.getDepartureStart());
         assertEquals(1, stored.size());
-        assertFalse(link.isResolvesOverlap());
+        assertTrue(link.isResolvesOverlap());
+    }
+
+    @Test
+    void dashdocTripsWithInsufficientGapWaitForEmptyTripAndLoading() {
+        previous.getService().setExternalSource("DASHDOC");
+        previous.setSegmentUid("previous");
+        previous.setUnloadingDuration(30);
+        next.setDepartureStart(time("10:04"));
+        next.setArrivalStart(time("11:00"));
+        next.setLoadingDuration(30);
+        EmptyTripLink link = reconcile();
+
+        subject.generate(link);
+
+        var request = ArgumentCaptor.forClass(TransportRequest.class);
+        verify(transports).create(request.capture(), same(gps));
+        assertEquals(time("10:30"), request.getValue().routeTime());
+        assertEquals(time("12:00"), next.getDepartureStart());
+        assertEquals(time("12:56"), next.getArrivalStart());
+        assertEquals(6960, link.getOverlapShiftSeconds());
+        Route empty = generated(link);
+        empty.setDepartureStart(time("10:30")); empty.setArrivalStart(time("11:30"));
+        subject.reconcile();
+        assertEquals("DONE", link.getStatus());
+        assertEquals(time("12:00"), next.getDepartureStart());
+    }
+
+    @Test
+    void dashdocTripsWithEnoughTimeKeepTheirPlannedDeparture() {
+        previous.getService().setExternalSource("DASHDOC");
+        previous.setSegmentUid("previous");
+        next.setLoadingDuration(30);
+        loading(null);
+        EmptyTripLink link = reconcile();
+
+        subject.generate(link);
+
+        var request = ArgumentCaptor.forClass(TransportRequest.class);
+        verify(transports).create(request.capture(), same(gps));
+        assertEquals(time("10:45"), request.getValue().routeTime());
+        assertEquals(time("12:45"), next.getDepartureStart());
+        assertEquals(0, link.getOverlapShiftSeconds());
+        assertNull(link.getWarning());
+    }
+
+    @Test
+    void dashdocSequenceRecalculatesWhenNextLoadingDurationChanges() {
+        previous.getService().setExternalSource("DASHDOC");
+        previous.setSegmentUid("previous");
+        next.setDepartureStart(time("11:30"));
+        next.setLoadingDuration(30);
+        EmptyTripLink link = reconcile();
+        subject.generate(link);
+        Route empty = generated(link);
+        empty.setDepartureStart(time("10:45")); empty.setArrivalStart(time("11:45"));
+        assertEquals(time("12:15"), next.getDepartureStart());
+
+        next.setLoadingDuration(45);
+        subject.reconcile();
+        subject.generate(link);
+
+        assertEquals(time("12:30"), next.getDepartureStart());
+        verify(transports).updateWithoutRouting(eq(100L), any());
+        verify(routing, times(1)).calculateRoute(any(), any());
+    }
+
+    @Test
+    void dashdocSequenceKeepsDepartureAtExactLoadingBoundary() {
+        previous.getService().setExternalSource("DASHDOC");
+        previous.setSegmentUid("previous");
+        next.setDepartureStart(time("12:15"));
+        next.setLoadingDuration(30);
+        loading(time("11:00"));
+        EmptyTripLink link = reconcile();
+
+        subject.generate(link);
+
+        assertEquals(time("12:15"), next.getDepartureStart());
+        assertEquals(0, link.getOverlapShiftSeconds());
+        assertNull(link.getWarning());
+    }
+
+    @Test
+    void dashdocSequenceAtSameLocationStillWaitsForLoadingAndUnloading() {
+        previous.getService().setExternalSource("DASHDOC");
+        previous.setSegmentUid("previous");
+        next.setDepartureStart(time("10:05"));
+        next.setLoadingDuration(30);
+        next.setOriginLat(previous.getDestinationLat());
+        next.setOriginLng(previous.getDestinationLng());
+        EmptyTripLink link = reconcile();
+
+        subject.generate(link);
+
+        assertEquals(time("11:15"), next.getDepartureStart());
+        assertNull(link.getGeneratedServiceId());
+        subject.reconcile();
+        assertEquals("DONE", link.getStatus());
+        verifyNoInteractions(routing);
+        verify(transports, never()).create(any(TransportRequest.class), any(RouteDto.class));
+    }
+
+    @Test
+    void initiallySeparateDashdocTripsPropagateDelaysToTheNextService() {
+        previous.getService().setExternalSource("DASHDOC");
+        previous.setSegmentUid("previous");
+        next.setDepartureStart(time("10:04"));
+        next.setArrivalStart(time("11:00"));
+        next.setLoadingDuration(30);
+        next.setUnloadingDuration(15);
+        Route third = loaded(4, 14, "11:05", "12:00");
+        third.getService().setExternalSource("DASHDOC"); third.setSegmentUid("third");
+        third.setLoadingDuration(30);
+        third.setOriginLat(46); third.setDestinationLat(47);
+        all.add(third);
+        subject.reconcile();
+        EmptyTripLink first = stored.get(0), second = stored.get(1);
+
+        subject.generate(first);
+        subject.generate(second);
+        subject.reconcile();
+        subject.generate(second);
+
+        assertEquals(time("12:15"), next.getDepartureStart());
+        assertEquals(time("14:56"), third.getDepartureStart());
+        subject.reconcile();
+        assertEquals(2, stored.size());
+        assertEquals("DONE", first.getStatus());
+        assertEquals("DONE", second.getStatus());
     }
 
     @Test
