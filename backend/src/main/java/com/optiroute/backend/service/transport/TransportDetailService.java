@@ -58,7 +58,8 @@ public class TransportDetailService {
         Map<String, SegmentTiming> snapshot = "DASHDOC".equalsIgnoreCase(service.getExternalSource())
             && allServiceRoutes.stream().anyMatch(route -> route.getSegmentUid() != null)
                 ? dashdocSnapshots.latest(service.getExternalId()) : Map.of();
-        allServiceRoutes = allServiceRoutes.stream().sorted(DashdocRouteWarnings.order(snapshot)).toList();
+        allServiceRoutes = allServiceRoutes.stream().sorted(emptyTrips.hasOverlapCorrection(allServiceRoutes)
+            ? DashdocRouteWarnings.correctedOrder() : DashdocRouteWarnings.order(snapshot)).toList();
         if (allServiceRoutes.isEmpty()) {
             throw new EntityNotFoundException("Route not found");
         }

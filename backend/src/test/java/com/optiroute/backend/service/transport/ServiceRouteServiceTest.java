@@ -60,6 +60,25 @@ class ServiceRouteServiceTest {
     private final JsonMapper mapper = JsonMapper.builder().addModule(new JavaTimeModule()).build();
 
     @Test
+    void overlapShiftPreservesTheRouteAndRealignsItsEvents() {
+        Route route = new Route(); route.setId(10L); route.setLoadingDuration(20); route.setUnloadingDuration(30);
+        route.setDepartureStart(java.time.OffsetDateTime.parse("2026-12-18T09:00:00Z"));
+        route.setArrivalStart(java.time.OffsetDateTime.parse("2026-12-18T10:00:00Z"));
+        route.setDistanceMeters(80000L);
+        Event event = new Event(); event.setRoute(route);
+        when(events.findByRouteIdInOrderByRouteIdAscIdAsc(List.of(10L))).thenReturn(List.of(event));
+
+        subject.shiftDashdocRoutes(List.of(route), java.time.Duration.ofMinutes(45));
+
+        assertEquals(java.time.OffsetDateTime.parse("2026-12-18T09:45:00Z"), route.getDepartureStart());
+        assertEquals(java.time.OffsetDateTime.parse("2026-12-18T10:45:00Z"), route.getArrivalStart());
+        assertEquals(route.getDepartureStart().toLocalDateTime(), event.getEventDate());
+        assertEquals(80000L, route.getDistanceMeters());
+        assertEquals(20, route.getLoadingDuration()); assertEquals(30, route.getUnloadingDuration());
+        verify(routes).save(route); verify(events).saveAll(List.of(event));
+    }
+
+    @Test
     void preciseUpdateReanchorsRouteAfterDateOnlySnapshot() throws Exception {
         Service service = new Service(); service.setId(3L);
         Route route = new Route(); route.setId(10L); route.setService(service); route.setSegmentUid("segment");
@@ -726,8 +745,9 @@ class ServiceRouteServiceTest {
         TransportCostService costs = mock(TransportCostService.class);
         when(costs.calculate(first)).thenReturn(new TransportCostDetailsResponse(firstVehicle, noCosts, noCosts, BigDecimal.valueOf(100)));
         when(costs.calculate(second)).thenReturn(new TransportCostDetailsResponse(secondVehicle, noCosts, noCosts, BigDecimal.valueOf(200)));
+        EmptyTripService emptyTrips = mock(EmptyTripService.class);
         TransportDetailService details = new TransportDetailService(services, routes, null, null, null, null, costs,
-            null, PlanningSettingsTestSupport.defaultSettings(), mock(EmptyTripService.class));
+            null, PlanningSettingsTestSupport.defaultSettings(), emptyTrips);
 
         var response = details.getDetail(1L,12L);
 
@@ -744,6 +764,13 @@ class ServiceRouteServiceTest {
         assertEquals(60, response.routes().getLast().unloadingDuration());
         assertEquals(45, response.serviceTiming().loadingDurationMinutes());
         assertEquals(200.0,response.routes().get(1).costs().vehicle().totalCost().doubleValue());
+        first.setDepartureStart(java.time.OffsetDateTime.parse("2026-12-18T13:00:00Z"));
+        second.setDepartureStart(java.time.OffsetDateTime.parse("2026-12-18T09:00:00Z"));
+        when(emptyTrips.hasOverlapCorrection(any())).thenReturn(true);
+        var corrected = details.getDetail(1L, 12L);
+        assertEquals(1, corrected.routeNumber());
+        assertEquals(12L, corrected.routes().getFirst().routeId());
+        assertEquals(200.0, corrected.costs().totalCost().doubleValue());
     }
 
     @Test

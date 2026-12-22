@@ -153,6 +153,7 @@ public class DashdocWebhookProcessor {
         }
         Service service = existing.isEmpty() ? null : existing.getFirst();
         var mapped = mapper.mapSegments(data, drivers.findAll(), tractors.findAll(), trailers.findAll());
+        if (service != null) emptyTrips.restoreBeforeImport(service.getId());
         transportFacade.synchronizeDashdoc(service, mapped, service == null ? java.util.Map.of() : snapshots.latest(job.uid()));
     }
 

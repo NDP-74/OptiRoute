@@ -24,6 +24,9 @@ public class EmptyTripLink {
     @Column(unique = true)
     private Long generatedServiceId;
 
+    private boolean resolvesOverlap;
+    private long overlapShiftSeconds;
+
     @Column(nullable = false, columnDefinition = "text")
     private String inputSignature;
     @Column(nullable = false)

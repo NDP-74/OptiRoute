@@ -15,6 +15,7 @@ import com.optiroute.backend.entity.transport.EmptyTripLink;
 public interface EmptyTripLinkRepository extends JpaRepository<EmptyTripLink, Long> {
     Optional<EmptyTripLink> findFirstByStatusAndNextAttemptLessThanEqualOrderByIdAsc(String status, OffsetDateTime now);
     Page<EmptyTripLink> findByStatus(String status, Pageable pageable);
+    boolean existsByResolvesOverlapTrueAndOverlapShiftSecondsNotAndNextRouteIdIn(long shift, List<Long> routeIds);
 
     @Query("""
         select l from EmptyTripLink l

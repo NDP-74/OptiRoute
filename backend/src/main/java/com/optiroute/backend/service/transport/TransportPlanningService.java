@@ -84,7 +84,8 @@ public class TransportPlanningService {
                     && serviceRoutes.stream().anyMatch(route -> route.getSegmentUid() != null)
                         ? dashdocSnapshots.latest(service.getExternalId()) : Map.of();
                 snapshots.put(serviceId, snapshot);
-                serviceRoutes.sort(DashdocRouteWarnings.order(snapshot));
+                serviceRoutes.sort(emptyTrips.hasOverlapCorrection(serviceRoutes)
+                    ? DashdocRouteWarnings.correctedOrder() : DashdocRouteWarnings.order(snapshot));
             });
         }
 

@@ -5,6 +5,7 @@ import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
 import java.time.OffsetDateTime;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -88,6 +89,16 @@ class EmptyTripServiceTest {
         var response = new RoutesResponse();
         response.setRoutes(List.of(gps));
         when(routing.calculateRoute(any(), any())).thenReturn(response);
+        when(routes.requestEmptyTripRefresh()).thenReturn(1);
+        doAnswer(call -> {
+            List<Route> portions = call.getArgument(0);
+            Duration shift = call.getArgument(1);
+            portions.forEach(route -> {
+                route.setDepartureStart(route.getDepartureStart().plus(shift));
+                route.setArrivalStart(route.getArrivalStart().plus(shift));
+            });
+            return null;
+        }).when(transports).shiftDashdocRoutes(anyList(), any(Duration.class));
     }
 
     @Test
@@ -387,6 +398,226 @@ class EmptyTripServiceTest {
 
         assertTrue(stored.isEmpty());
         verifyNoInteractions(routing, transports);
+    }
+
+    @Test
+    void dashdocOverlapWaitsForUnloadingAndShiftsOnlyTheLaterArrival() {
+        overlappingDashdoc();
+        loading(null);
+        OffsetDateTime firstStart = previous.getDepartureStart();
+        OffsetDateTime firstEnd = previous.getArrivalStart();
+        EmptyTripLink link = reconcile();
+
+        subject.generate(link);
+
+        assertTrue(link.isResolvesOverlap());
+        assertEquals("DONE", link.getStatus());
+        assertEquals(firstStart, previous.getDepartureStart());
+        assertEquals(firstEnd, previous.getArrivalStart());
+        assertEquals(time("11:45"), next.getDepartureStart());
+        assertEquals(time("14:45"), next.getArrivalStart());
+        assertEquals(9900, link.getOverlapShiftSeconds());
+        var request = ArgumentCaptor.forClass(TransportRequest.class);
+        verify(transports).create(request.capture(), same(gps));
+        assertEquals(time("10:45"), request.getValue().routeTime());
+        assertEquals(0, request.getValue().serviceTiming().loadingDurationMinutes());
+        assertNotNull(link.getWarning());
+        var calculation = ArgumentCaptor.forClass(com.optiroute.backend.dto.request.route.RouteRequest.class);
+        verify(routing).calculateRoute(calculation.capture(), eq(GpsModeType.FASTEST));
+        assertEquals(RouteTimeMode.DEPARTURE, calculation.getValue().getTimeMode());
+        assertEquals(time("10:45"), calculation.getValue().getRouteTime());
+    }
+
+    @Test
+    void overlapCorrectionIsStableAndUpdatesReuseTheExistingEmptyTrip() {
+        overlappingDashdoc();
+        EmptyTripLink link = reconcile();
+        subject.generate(link);
+        Route empty = generated(link);
+        empty.setDepartureStart(time("10:45")); empty.setArrivalStart(time("11:45"));
+        subject.reconcile();
+        assertEquals("DONE", link.getStatus());
+        assertEquals(time("11:45"), next.getDepartureStart());
+
+        previous.setArrivalStart(time("10:15"));
+        subject.reconcile();
+        subject.generate(link);
+
+        assertEquals(time("12:00"), next.getDepartureStart());
+        assertEquals(100L, link.getGeneratedServiceId());
+        verify(transports).updateWithoutRouting(eq(100L), any());
+        verify(routing, times(1)).calculateRoute(any(), any());
+        subject.reconcile();
+        assertEquals("DONE", link.getStatus());
+    }
+
+    @Test
+    void changingWhichTripArrivesFirstReplacesThePairAndRestoresTheOldShift() {
+        overlappingDashdoc();
+        EmptyTripLink old = reconcile();
+        subject.generate(old);
+        previous.setArrivalStart(time("14:00"));
+        previous.setOriginLat(41); next.setDestinationLat(40);
+        subject.reconcile();
+        assertEquals(1, stored.size());
+        EmptyTripLink replacement = stored.getFirst();
+        assertEquals(next.getId(), replacement.getPreviousRouteId());
+        assertEquals(previous.getId(), replacement.getNextRouteId());
+        assertEquals(time("09:00"), next.getDepartureStart());
+        assertEquals(time("12:00"), next.getArrivalStart());
+        subject.generate(replacement);
+        assertEquals(time("13:00"), previous.getDepartureStart());
+        assertEquals(time("18:00"), previous.getArrivalStart());
+    }
+
+    @Test
+    void equalArrivalTimesKeepAStableArbitraryPriority() {
+        overlappingDashdoc();
+        next.setArrivalStart(previous.getArrivalStart());
+        EmptyTripLink link = reconcile();
+        assertEquals(previous.getId(), link.getPreviousRouteId());
+        subject.generate(link);
+        assertEquals(time("10:00"), previous.getArrivalStart());
+        subject.reconcile();
+        assertSame(link, stored.getFirst());
+        assertEquals("DONE", link.getStatus());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"manual", "tractor"})
+    void otherTripsDoNotReverseThePriorityOfAnEligibleDashdocPair(String other) {
+        overlappingDashdoc();
+        Route third = loaded(30, 3, "08:30", "09:50");
+        third.setTractorId("tractor".equals(other) ? 8L : previous.getTractorId());
+        if ("tractor".equals(other)) {
+            third.getService().setExternalSource("DASHDOC"); third.setSegmentUid("third");
+        }
+        all.add(third);
+        EmptyTripLink link = reconcile();
+        assertEquals(previous.getId(), link.getPreviousRouteId());
+        assertEquals(next.getId(), link.getNextRouteId());
+        subject.generate(link);
+        assertEquals(time("10:00"), previous.getArrivalStart());
+        assertEquals(time("11:45"), next.getDepartureStart());
+        assertEquals(time("08:30"), third.getDepartureStart());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"driver", "tractor", "day"})
+    void dashdocOverlapsOutsideTheScopeAreNotShifted(String mismatch) {
+        overlappingDashdoc();
+        switch (mismatch) {
+            case "driver" -> next.setDriverId(8L);
+            case "tractor" -> next.setTractorId(8L);
+            case "day" -> {
+                next.setDepartureStart(next.getDepartureStart().plusDays(1));
+                next.setArrivalStart(next.getArrivalStart().plusDays(1));
+            }
+            default -> throw new AssertionError(mismatch);
+        }
+        subject.reconcile();
+        assertTrue(stored.isEmpty());
+        verifyNoInteractions(routing, transports);
+    }
+
+    @Test
+    void earlierArrivalWinsEvenWhenItDepartsLaterAndBelongsToTheSameService() {
+        overlappingDashdoc();
+        next.setService(previous.getService());
+        previous.setDepartureStart(time("08:00")); previous.setArrivalStart(time("12:00"));
+        next.setDepartureStart(time("09:00")); next.setArrivalStart(time("10:00"));
+        next.setDestinationLat(40); previous.setOriginLat(41);
+        next.setUnloadingDuration(30);
+        EmptyTripLink link = reconcile();
+        assertEquals(next.getId(), link.getPreviousRouteId());
+        assertEquals(previous.getId(), link.getNextRouteId());
+        subject.generate(link);
+        assertEquals(time("09:00"), next.getDepartureStart());
+        assertEquals(time("10:00"), next.getArrivalStart());
+        assertEquals(time("11:30"), previous.getDepartureStart());
+        assertEquals(time("15:30"), previous.getArrivalStart());
+    }
+
+    @Test
+    void restoringBeforeAnImportOrRemovingAConflictDoesNotAccumulateShifts() {
+        overlappingDashdoc();
+        EmptyTripLink link = reconcile();
+        subject.generate(link);
+        subject.restoreBeforeImport(next.getService().getId());
+        assertEquals(time("09:00"), next.getDepartureStart());
+        assertEquals(time("12:00"), next.getArrivalStart());
+        assertEquals(0, link.getOverlapShiftSeconds());
+        subject.reconcile();
+        subject.generate(link);
+        assertEquals(time("11:45"), next.getDepartureStart());
+
+        previous.setDepartureStart(time("08:00")); previous.setArrivalStart(time("08:30"));
+        subject.reconcile();
+        assertEquals(0, link.getOverlapShiftSeconds());
+        assertEquals(time("09:00"), next.getDepartureStart());
+        assertEquals(1, stored.size());
+        assertFalse(link.isResolvesOverlap());
+    }
+
+    @Test
+    void overlapWithIdenticalLocationsShiftsWithoutCreatingAZeroDistanceTrip() {
+        overlappingDashdoc();
+        next.setOriginLat(previous.getDestinationLat());
+        next.setOriginLng(previous.getDestinationLng());
+        EmptyTripLink link = reconcile();
+        subject.generate(link);
+        assertEquals(time("10:45"), next.getDepartureStart());
+        assertEquals("DONE", link.getStatus());
+        assertNull(link.getGeneratedServiceId());
+        subject.reconcile();
+        assertEquals("DONE", link.getStatus());
+        verifyNoInteractions(routing);
+        verify(transports, never()).create(any(TransportRequest.class), any(RouteDto.class));
+    }
+
+    @Test
+    void overlapRequiringAnotherDayIsReportedWithoutChangingLoadedRoutes() {
+        overlappingDashdoc();
+        gps.setDuration(16 * 3600);
+        EmptyTripLink link = reconcile();
+        subject.generate(link);
+        assertEquals("FAILED", link.getStatus());
+        assertTrue(link.getWarning().contains("plusieurs journées"));
+        assertEquals(time("09:00"), next.getDepartureStart());
+        verify(transports, never()).shiftDashdocRoutes(anyList(), any());
+        verify(transports, never()).create(any(TransportRequest.class), any(RouteDto.class));
+    }
+
+    @Test
+    void overlapCorrectionPropagatesToFollowingTripsWithoutDuplicateLinks() {
+        overlappingDashdoc();
+        Route third = loaded(4, 14, "11:00", "13:00");
+        third.getService().setExternalSource("DASHDOC"); third.setSegmentUid("third");
+        third.setOriginLat(46); third.setDestinationLat(47);
+        next.setUnloadingDuration(15);
+        all.add(third);
+        subject.reconcile();
+        assertEquals(2, stored.size());
+        EmptyTripLink first = stored.get(0), second = stored.get(1);
+        subject.generate(first);
+        subject.generate(second);
+        assertEquals("PENDING", second.getStatus());
+        subject.reconcile();
+        subject.generate(second);
+        assertEquals(time("16:00"), third.getDepartureStart());
+        assertEquals(time("18:00"), third.getArrivalStart());
+        assertEquals("DONE", second.getStatus());
+        subject.reconcile();
+        assertEquals(2, stored.size());
+        assertEquals("DONE", first.getStatus());
+        assertEquals("DONE", second.getStatus());
+    }
+
+    private void overlappingDashdoc() {
+        previous.getService().setExternalSource("DASHDOC");
+        previous.setSegmentUid("previous");
+        next.setDepartureStart(time("09:00"));
+        next.setArrivalStart(time("12:00"));
     }
 
     @Test

@@ -83,6 +83,14 @@ class TransportPlanningServiceTest {
         var filtered = subject.getPlanning(LocalDate.parse("2026-10-29"), LocalDate.parse("2026-10-31"), List.of(9L), false);
         assertEquals(response.transports().subList(0, 1), filtered.transports());
         assertEquals(response.drivers(), filtered.drivers());
+
+        first.setDepartureStart(first.getDepartureStart().plusHours(5));
+        first.setArrivalStart(first.getArrivalStart().plusHours(5));
+        when(emptyTrips.hasOverlapCorrection(any())).thenReturn(true);
+        var corrected = subject.getPlanning(LocalDate.parse("2026-10-29"), LocalDate.parse("2026-10-31"));
+        assertEquals(2, corrected.transports().getFirst().routeNumber());
+        assertEquals(1, corrected.transports().getLast().routeNumber());
+        assertEquals(100.0, corrected.transports().getFirst().totalCost().doubleValue());
     }
 
     @Test

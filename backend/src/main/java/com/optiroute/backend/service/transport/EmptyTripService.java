@@ -2,6 +2,7 @@ package com.optiroute.backend.service.transport;
 
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
+import java.time.Duration;
 import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -48,37 +49,36 @@ public class EmptyTripService {
     // Called in the queue transaction, under the same advisory lock as charged imports.
     public void reconcile() {
         List<Route> all = routes.findAll();
+        List<EmptyTripLink> existing = links.findAll();
+        Map<String, Long> shifts = overlapShifts(existing, all);
         Map<Long, Map<String, SegmentTiming>> timings = new HashMap<>();
         Map<String, Connection> desired = new LinkedHashMap<>();
         Map<Long, List<Route>> byDriver = all.stream().filter(route -> !route.isEmptyTrip() && route.getDriverId() != null
                 && route.getDepartureStart() != null && route.getArrivalStart() != null)
             .collect(Collectors.groupingBy(Route::getDriverId));
         byDriver.values().forEach(driverRoutes -> {
-            driverRoutes.sort(Comparator.comparing(Route::getDepartureStart).thenComparing(Route::getId));
-            for (int i = 1; i < driverRoutes.size(); i++) {
-                Route previous = driverRoutes.get(i - 1);
-                Route next = driverRoutes.get(i);
-                if (previous.getService().getId().equals(next.getService().getId())
-                        || previous.getTractorId() == null || !previous.getTractorId().equals(next.getTractorId())
-                        || !sameDay(previous.getArrivalStart(), next.getDepartureStart())
-                        || previous.getArrivalStart().isAfter(next.getDepartureStart())
-                        || all.stream().anyMatch(route -> sameSegment(route, previous) && route.getDepartureStart() != null
-                            && route.getDepartureStart().isAfter(previous.getDepartureStart()))
-                        || all.stream().anyMatch(route -> sameSegment(route, next) && route.getDepartureStart() != null
-                            && route.getDepartureStart().isBefore(next.getDepartureStart()))) continue;
-                var connection = connection(previous, next, timings);
-                desired.put(connection.key(), connection);
-            }
+            orderForOverlaps(driverRoutes, shifts);
+            addConnections(driverRoutes, all, timings, shifts, desired, false);
+            driverRoutes.stream().filter(route -> dashdoc(route) && route.getTractorId() != null)
+                .collect(Collectors.groupingBy(Route::getTractorId)).values().forEach(assigned -> {
+                    orderForOverlaps(assigned, shifts);
+                    addConnections(assigned, all, timings, shifts, desired, true);
+                });
         });
-        List<EmptyTripLink> existing = links.findAll();
         Map<String, EmptyTripLink> byPair = new HashMap<>();
         for (EmptyTripLink link : existing) {
             byPair.put(link.getConnectionKey(), link);
             if (!desired.containsKey(link.getConnectionKey())) retire(link, "Liaison à vide devenue obsolète.");
         }
-        desired.forEach((pair, connection) -> {
+        Map<String, Long> activeShifts = overlapShifts(existing, all);
+        desired.forEach((pair, prepared) -> {
             EmptyTripLink link = byPair.get(pair);
-            if (connection.samePlace()) {
+            if (link != null && link.isResolvesOverlap() && !prepared.overlap()) {
+                restoreShift(link);
+                activeShifts.remove(segmentKey(prepared.next()));
+            }
+            Connection connection = connection(prepared.previous(), prepared.next(), timings, activeShifts, prepared.overlap());
+            if (connection.samePlace() && !connection.overlap()) {
                 if (link != null) retire(link, "Lieux identiques : liaison à vide devenue inutile.");
                 return;
             }
@@ -88,10 +88,11 @@ public class EmptyTripService {
             }
             link.setPreviousRouteId(connection.previous().getId());
             link.setNextRouteId(connection.next().getId());
+            link.setResolvesOverlap(connection.overlap());
             String signature = connection.signature();
             if (!signature.equals(link.getInputSignature()) || ("FAILED".equals(link.getStatus())
                     && link.getWarning() != null && link.getLastError() == null)
-                    || ("DONE".equals(link.getStatus()) && link.getGeneratedServiceId() == null)) {
+                    || ("DONE".equals(link.getStatus()) && link.getGeneratedServiceId() == null && !connection.samePlace())) {
                 link.setInputSignature(signature);
                 link.setStatus("PENDING");
                 link.setAttempts(0);
@@ -101,6 +102,27 @@ public class EmptyTripService {
             }
             links.save(link);
         });
+    }
+
+    private void addConnections(List<Route> ordered, List<Route> all, Map<Long, Map<String, SegmentTiming>> timings,
+            Map<String, Long> shifts, Map<String, Connection> desired, boolean overlapsOnly) {
+        for (int i = 1; i < ordered.size(); i++) {
+            Route previous = ordered.get(i - 1);
+            Route next = ordered.get(i);
+            boolean overlap = dashdoc(previous) && dashdoc(next)
+                && previous.getArrivalStart().isAfter(originalDeparture(next, shifts));
+            if (overlap != overlapsOnly || (!overlap && previous.getService().getId().equals(next.getService().getId()))
+                    || sameSegment(previous, next)
+                    || previous.getTractorId() == null || !previous.getTractorId().equals(next.getTractorId())
+                    || !sameDay(previous.getArrivalStart(), next.getDepartureStart())
+                    || (!overlap && previous.getArrivalStart().isAfter(next.getDepartureStart()))
+                    || all.stream().anyMatch(route -> sameSegment(route, previous) && route.getDepartureStart() != null
+                        && route.getDepartureStart().isAfter(previous.getDepartureStart()))
+                    || all.stream().anyMatch(route -> sameSegment(route, next) && route.getDepartureStart() != null
+                        && route.getDepartureStart().isBefore(next.getDepartureStart()))) continue;
+            var connection = connection(previous, next, timings, shifts, overlap);
+            desired.put(connection.key(), connection);
+        }
     }
 
     public void generate(EmptyTripLink link) {
@@ -115,13 +137,22 @@ public class EmptyTripService {
             conflict(link, "La liaison ne relie plus deux trajets en charge du même conducteur et tracteur sur la même journée.");
             return;
         }
-        if (previous.getArrivalStart().isAfter(next.getDepartureStart())) {
+        if (link.isResolvesOverlap() && (!dashdoc(previous) || !dashdoc(next))) {
+            conflict(link, "Chevauchement non corrigé : seuls les trajets Dashdoc sont concernés.");
+            return;
+        }
+        if (!link.isResolvesOverlap() && previous.getArrivalStart().isAfter(next.getDepartureStart())) {
             conflict(link, "Liaison à vide non générée : les trajets en charge se chevauchent.");
             return;
         }
-        Connection connection = connection(previous, next, new HashMap<>());
+        Map<String, Long> shifts = Map.of(segmentKey(next), link.getOverlapShiftSeconds());
+        Connection connection = connection(previous, next, new HashMap<>(), shifts, link.isResolvesOverlap());
         if (!connection.signature().equals(link.getInputSignature())) {
-            conflict(link, "Les trajets ont changé depuis la préparation de la liaison ; un nouvel import Dashdoc est nécessaire.");
+            if (connection.overlap()) {
+                if (routes.requestEmptyTripRefresh() != 1) throw new IllegalStateException("État des liaisons à vide absent.");
+            } else {
+                conflict(link, "Les trajets ont changé depuis la préparation de la liaison ; un nouvel import Dashdoc est nécessaire.");
+            }
             return;
         }
         if (connection.target() == null) {
@@ -141,7 +172,8 @@ public class EmptyTripService {
             conflict(link, "Liaison à vide non générée : un trajet à vide existe déjà sur cet intervalle.");
             return;
         }
-        TransportRequest request = connection.request(connection.target(), RouteTimeMode.ARRIVAL);
+        TransportRequest request = connection.request(connection.target(),
+            connection.overlap() ? RouteTimeMode.DEPARTURE : RouteTimeMode.ARRIVAL);
         boolean sameEndpoints = current.size() == 1 && sameEndpoints(current.getFirst(), request);
         if (!sameEndpoints && !current.isEmpty() && enriched(current)) {
             conflict(link, "Lieux modifiés : le trajet à vide contient des étapes ou événements internes ; modification manuelle nécessaire.");
@@ -149,7 +181,9 @@ public class EmptyTripService {
         }
         RouteDto calculated = null;
         long duration;
-        if (sameEndpoints) {
+        if (connection.samePlace()) {
+            duration = 0;
+        } else if (sameEndpoints) {
             duration = current.getFirst().getDurationSeconds();
         } else {
             var routeRequest = requests.fromTransport(request);
@@ -162,16 +196,37 @@ public class EmptyTripService {
             duration = calculated.getDuration();
         }
         if (duration < 0) throw new TransportPlanningException("Durée négative pour la liaison à vide.");
-        OffsetDateTime departure = connection.target().minusSeconds(duration);
+        OffsetDateTime departure = connection.overlap() ? connection.available() : connection.target().minusSeconds(duration);
         if (departure.isBefore(connection.available())) departure = connection.available();
         OffsetDateTime arrival = departure.plusSeconds(duration);
         if (!sameDay(departure, connection.target()) || !sameDay(arrival, connection.target())) {
             conflict(link, "Liaison à vide non générée : elle nécessite un trajet sur plusieurs journées.");
             return;
         }
+        if (connection.overlap()) {
+            List<Route> nextPortions = routes.findByServiceIdOrderByIdAsc(next.getService().getId()).stream()
+                .filter(route -> sameSegment(route, next)).toList();
+            OffsetDateTime businessDay = departure;
+            OffsetDateTime nextDeparture = arrival.isAfter(connection.originalDeparture()) ? arrival : connection.originalDeparture();
+            Duration shift = Duration.between(next.getDepartureStart(), nextDeparture);
+            if (nextPortions.isEmpty() || nextPortions.stream().anyMatch(route -> route.getDepartureStart() == null
+                    || route.getArrivalStart() == null || !sameDay(route.getDepartureStart().plus(shift), businessDay)
+                    || !sameDay(route.getArrivalStart().plus(shift), businessDay))) {
+                conflict(link, "Chevauchement non corrigé : le décalage nécessite plusieurs journées.");
+                return;
+            }
+            if (!shift.isZero()) {
+                transports.shiftDashdocRoutes(nextPortions, shift);
+                link.setOverlapShiftSeconds(Duration.between(connection.originalDeparture(), nextDeparture).getSeconds());
+                if (routes.requestEmptyTripRefresh() != 1) throw new IllegalStateException("État des liaisons à vide absent.");
+            }
+        }
         request = connection.request(departure, RouteTimeMode.DEPARTURE);
         com.optiroute.backend.entity.transport.Service saved;
-        if (current.isEmpty()) {
+        if (connection.samePlace()) {
+            if (link.getGeneratedServiceId() != null) retireGenerated(link);
+            saved = null;
+        } else if (current.isEmpty()) {
             if (link.getGeneratedServiceId() != null) transports.delete(link.getGeneratedServiceId());
             saved = transports.create(request, calculated);
         } else if (sameEndpoints) {
@@ -179,15 +234,18 @@ public class EmptyTripService {
         } else {
             saved = transports.update(link.getGeneratedServiceId(), request, calculated);
         }
-        link.setGeneratedServiceId(saved.getId());
+        link.setGeneratedServiceId(saved == null ? null : saved.getId());
         link.setStatus("DONE");
         link.setLastError(null);
-        link.setWarning(arrival.isAfter(connection.deadline())
+        link.setWarning(connection.overlap()
+            ? "Chevauchement corrigé : départ du trajet suivant décalé après le trajet à vide et le déchargement précédent."
+            : arrival.isAfter(connection.deadline())
             ? "Arrivée à vide après l'heure limite de chargement : départ décalé après le déchargement précédent." : null);
         links.save(link);
     }
 
-    private Connection connection(Route previous, Route next, Map<Long, Map<String, SegmentTiming>> timings) {
+    private Connection connection(Route previous, Route next, Map<Long, Map<String, SegmentTiming>> timings,
+            Map<String, Long> shifts, boolean overlap) {
         var service = next.getService();
         OffsetDateTime target;
         OffsetDateTime deadline;
@@ -201,10 +259,13 @@ public class EmptyTripService {
             deadline = service.getDepartureEnd() == null ? target : service.getDepartureEnd();
         }
         int unloading = previous.getUnloadingDuration() == null ? 0 : previous.getUnloadingDuration();
-        return new Connection(previous, next, previous.getArrivalStart().plusMinutes(unloading), target, deadline);
+        OffsetDateTime available = previous.getArrivalStart().plusMinutes(unloading);
+        return new Connection(previous, next, available, overlap ? available : target, deadline,
+            originalDeparture(next, shifts), next.getArrivalStart().minusSeconds(shifts.getOrDefault(segmentKey(next), 0L)), overlap);
     }
 
     private void retire(EmptyTripLink link, String reason) {
+        restoreShift(link);
         List<Route> generated = link.getGeneratedServiceId() == null ? List.of()
             : routes.findByServiceIdOrderByIdAsc(link.getGeneratedServiceId());
         if (enriched(generated)) {
@@ -213,6 +274,80 @@ public class EmptyTripService {
             if (link.getGeneratedServiceId() != null) transports.delete(link.getGeneratedServiceId());
             links.delete(link);
         }
+    }
+
+    private void retireGenerated(EmptyTripLink link) {
+        List<Route> generated = routes.findByServiceIdOrderByIdAsc(link.getGeneratedServiceId());
+        if (enriched(generated)) throw new TransportPlanningException("Le trajet à vide contient des étapes ou événements internes.");
+        transports.delete(link.getGeneratedServiceId());
+        link.setGeneratedServiceId(null);
+    }
+
+    public void restoreBeforeImport(Long serviceId) {
+        for (EmptyTripLink link : links.findAll()) {
+            if (link.getOverlapShiftSeconds() == 0) continue;
+            Route next = routes.findById(link.getNextRouteId()).orElse(null);
+            if (next != null && Objects.equals(serviceId, next.getService().getId())) restoreShift(link);
+        }
+    }
+
+    private void restoreShift(EmptyTripLink link) {
+        if (link.getOverlapShiftSeconds() == 0) return;
+        Route next = routes.findById(link.getNextRouteId()).orElse(null);
+        if (next != null) {
+            List<Route> portions = routes.findByServiceIdOrderByIdAsc(next.getService().getId()).stream()
+                .filter(route -> sameSegment(route, next)).toList();
+            transports.shiftDashdocRoutes(portions, Duration.ofSeconds(-link.getOverlapShiftSeconds()));
+        }
+        link.setOverlapShiftSeconds(0);
+        links.save(link);
+    }
+
+    private static Map<String, Long> overlapShifts(List<EmptyTripLink> links, List<Route> all) {
+        Map<Long, Route> byId = all.stream().collect(Collectors.toMap(Route::getId, route -> route));
+        Map<String, Long> result = new HashMap<>();
+        for (EmptyTripLink link : links) {
+            Route next = byId.get(link.getNextRouteId());
+            if (next != null && link.getOverlapShiftSeconds() != 0)
+                result.merge(segmentKey(next), link.getOverlapShiftSeconds(), Long::sum);
+        }
+        return result;
+    }
+
+    private static OffsetDateTime originalDeparture(Route route, Map<String, Long> shifts) {
+        return route.getDepartureStart().minusSeconds(shifts.getOrDefault(segmentKey(route), 0L));
+    }
+
+    // Compare the schedules before our own correction, so a refresh cannot reverse a resolved pair.
+    private static void orderForOverlaps(List<Route> ordered, Map<String, Long> shifts) {
+        ordered.sort(Comparator.comparing((Route route) -> originalDeparture(route, shifts)).thenComparing(Route::getId));
+        for (int start = 0; start < ordered.size();) {
+            int end = start + 1;
+            Route first = ordered.get(start);
+            OffsetDateTime latestArrival = first.getArrivalStart().minusSeconds(shifts.getOrDefault(segmentKey(first), 0L));
+            while (end < ordered.size() && originalDeparture(ordered.get(end), shifts).isBefore(latestArrival)) {
+                Route route = ordered.get(end++);
+                OffsetDateTime arrival = route.getArrivalStart().minusSeconds(shifts.getOrDefault(segmentKey(route), 0L));
+                if (arrival.isAfter(latestArrival)) latestArrival = arrival;
+            }
+            List<Route> group = ordered.subList(start, end);
+            if (group.size() > 1 && first.getTractorId() != null && group.stream().allMatch(route -> dashdoc(route)
+                    && first.getTractorId().equals(route.getTractorId())
+                    && sameDay(originalDeparture(route, shifts), latestArrivalFor(first, shifts))
+                    && sameDay(originalDeparture(route, shifts), latestArrivalFor(route, shifts)))
+                    && group.stream().map(EmptyTripService::segmentKey).distinct().count() == group.size()) {
+                group.sort(Comparator.comparing((Route route) -> latestArrivalFor(route, shifts)).thenComparing(Route::getId));
+            }
+            start = end;
+        }
+    }
+
+    private static OffsetDateTime latestArrivalFor(Route route, Map<String, Long> shifts) {
+        return route.getArrivalStart().minusSeconds(shifts.getOrDefault(segmentKey(route), 0L));
+    }
+
+    private static boolean dashdoc(Route route) {
+        return "DASHDOC".equalsIgnoreCase(route.getService().getExternalSource()) && route.getSegmentUid() != null;
     }
 
     private boolean enriched(List<Route> generated) {
@@ -228,6 +363,12 @@ public class EmptyTripService {
     }
 
     @Transactional(readOnly = true)
+    public boolean hasOverlapCorrection(List<Route> visible) {
+        return !visible.isEmpty() && links.existsByResolvesOverlapTrueAndOverlapShiftSecondsNotAndNextRouteIdIn(
+            0L, visible.stream().map(Route::getId).toList());
+    }
+
+    @Transactional(readOnly = true)
     public Map<Long, List<String>> warningsFor(List<Route> visible) {
         if (visible.isEmpty()) return Map.of();
         List<EmptyTripLink> anomalies = links.findWarnings(visible.stream().map(Route::getId).toList(),
@@ -236,6 +377,7 @@ public class EmptyTripService {
         for (Route route : visible) {
             for (EmptyTripLink link : anomalies) {
                 if (Objects.equals(route.getService().getId(), link.getGeneratedServiceId())
+                        || (link.isResolvesOverlap() && Objects.equals(route.getId(), link.getNextRouteId()))
                         || (link.getGeneratedServiceId() == null && (Objects.equals(route.getId(), link.getPreviousRouteId())
                             || Objects.equals(route.getId(), link.getNextRouteId())))) {
                     List<String> warnings = result.computeIfAbsent(route.getId(), ignored -> new ArrayList<>());
@@ -269,7 +411,7 @@ public class EmptyTripService {
     }
 
     private record Connection(Route previous, Route next, OffsetDateTime available, OffsetDateTime target,
-            OffsetDateTime deadline) {
+            OffsetDateTime deadline, OffsetDateTime originalDeparture, OffsetDateTime originalArrival, boolean overlap) {
         String key() {
             return segmentKey(previous) + "|" + segmentKey(next);
         }
@@ -294,7 +436,8 @@ public class EmptyTripService {
         String signature() {
             // Preserve persisted signatures when changing only the generated service's display name.
             return request(target, RouteTimeMode.ARRIVAL, "Liaison à vide").toString() + "|" + available.toInstant()
-                + "|" + (deadline == null ? "" : deadline.toInstant());
+                + "|" + (deadline == null ? "" : deadline.toInstant())
+                + (overlap ? "|overlap|" + originalDeparture.toInstant() + "|" + originalArrival.toInstant() : "");
         }
     }
 }

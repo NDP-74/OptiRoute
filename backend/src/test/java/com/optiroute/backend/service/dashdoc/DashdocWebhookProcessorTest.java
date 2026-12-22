@@ -52,6 +52,7 @@ class DashdocWebhookProcessorTest {
         when(mapper.mapSegments(any(), anyList(), anyList(), anyList())).thenReturn(List.of(segment));
         processor.processNext();
         verify(facade).synchronizeDashdoc(null, List.of(segment), java.util.Map.of());
+        verify(emptyTrips, never()).restoreBeforeImport(any());
         verify(jdbc).update(contains("status = 'DONE'"), eq(42L));
         verify(jdbc).update(contains("update empty_trip_refresh set requested = true"));
     }
@@ -60,22 +61,28 @@ class DashdocWebhookProcessorTest {
     void existingServiceUsesSegmentTrailerDurations() throws Exception {
         job("transport.updated");
         Service service = new Service();
+        service.setId(7L);
         when(services.findAllByExternalSourceAndExternalId("DASHDOC", "uid")).thenReturn(List.of(service));
 
         processor.processNext();
 
         verify(mapper).mapSegments(any(), anyList(), anyList(), anyList());
-        verify(facade).synchronizeDashdoc(eq(service), anyList(), anyMap());
+        var order = inOrder(emptyTrips, facade);
+        order.verify(emptyTrips).restoreBeforeImport(7L);
+        order.verify(facade).synchronizeDashdoc(eq(service), anyList(), anyMap());
     }
 
     @Test
     void absentAssignmentIsIgnoredWithoutUpdatingService() throws Exception {
         job("transport.updated");
+        Service service = new Service(); service.setId(7L);
+        when(services.findAllByExternalSourceAndExternalId("DASHDOC", "uid")).thenReturn(List.of(service));
         when(mapper.mapSegments(any(), anyList(), anyList(), anyList()))
             .thenThrow(new DashdocTransportMapper.IgnoredException("Affectation absente"));
         processor.processNext();
         verify(jdbc).update(contains("status = 'IGNORED'"), eq("Affectation absente"), eq(42L));
         verifyNoInteractions(facade);
+        verify(emptyTrips, never()).restoreBeforeImport(any());
         verify(jdbc, never()).update(contains("update empty_trip_refresh"));
     }
 

@@ -24,6 +24,10 @@ public class EmptyTripProcessor {
     private final EmptyTripLinkRepository links;
     private final DashdocWebhookQueueState queueState;
 
+    public void restoreBeforeImport(Long serviceId) {
+        emptyTrips.restoreBeforeImport(serviceId);
+    }
+
     public void drainQueue() {
         if (queueState.isPaused() || !refresh()) return;
         for (int i = 0; i < 50 && !queueState.isPaused() && processNext(); i++) {

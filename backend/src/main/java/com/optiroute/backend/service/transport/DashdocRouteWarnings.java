@@ -11,6 +11,11 @@ import com.optiroute.backend.service.dashdoc.DashdocTransportMapper.SegmentTimin
 import com.optiroute.backend.service.transport.PlanningSettingsService.PlanningSettingsValues;
 
 final class DashdocRouteWarnings {
+    static Comparator<Route> correctedOrder() {
+        return Comparator.comparing(Route::getDepartureStart, Comparator.nullsLast(Comparator.naturalOrder()))
+            .thenComparing(Route::getId);
+    }
+
     static Comparator<Route> order(Map<String, SegmentTiming> snapshot) {
         return Comparator.comparingInt((Route route) -> {
             SegmentTiming segment = route.getSegmentUid() == null ? null : snapshot.get(route.getSegmentUid());

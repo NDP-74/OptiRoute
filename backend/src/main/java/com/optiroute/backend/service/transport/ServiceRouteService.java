@@ -194,6 +194,21 @@ public class ServiceRouteService {
         return copyDashdocRequest(source,customerId,timing,waypoints,source.emptyTrip());
     }
 
+    @Transactional
+    public void shiftDashdocRoutes(List<Route> routes, Duration shift) {
+        for (Route route : routes) {
+            if (route.getDepartureStart() == null || route.getArrivalStart() == null) {
+                throw new DashdocConflictException("Horaires absents pour le trajet " + route.getId());
+            }
+            route.setDepartureStart(route.getDepartureStart().plus(shift));
+            route.setArrivalStart(route.getArrivalStart().plus(shift));
+            routeRepository.save(route);
+        }
+        List<Event> events = eventRepository.findByRouteIdInOrderByRouteIdAscIdAsc(routes.stream().map(Route::getId).toList());
+        events.forEach(event -> attachEvent(event, event.getRoute()));
+        eventRepository.saveAll(events);
+    }
+
     private static TransportRequest copyDashdocRequest(TransportRequest source, Long customerId, ServiceTiming timing, List<Position> waypoints, boolean emptyTrip) {
         return new TransportRequest(source.name(), source.driverId(), source.tractorId(), source.semiTrailerId(), customerId, emptyTrip, source.externalId(),
             source.externalSource(), source.routeTime(), source.timeMode(), source.originName(), source.originAddress(), source.originLat(), source.originLng(),
