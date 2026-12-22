@@ -36,10 +36,6 @@ public class RouteOptimizationService {
         return routingService.calculateTimeline(request, truckConfigurationFactory.createDefault(request.isEmptyTrip()));
     }
 
-    public RoutesResponse calculateRoute(RouteRequest request) {
-        return calculateRoute(request,null);
-    }
-
     // onlyMode != null : ne calcule que ce mode (une seule requête fournisseur)
     public RoutesResponse calculateRoute(RouteRequest request, GpsModeType onlyMode) {
 

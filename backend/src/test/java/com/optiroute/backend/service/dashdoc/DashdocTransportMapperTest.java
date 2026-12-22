@@ -60,7 +60,7 @@ class DashdocTransportMapperTest {
 
         assertEquals(2, segments.size());
         assertEquals(OffsetDateTime.parse("2026-11-20T09:30:00+01:00"), segments.getFirst().loadingStart());
-        var timing = mapper.segmentTimings(transport).getFirst();
+        var timing = mapper.snapshotTimings(transport).getFirst();
         assertEquals(OffsetDateTime.parse("2026-11-20T09:30:00+01:00"), timing.loadingStart());
         assertEquals(OffsetDateTime.parse("2026-11-20T11:00:00+01:00"), timing.loadingEnd());
         assertNull(segments.getLast().loadingStart());
@@ -80,7 +80,7 @@ class DashdocTransportMapperTest {
 
         var request = mapWebhook(transport, List.of());
         assertEquals(RouteTimeMode.ARRIVAL, request.timeMode());
-        assertNull(mapper.segmentTimings(transport).getFirst().loadingStart());
+        assertNull(mapper.snapshotTimings(transport).getFirst().loadingStart());
 
         segment.remove(List.of("scheduled_end_range", "scheduled_end"));
         assertThrows(DashdocTransportMapper.MissingDateException.class, () -> mapWebhook(transport, List.of()));
@@ -167,7 +167,7 @@ class DashdocTransportMapperTest {
         assertEquals(RouteTimeMode.ARRIVAL, request.timeMode());
         assertNull(request.serviceTiming().departureStart());
         assertNull(request.serviceTiming().departureEnd());
-        assertNull(mapper.segmentTimings(transport).getFirst().loadingStart());
+        assertNull(mapper.snapshotTimings(transport).getFirst().loadingStart());
     }
 
     @Test

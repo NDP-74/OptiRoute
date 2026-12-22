@@ -112,10 +112,9 @@ class TransportFacadeServiceTest {
             "Origine", null, 48, 2, "Livraison", null, 46, 4, null, null, List.of());
         when(services.hasSameEndpoints(1L, request)).thenReturn(true);
 
-        facade.updateTransport(1L, request);
         facade.updateFromRoute(1L, new TransportFromRouteRequest(request, route(3600)));
 
-        verify(services, times(2)).updateWithoutRouting(1L, request);
+        verify(services).updateWithoutRouting(1L, request);
         verifyNoInteractions(routing, planner);
     }
 

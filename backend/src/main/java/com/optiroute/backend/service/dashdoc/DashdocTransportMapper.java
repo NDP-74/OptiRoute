@@ -98,10 +98,6 @@ public class DashdocTransportMapper {
         return result;
     }
 
-    public List<SegmentTiming> segmentTimings(JsonNode transport) {
-        return readTimings(sortedSegments(transport));
-    }
-
     List<SegmentTiming> snapshotTimings(JsonNode transport) {
         return readTimings(sortedSegments(transport), false);
     }

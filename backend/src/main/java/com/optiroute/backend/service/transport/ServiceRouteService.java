@@ -17,7 +17,6 @@ import com.optiroute.backend.dto.request.transport.RouteSegmentRequest;
 import com.optiroute.backend.dto.request.transport.ServiceInfoRequest;
 import com.optiroute.backend.dto.request.transport.TransportRequest;
 import com.optiroute.backend.dto.response.route.RouteDto;
-import com.optiroute.backend.dto.response.route.RoutesResponse;
 import com.optiroute.backend.entity.event.Event;
 import com.optiroute.backend.entity.transport.Route;
 import com.optiroute.backend.entity.transport.Service;
@@ -213,14 +212,6 @@ public class ServiceRouteService {
     }
 
     @Transactional
-    public Service create(TransportRequest req, RoutesResponse response) {
-        RouteDto fastestRoute = response.getRoutes().stream().min((route1, route2) -> Long.compare(route1.getDuration(),route2.getDuration()))
-            .orElseThrow(() -> new IllegalArgumentException("No route available"));
-
-        return create(req,fastestRoute);
-    }
-
-    @Transactional
     public Service create(TransportRequest req, RouteDto routeDto) {
         return create(req,List.of(new TransportRouteSegment(req, routeDto, false)));
     }
@@ -393,11 +384,6 @@ public class ServiceRouteService {
         }
         OffsetDateTime previousTime = req.timeMode() == RouteTimeMode.ARRIVAL ? routes.getLast().getArrivalStart() : routes.getFirst().getDepartureStart();
         return updateWithoutRouting(id,req,req.routeTime() != null,previousTime);
-    }
-
-    @Transactional
-    public void updateDashdocWithoutRouting(Long id, TransportRequest req, boolean timesChanged, OffsetDateTime previousScheduledDeparture) {
-        updateWithoutRouting(id,req,timesChanged,previousScheduledDeparture);
     }
 
     private Service updateWithoutRouting(Long id, TransportRequest req, boolean timesChanged, OffsetDateTime previousTime) {

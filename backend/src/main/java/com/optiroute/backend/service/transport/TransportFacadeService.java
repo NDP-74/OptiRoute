@@ -52,15 +52,6 @@ public class TransportFacadeService {
         });
     }
 
-    public Service updateTransport(Long id, TransportRequest request) {
-        if (serviceRouteService.hasSameEndpoints(id, request)) {
-            return serviceRouteService.updateWithoutRouting(id, request);
-        }
-        RouteRequest routeRequest = initialRouteRequest(request);
-        RouteDto selectedRoute = calculateRoute(routeRequest);
-        return serviceRouteService.update(id, request, transportRoutePlanner.plan(request, selectedRoute, routeRequest));
-    }
-
     private RouteRequest initialRouteRequest(TransportRequest request) {
         RouteRequest routeRequest = routeRequestFactory.fromTransport(request);
         routeRequest.setDriverId(request.driverId());
