@@ -311,9 +311,12 @@ watch(
                         {{ transport?.name ?? "Chargement..." }}
                     </h2>
 
-                    <p v-if="activeRoute" class="mt-0.5 truncate text-sm text-slate-500">
-                        {{ activeRoute.originName }} → {{ activeRoute.destinationName }}
-                    </p>
+                    <div v-if="activeRoute" class="mt-0.5 flex min-w-0 items-center gap-2">
+                        <p class="truncate text-sm text-slate-500">
+                            {{ activeRoute.originName }} → {{ activeRoute.destinationName }}
+                        </p>
+                        <span class="shrink-0 text-xs text-slate-400">#{{ activeRoute.routeId }}</span>
+                    </div>
                 </div>
 
                 <div v-if="transport && transport.routes.length > 1" class="flex shrink-0 items-center gap-1">
@@ -397,10 +400,10 @@ watch(
                         :value="formatDateTime(activeTransport.departureStart)" />
                     <TransportDetailItem v-if="activeTransport.arrivalStart" label="Arrivée"
                         :value="formatDateTime(activeTransport.arrivalStart)" />
-                    <TransportDetailItem v-if="activeRoute?.loadingDuration != null"
-                        label="Chargement" :value="`${activeRoute.loadingDuration} min`" />
-                    <TransportDetailItem v-if="activeRoute?.unloadingDuration != null"
-                        label="Déchargement" :value="`${activeRoute.unloadingDuration} min`" />
+                    <TransportDetailItem v-if="activeRoute?.loadingDuration != null" label="Chargement"
+                        :value="`${activeRoute.loadingDuration} min`" />
+                    <TransportDetailItem v-if="activeRoute?.unloadingDuration != null" label="Déchargement"
+                        :value="`${activeRoute.unloadingDuration} min`" />
                 </div>
             </section>
 
@@ -446,7 +449,7 @@ watch(
                             <p class="text-xs font-medium text-slate-400">Départ</p>
                             <p class="mt-0.5 text-sm font-semibold text-slate-800">{{ activeRoute.originName }}</p>
                             <p class="text-xs text-slate-500">{{ activeRoute.originAddress || "Adresse non renseignée"
-                            }}
+                                }}
                             </p>
                         </div>
                     </div>
@@ -535,8 +538,7 @@ watch(
                             <button type="button"
                                 class="rounded-lg p-1.5 text-blue-600 transition hover:bg-blue-50 disabled:cursor-not-allowed disabled:opacity-50"
                                 :aria-label="`Modifier l’événement ${event.costParameterLabel}`"
-                                title="Modifier l’événement"
-                                :disabled="deletingEvent || loadingEvents"
+                                title="Modifier l’événement" :disabled="deletingEvent || loadingEvents"
                                 @click="openEditEventModal(event)">
                                 <Edit3 class="h-4 w-4" />
                             </button>
@@ -544,7 +546,8 @@ watch(
                             <button type="button"
                                 class="rounded-lg p-1.5 text-red-600 transition hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-50"
                                 :aria-label="`Supprimer l’événement ${event.costParameterLabel}`"
-                                title="Supprimer l’événement" :disabled="deletingEvent || loadingEvents" @click="eventToDelete = event">
+                                title="Supprimer l’événement" :disabled="deletingEvent || loadingEvents"
+                                @click="eventToDelete = event">
                                 <Trash2 class="h-4 w-4" />
                             </button>
                         </div>
@@ -738,8 +741,8 @@ watch(
     <TransportEditModal :show="showEditModal" :transport="transport" :initial-route-id="activeRoute?.routeId ?? null"
         @close="showEditModal = false" @saved="handleEditSaved" @deleted="handleTransportDeleted" />
 
-    <AssignEventModal :show="showEventModal" :transport="activeTransport" :event="eventToEdit"
-        @close="closeEventModal" @saved="handleEventsChanged" />
+    <AssignEventModal :show="showEventModal" :transport="activeTransport" :event="eventToEdit" @close="closeEventModal"
+        @saved="handleEventsChanged" />
 
     <ConfirmDeleteModal :show="eventToDelete !== null" :loading="deletingEvent" title="Supprimer l’événement"
         :message="`Voulez-vous vraiment supprimer l’événement « ${eventToDelete?.costParameterLabel ?? ''} » ? Cette action est irréversible. L’itinéraire sera recalculé si l’événement possède un lieu.`"
