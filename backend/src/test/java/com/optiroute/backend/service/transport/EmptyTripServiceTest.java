@@ -179,7 +179,7 @@ class EmptyTripServiceTest {
         var capture = ArgumentCaptor.forClass(TransportRequest.class);
         verify(transports).create(capture.capture(), same(gps));
         assertEquals(time("11:45"), capture.getValue().routeTime());
-        assertNotNull(link.getWarning());
+        assertNull(link.getWarning());
         verify(routing, times(1)).calculateRoute(any(), any());
     }
 
@@ -195,15 +195,14 @@ class EmptyTripServiceTest {
     }
 
     @Test
-    void arrivingAfterTheLoadingWindowWarns() {
+    void arrivingAfterTheLoadingWindowDoesNotWarn() {
         previous.setArrivalStart(time("11:00"));
         loading(time("12:00"), time("12:30"));
         EmptyTripLink link = reconcile();
 
         subject.generate(link);
 
-        assertNotNull(link.getWarning());
-        assertTrue(link.getWarning().contains("heure limite de chargement"));
+        assertNull(link.getWarning());
     }
 
     @Test
@@ -421,7 +420,7 @@ class EmptyTripServiceTest {
         verify(transports).create(request.capture(), same(gps));
         assertEquals(time("10:45"), request.getValue().routeTime());
         assertEquals(0, request.getValue().serviceTiming().loadingDurationMinutes());
-        assertNotNull(link.getWarning());
+        assertNull(link.getWarning());
         var calculation = ArgumentCaptor.forClass(com.optiroute.backend.dto.request.route.RouteRequest.class);
         verify(routing).calculateRoute(calculation.capture(), eq(GpsModeType.FASTEST));
         assertEquals(RouteTimeMode.DEPARTURE, calculation.getValue().getTimeMode());
@@ -900,6 +899,39 @@ class EmptyTripServiceTest {
 
         assertEquals(List.of("Liaison non générée"), result.get(previous.getId()));
         assertEquals(List.of("Liaison non générée"), result.get(next.getId()));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+        "Arrivée à vide après l'heure minimale de chargement : départ décalé après le déchargement précédent.",
+        "Arrivée à vide après l'heure limite de chargement : départ décalé après le déchargement précédent.",
+        "Départ du trajet suivant décalé après le déchargement, la liaison à vide et le chargement.",
+        "Chevauchement corrigé : départ décalé.",
+        "Chevauchement non corrigé : le décalage nécessite plusieurs journées.",
+        "Chevauchement non corrigé : seuls les trajets Dashdoc sont concernés.",
+        "Liaison à vide non générée : les trajets en charge se chevauchent."
+    })
+    void suppressedPersistedWarningsAreHiddenFromAllRoutes(String warning) {
+        EmptyTripLink link = reconcile();
+        Route empty = generated(link);
+        link.setResolvesOverlap(true);
+        link.setWarning(warning);
+        when(links.findWarnings(anyList(), anyList())).thenReturn(List.of(link));
+
+        assertTrue(subject.warningsFor(all).isEmpty());
+        link.setLastError("GPS indisponible");
+        var result = subject.warningsFor(all);
+        assertEquals(List.of("Liaison à vide DONE : GPS indisponible"), result.get(empty.getId()));
+        assertEquals(List.of("Liaison à vide DONE : GPS indisponible"), result.get(next.getId()));
+    }
+
+    @Test
+    void adjustedRouteIdsComeFromCompletedShiftedLinks() {
+        when(links.findShiftedRouteIds(List.of(previous.getId(), next.getId())))
+            .thenReturn(List.of(next.getId()));
+
+        assertEquals(java.util.Set.of(next.getId()), subject.shiftedRouteIds(List.of(previous, next)));
+        assertTrue(subject.shiftedRouteIds(List.of()).isEmpty());
     }
 
     private EmptyTripLink reconcile() {

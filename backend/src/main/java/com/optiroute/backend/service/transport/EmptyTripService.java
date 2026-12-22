@@ -11,6 +11,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 import org.springframework.stereotype.Service;
@@ -242,11 +243,7 @@ public class EmptyTripService {
         link.setGeneratedServiceId(saved == null ? null : saved.getId());
         link.setStatus("DONE");
         link.setLastError(null);
-        link.setWarning(connection.overlap()
-            ? (link.getOverlapShiftSeconds() > 0
-                ? "Départ du trajet suivant décalé après le déchargement, la liaison à vide et le chargement." : null)
-            : connection.deadline() != null && arrival.isAfter(connection.deadline())
-            ? "Arrivée à vide après l'heure limite de chargement : départ décalé après le déchargement précédent." : null);
+        link.setWarning(null);
         links.save(link);
     }
 
@@ -375,6 +372,12 @@ public class EmptyTripService {
     }
 
     @Transactional(readOnly = true)
+    public Set<Long> shiftedRouteIds(List<Route> visible) {
+        return visible.isEmpty() ? Set.of()
+            : Set.copyOf(links.findShiftedRouteIds(visible.stream().map(Route::getId).toList()));
+    }
+
+    @Transactional(readOnly = true)
     public Map<Long, List<String>> warningsFor(List<Route> visible) {
         if (visible.isEmpty()) return Map.of();
         List<EmptyTripLink> anomalies = links.findWarnings(visible.stream().map(Route::getId).toList(),
@@ -386,13 +389,26 @@ public class EmptyTripService {
                         || (link.isResolvesOverlap() && Objects.equals(route.getId(), link.getNextRouteId()))
                         || (link.getGeneratedServiceId() == null && (Objects.equals(route.getId(), link.getPreviousRouteId())
                             || Objects.equals(route.getId(), link.getNextRouteId())))) {
-                    List<String> warnings = result.computeIfAbsent(route.getId(), ignored -> new ArrayList<>());
-                    if (link.getWarning() != null) warnings.add(link.getWarning());
-                    if (link.getLastError() != null) warnings.add("Liaison à vide " + link.getStatus() + " : " + link.getLastError());
+                    String warning = link.getWarning();
+                    if (warning != null && !hiddenWarning(warning)) {
+                        result.computeIfAbsent(route.getId(), ignored -> new ArrayList<>()).add(warning);
+                    }
+                    if (link.getLastError() != null) {
+                        result.computeIfAbsent(route.getId(), ignored -> new ArrayList<>())
+                            .add("Liaison à vide " + link.getStatus() + " : " + link.getLastError());
+                    }
                 }
             }
         }
         return result;
+    }
+
+    private static boolean hiddenWarning(String warning) {
+        return warning.startsWith("Arrivée à vide après l'heure ")
+            || warning.startsWith("Départ du trajet suivant décalé ")
+            || warning.startsWith("Chevauchement corrigé")
+            || warning.startsWith("Chevauchement non corrigé")
+            || warning.equals("Liaison à vide non générée : les trajets en charge se chevauchent.");
     }
 
     private static boolean sameDay(OffsetDateTime first, OffsetDateTime second) {

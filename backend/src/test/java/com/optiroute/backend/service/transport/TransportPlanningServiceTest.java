@@ -26,6 +26,9 @@ import com.optiroute.backend.repository.vehicle.SemiTrailerRepository;
 import com.optiroute.backend.repository.vehicle.TractorRepository;
 import com.optiroute.backend.service.cost.DriverCostService;
 import com.optiroute.backend.service.cost.VehicleCostService;
+import com.optiroute.backend.service.dashdoc.DashdocSnapshotService;
+import com.optiroute.backend.service.dashdoc.DashdocTransportMapper.SegmentTiming;
+import com.optiroute.backend.type.RouteTimeMode;
 
 class TransportPlanningServiceTest {
 
@@ -38,6 +41,21 @@ class TransportPlanningServiceTest {
         SemiTrailerRepository semiTrailers = mock(SemiTrailerRepository.class);
         Route first = route(11L, 300_000L);
         Route second = route(12L, 500_000L);
+        first.getService().setExternalSource("DASHDOC");
+        first.getService().setExternalId("transport");
+        second.setService(first.getService());
+        first.setSegmentUid("first");
+        second.setSegmentUid("second");
+        first.setDepartureStart(OffsetDateTime.parse("2026-10-29T04:00:00+01:00"));
+        first.setArrivalStart(OffsetDateTime.parse("2026-10-29T10:00:00+01:00"));
+        second.setDepartureStart(OffsetDateTime.parse("2026-10-29T04:30:00+01:00"));
+        second.setArrivalStart(OffsetDateTime.parse("2026-10-29T11:00:00+01:00"));
+        var snapshots = mock(DashdocSnapshotService.class);
+        when(snapshots.latest("transport")).thenReturn(java.util.Map.of(
+            "first", new SegmentTiming("first", 0, first.getArrivalStart(), RouteTimeMode.ARRIVAL,
+                null, null, first.getArrivalStart().minusHours(1)),
+            "second", new SegmentTiming("second", 1, second.getArrivalStart(), RouteTimeMode.ARRIVAL,
+                null, null, second.getArrivalStart().minusHours(1))));
         first.setDriverId(9L);
         Driver visible = new Driver();
         visible.setId(9L);
@@ -58,14 +76,18 @@ class TransportPlanningServiceTest {
 
         EmptyTripService emptyTrips = mock(EmptyTripService.class);
         when(emptyTrips.warningsFor(any())).thenReturn(java.util.Map.of(11L, List.of("Liaison à vide en retard.")));
+        when(emptyTrips.shiftedRouteIds(any())).thenReturn(java.util.Set.of(11L));
         TransportPlanningService subject = new TransportPlanningService(routes, drivers, transportCosts,
-            mock(DriverCostService.class), tractors, semiTrailers, mock(VehicleCostService.class), null,
-            PlanningSettingsTestSupport.defaultSettings(), emptyTrips);
+            mock(DriverCostService.class), tractors, semiTrailers, mock(VehicleCostService.class), snapshots,
+            emptyTrips);
 
         var response = subject.getPlanning(LocalDate.parse("2026-10-29"), LocalDate.parse("2026-10-31"));
 
         assertEquals(375.0, response.transports().get(0).revenue().doubleValue());
         assertEquals(List.of("Liaison à vide en retard."), response.transports().getFirst().warnings());
+        assertEquals(List.of(), response.transports().getLast().warnings());
+        assertEquals(true, response.transports().getFirst().scheduleAdjusted());
+        assertEquals(false, response.transports().getLast().scheduleAdjusted());
         assertEquals(625.0, response.transports().get(1).revenue().doubleValue());
         assertEquals(1, response.transports().get(0).routeNumber());
         assertEquals(2, response.transports().get(0).routeCount());
@@ -112,7 +134,7 @@ class TransportPlanningServiceTest {
         when(tractors.findAll()).thenReturn(List.of(assigned, unused));
         var subject = new TransportPlanningService(routes, drivers, costs, mock(DriverCostService.class),
             tractors, mock(SemiTrailerRepository.class), mock(VehicleCostService.class), null,
-            PlanningSettingsTestSupport.defaultSettings(), mock(EmptyTripService.class));
+            mock(EmptyTripService.class));
 
         var filtered = subject.getPlanning(LocalDate.parse("2026-10-29"), LocalDate.parse("2026-10-31"), List.of(), true);
 

@@ -1,10 +1,9 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
 
-import { Trash2, Edit3, MapPin, Coins, Zap, ChevronLeft, ChevronRight, AlertTriangle } from "lucide-vue-next";
+import { Trash2, Edit3, MapPin, Coins, Zap, ChevronLeft, ChevronRight, Info } from "lucide-vue-next";
 import AssignEventModal from "@/components/transports/AssignEventModal.vue";
 import TransportEditModal from "@/components/planning/TransportEditModal.vue";
-import { segmentWarnings } from "@/utils/segmentConsistency";
 import { getTransportById } from "@/api/planningApi";
 import { deleteEvent, getEventsByService } from "@/api/eventApi";
 import { getApiErrorMessage } from "@/api/utils";
@@ -105,9 +104,6 @@ async function selectRoute(index: number): Promise<void> {
 }
 
 const showEditModal = ref(false)
-const consistencyWarnings = computed(() =>
-    (transport.value?.routes.length ?? 0) > 1 ? segmentWarnings(transport.value!.routes).map(warning => warning.message) : [])
-
 const handleEditSaved = async () => {
     await handleEventsChanged()
 }
@@ -368,12 +364,10 @@ watch(
         </div>
 
         <div v-else-if="activeTransport" class="space-y-4 p-4">
-            <div v-if="consistencyWarnings.length" role="alert"
-                class="flex gap-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">
-                <AlertTriangle class="mt-0.5 h-4 w-4 shrink-0" />
-                <ul class="space-y-1">
-                    <li v-for="warning in consistencyWarnings" :key="warning">{{ warning }}</li>
-                </ul>
+            <div v-if="activeRoute?.scheduleAdjusted"
+                class="flex gap-3 rounded-xl border border-blue-200 bg-blue-50 p-3 text-sm text-blue-800">
+                <Info class="mt-0.5 h-4 w-4 shrink-0" />
+                <p>Les horaires de ce trajet ont été modifiés pour s'adapter au planning.</p>
             </div>
 
             <!-- Statut et horaires -->

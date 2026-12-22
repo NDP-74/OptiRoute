@@ -37,5 +37,6 @@ public record TransportRouteDetailResponse(
     TransportCostDetailsResponse costs,
     RouteCostDetailsDto routingCosts,
     BigDecimal revenue,
-    List<String> warnings) {
+    List<String> warnings,
+    boolean scheduleAdjusted) {
 }

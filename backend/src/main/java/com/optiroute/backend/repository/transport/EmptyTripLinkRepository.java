@@ -18,6 +18,14 @@ public interface EmptyTripLinkRepository extends JpaRepository<EmptyTripLink, Lo
     boolean existsByResolvesOverlapTrueAndOverlapShiftSecondsNotAndNextRouteIdIn(long shift, List<Long> routeIds);
 
     @Query("""
+        select distinct r.id from Route r, EmptyTripLink l, Route n
+        where r.id in :routeIds and n.id = l.nextRouteId
+          and r.service.id = n.service.id and r.segmentUid = n.segmentUid and l.resolvesOverlap = true
+          and l.overlapShiftSeconds <> 0 and l.status = 'DONE'
+        """)
+    List<Long> findShiftedRouteIds(@Param("routeIds") List<Long> routeIds);
+
+    @Query("""
         select l from EmptyTripLink l
         where (l.previousRouteId in :routeIds or l.nextRouteId in :routeIds or l.generatedServiceId in :serviceIds)
           and (l.warning is not null or l.lastError is not null)

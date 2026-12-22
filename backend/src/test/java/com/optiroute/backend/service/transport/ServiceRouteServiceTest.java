@@ -272,8 +272,6 @@ class ServiceRouteServiceTest {
         assertEquals(loadingStart.plusMinutes(45).toInstant(), route.getDepartureStart().toInstant());
         assertEquals(java.time.OffsetDateTime.parse("2026-12-08T12:24:00+01:00").toInstant(), route.getArrivalStart().toInstant());
         var oldTiming = timing(segment);
-        var defaults = PlanningSettingsTestSupport.defaultSettings().current();
-        assertEquals(1, DashdocRouteWarnings.forRoute(route, saved, Map.of("segment", oldTiming), defaults).size());
 
         when(routes.findByServiceIdOrderByIdAsc(3L)).thenReturn(saved);
         TransportRequest changed = mapper.readValue("""
@@ -289,7 +287,6 @@ class ServiceRouteServiceTest {
         assertEquals(loadingStart.plusMinutes(45).toInstant(), route.getDepartureStart().toInstant());
         assertEquals(java.time.OffsetDateTime.parse("2026-12-08T12:24:00+01:00").toInstant(), route.getArrivalStart().toInstant());
         assertEquals("gps", route.getPolyline());
-        assertTrue(DashdocRouteWarnings.forRoute(route, saved, Map.of("segment", timing(changedSegment)), defaults).isEmpty());
 
         subject.synchronizeDashdoc(service, List.of(new DashdocTransportMapper.Segment("segment", 0, changed,
             loadingStart.minusHours(1))), Map.of("segment", timing(changedSegment)), plan);
@@ -387,7 +384,7 @@ class ServiceRouteServiceTest {
         assertEquals(new BigDecimal("125.00"), service.getRevenue());
         var reordered = Map.of("first", timing(new DashdocTransportMapper.Segment("first", 1, first, null)),
             "second", timing(new DashdocTransportMapper.Segment("second", 0, second, null)));
-        assertEquals(List.of(saved.getLast(), saved.getFirst()), saved.stream().sorted(DashdocRouteWarnings.order(reordered)).toList());
+        assertEquals(List.of(saved.getLast(), saved.getFirst()), saved.stream().sorted(DashdocRouteOrder.order(reordered)).toList());
     }
 
     @Test
@@ -423,34 +420,6 @@ class ServiceRouteServiceTest {
         assertEquals(GpsModeType.CHEAPEST, route.getRouteType());
         assertEquals("economic", route.getPolyline());
         assertTrue(route.isEmptyTrip());
-    }
-
-    @Test
-    void dashdocDeadlineWarningUsesTheLastPortionOfItsOwnSegment() {
-        var target = java.time.OffsetDateTime.parse("2026-12-08T12:00:00+01:00");
-        Route first = new Route(); first.setId(1L); first.setSegmentUid("a");
-        first.setDepartureStart(target.minusHours(5)); first.setArrivalStart(target.plusMinutes(5));
-        Route last = new Route(); last.setId(2L); last.setSegmentUid("a");
-        last.setDepartureStart(target.plusMinutes(10)); last.setArrivalStart(target.plusMinutes(30));
-        var timing = new DashdocTransportMapper.SegmentTiming("a", 0, target, RouteTimeMode.ARRIVAL, null, null, target);
-        var defaults = PlanningSettingsTestSupport.defaultSettings().current();
-        assertTrue(DashdocRouteWarnings.forRoute(first, List.of(first, last), Map.of("a", timing), defaults).isEmpty());
-        assertEquals(List.of("Arrivée après la fin du créneau de livraison."),
-            DashdocRouteWarnings.forRoute(last, List.of(first, last), Map.of("a", timing), defaults));
-    }
-
-    @Test
-    void planningWarningUsesTheConfiguredDayWindow() {
-        Route route = new Route();
-        route.setId(1L);
-        route.setSegmentUid("segment");
-        route.setDepartureStart(java.time.OffsetDateTime.parse("2026-12-08T05:30:00+01:00"));
-        route.setArrivalStart(java.time.OffsetDateTime.parse("2026-12-08T18:00:00+01:00"));
-        var settings = new PlanningSettingsService.PlanningSettingsValues(
-            java.time.LocalTime.of(6, 0), java.time.LocalTime.of(19, 0), 50);
-
-        assertTrue(DashdocRouteWarnings.forRoute(route, List.of(route), Map.of(), settings)
-            .contains("Horaires hors de la plage habituelle de 06:00 à 19:00."));
     }
 
     private static DashdocTransportMapper.SegmentTiming timing(DashdocTransportMapper.Segment segment) {
@@ -709,8 +678,9 @@ class ServiceRouteServiceTest {
         when(costs.calculate(any(Route.class))).thenReturn(new TransportCostDetailsResponse(emptyCosts, emptyCosts, emptyCosts, BigDecimal.valueOf(0)));
         EmptyTripService emptyTrips = mock(EmptyTripService.class);
         when(emptyTrips.warningsFor(any())).thenReturn(Map.of(1L, List.of("Liaison à vide en retard.")));
+        when(emptyTrips.shiftedRouteIds(any())).thenReturn(java.util.Set.of(1L));
         TransportDetailService details = new TransportDetailService(services, routes, null, null, null, null, costs,
-            null, PlanningSettingsTestSupport.defaultSettings(), emptyTrips);
+            null, emptyTrips);
 
         var response = details.getDetail(1L);
 
@@ -719,6 +689,7 @@ class ServiceRouteServiceTest {
         assertEquals(48.0,response.waypoints().getFirst().getLat());
         assertEquals(1,response.routes().size());
         assertEquals(List.of("Liaison à vide en retard."), response.routes().getFirst().warnings());
+        assertTrue(response.routes().getFirst().scheduleAdjusted());
         route.setWaypoints(null);
         assertTrue(details.getDetail(1L).waypoints().isEmpty());
     }
@@ -747,7 +718,7 @@ class ServiceRouteServiceTest {
         when(costs.calculate(second)).thenReturn(new TransportCostDetailsResponse(secondVehicle, noCosts, noCosts, BigDecimal.valueOf(200)));
         EmptyTripService emptyTrips = mock(EmptyTripService.class);
         TransportDetailService details = new TransportDetailService(services, routes, null, null, null, null, costs,
-            null, PlanningSettingsTestSupport.defaultSettings(), emptyTrips);
+            null, emptyTrips);
 
         var response = details.getDetail(1L,12L);
 
@@ -792,7 +763,7 @@ class ServiceRouteServiceTest {
         TransportCostService costs = mock(TransportCostService.class);
         when(costs.calculate(any(Route.class))).thenReturn(new TransportCostDetailsResponse(emptyCosts, emptyCosts, emptyCosts, BigDecimal.ZERO));
         TransportDetailService details = new TransportDetailService(services, routes, null, null, null, null, costs,
-            null, PlanningSettingsTestSupport.defaultSettings(), mock(EmptyTripService.class));
+            null, mock(EmptyTripService.class));
 
         var response = details.getDetail(1L,12L);
 

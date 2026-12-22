@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onActivated, onMounted, ref, toRaw, watch } from 'vue'
-import { AlertTriangle, CalendarPlus, Clock, Fuel, MapPinned, PackageX, Receipt, Truck, User } from 'lucide-vue-next'
+import { AlertTriangle, CalendarPlus, Clock, Fuel, Info, MapPinned, PackageX, Receipt, Truck, User } from 'lucide-vue-next'
 
 import HereMap from '@/components/maps/HereMap.vue'
 import RouteForm from '@/components/maps/RouteForm.vue'
@@ -26,7 +26,6 @@ import type { TransportDetail, TransportRouteDetail } from '@/models/transport/T
 import type { EventResponse } from '@/models/Event'
 
 import { formatCurrency, formatDateTime, formatDistance, formatDurationSeconds } from '@/utils/formatters'
-import { segmentWarnings } from '@/utils/segmentConsistency'
 import { formatVehicleRegistration } from '@/utils/vehicleUtils'
 import { missingRouteMode, routingPointsChanged } from '@/utils/routeAlternatives'
 import { toPendingEvents } from '@/utils/eventUtils'
@@ -214,25 +213,7 @@ const plannedTimes = computed(() => {
     return { start: new Date(start).toISOString(), end: new Date(start + route.duration * 1000).toISOString() }
 })
 
-// Avertissements sur la cohérence avec les segments voisins, qui ne sont jamais modifiés automatiquement
-const warnings = computed(() => {
-    const request = routeRequest.value
-    const index = segmentIndex.value
-    if (!request || index < 0) return []
-
-    const edited = {
-        originLat: request.origin.lat,
-        originLng: request.origin.lng,
-        destinationLat: request.destination.lat,
-        destinationLng: request.destination.lng,
-        departureStart: plannedTimes.value?.start ?? segment.value?.departureStart ?? null,
-        arrivalStart: plannedTimes.value?.end ?? segment.value?.arrivalStart ?? null,
-    }
-    const neighbours = segments.value.map((route, position) => position === index ? edited : route)
-    return [...(segment.value?.warnings ?? []), ...segmentWarnings(neighbours)
-        .filter(warning => warning.segmentIndex === index || warning.segmentIndex === index + 1)
-        .map(warning => warning.message)]
-})
+const warnings = computed(() => segment.value?.warnings ?? [])
 
 function eventWaypoints(events: EventResponse[]): RouteWaypoint[] {
     return events.flatMap(event =>
@@ -517,6 +498,10 @@ async function save() {
                         <HereMap ref="mapRef" @route-selected="selectRoute" />
                     </div>
 
+                    <div v-if="segment?.scheduleAdjusted" class="flex shrink-0 items-start gap-2 rounded-xl border border-blue-200 bg-blue-50 p-3 text-xs text-blue-800">
+                        <Info :size="14" class="mt-0.5 shrink-0" />
+                        Les horaires de ce trajet ont été modifiés pour s'adapter au planning.
+                    </div>
                     <div v-if="warnings.length" class="shrink-0 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800"
                         role="alert">
                         <p v-for="warning in warnings" :key="warning" class="flex items-start gap-2">

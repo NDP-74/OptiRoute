@@ -27,8 +27,8 @@ Formulaire dynamique avec verification des données
 
 Questions:
 - En update; Si conducteur retiré ou changé par un conducteur hors optiroute -> supprimé / masqué ?
-- Revoir la persistence / calcul des avertissements (pour les trajets à vide ET en charge)
-- Revoir la maniere dont sont gérer les updates (but: external id stocké pour éviter les duplicats)
+- Revoir la persistence / calcul des avertissements (pour les trajets à vide ET en charge) -> trop d'avertissements
+- Rajouté trajet à vide multi-jours
 
 SELECT * FROM route WHERE fuel_cost = 20.68; -> revele 3 trajets (au lieu de 1 car 3 segments) -> double erreur 3 services on été crées -> 163 / 165 / 166
 SELECT * FROM service WHERE ID = 162 OR ID = 165 OR ID = 166;

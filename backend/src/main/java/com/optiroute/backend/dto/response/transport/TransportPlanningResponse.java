@@ -22,5 +22,5 @@ public record TransportPlanningResponse(
 
         BigDecimal driverCost, BigDecimal structureCost, BigDecimal vehicleCost,
 
-        BigDecimal revenue, List<String> warnings) {
+        BigDecimal revenue, List<String> warnings, boolean scheduleAdjusted) {
 }

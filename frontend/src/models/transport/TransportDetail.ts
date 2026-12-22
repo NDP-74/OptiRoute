@@ -49,6 +49,7 @@ export interface TransportRouteDetail {
     routingCosts: RouteCostDetailsDto;
     revenue: number;
     warnings: string[];
+    scheduleAdjusted: boolean;
 }
 
 export interface TransportDetail {

@@ -2,7 +2,7 @@
 import { computed } from "vue";
 
 import type { PlanningTransport } from "@/models/planning/planning";
-import { AlertTriangle, ChevronLeft, ChevronRight, Container, Truck } from 'lucide-vue-next'
+import { AlertTriangle, ChevronLeft, ChevronRight, Container, Info, Truck } from 'lucide-vue-next'
 import { formatParisShortDay, formatParisTime } from "@/utils/formatters";
 import { formatVehicleRegistration } from "@/utils/vehicleUtils";
 
@@ -51,6 +51,11 @@ const formattedResult = computed(() => currencyFormatter.format(result.value));
             <div class="min-w-0 truncate text-sm font-semibold text-slate-800"> {{ transport.name }} </div>
 
             <div class="flex shrink-0 items-center gap-1.5">
+                <span v-if="transport.scheduleAdjusted" class="inline-flex text-blue-700"
+                    title="Les horaires de ce trajet ont été modifiés pour s'adapter au planning."
+                    aria-label="Les horaires de ce trajet ont été modifiés pour s'adapter au planning.">
+                    <Info :size="16" />
+                </span>
                 <span v-if="transport.warnings?.length" class="inline-flex items-center gap-1 text-red-700"
                     :title="transport.warnings.join(' ')" :aria-label="transport.warnings.join(' ')">
                     <AlertTriangle :size="16" />

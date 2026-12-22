@@ -48,7 +48,6 @@ public class TransportPlanningService {
     private final SemiTrailerRepository semiTrailerRepository;
     private final VehicleCostService vehicleCostService;
     private final DashdocSnapshotService dashdocSnapshots;
-    private final PlanningSettingsService planningSettings;
     private final EmptyTripService emptyTrips;
 
     // Récupére le planning des transports pour une plage de date
@@ -59,8 +58,6 @@ public class TransportPlanningService {
     }
 
     public PlanningResponse getPlanning(LocalDate startDate, LocalDate endDate, List<Long> driverIds, boolean includeUnusedVehicles) {
-        var settings = planningSettings.current();
-
         if (endDate.isBefore(startDate) || endDate.isEqual(startDate)) {
             throw new IllegalArgumentException("endDate must be after startDate");
         }
@@ -73,7 +70,6 @@ public class TransportPlanningService {
             : driverIds.isEmpty() ? List.of()
             : routeRepository.findByDriverIdInAndDepartureStartGreaterThanEqualAndDepartureStartLessThan(driverIds, start, end);
         Map<Long, List<Route>> routesByServiceId = new HashMap<>();
-        Map<Long, Map<String, SegmentTiming>> snapshots = new HashMap<>();
         if (!routes.isEmpty()) {
             List<Long> serviceIds = routes.stream().map(route -> route.getService().getId()).distinct().toList();
             routeRepository.findByServiceIdIn(serviceIds).stream()
@@ -83,9 +79,8 @@ public class TransportPlanningService {
                 Map<String, SegmentTiming> snapshot = "DASHDOC".equalsIgnoreCase(service.getExternalSource())
                     && serviceRoutes.stream().anyMatch(route -> route.getSegmentUid() != null)
                         ? dashdocSnapshots.latest(service.getExternalId()) : Map.of();
-                snapshots.put(serviceId, snapshot);
                 serviceRoutes.sort(emptyTrips.hasOverlapCorrection(serviceRoutes)
-                    ? DashdocRouteWarnings.correctedOrder() : DashdocRouteWarnings.order(snapshot));
+                    ? DashdocRouteOrder.correctedOrder() : DashdocRouteOrder.order(snapshot));
             });
         }
 
@@ -107,6 +102,7 @@ public class TransportPlanningService {
             .collect(Collectors.toMap(SemiTrailer::getId, semiTrailer -> semiTrailer));
 
         Map<Long, List<String>> emptyTripWarnings = emptyTrips.warningsFor(routes);
+        Set<Long> shiftedRouteIds = emptyTrips.shiftedRouteIds(routes);
         List<TransportPlanningResponse> transports = routes.stream().map(route -> {
             var service = route.getService();
             TransportCostDetailsResponse costs = costsByRouteId.get(route.getId());
@@ -127,15 +123,13 @@ public class TransportPlanningService {
             String tractorRegistration = tractor == null ? null : tractor.getRegistration();
             String semiTrailerRegistration = semiTrailer == null ? null : semiTrailer.getRegistration();
 
-            List<String> warnings = new ArrayList<>(DashdocRouteWarnings.forRoute(route, serviceRoutes,
-                snapshots.getOrDefault(service.getId(), Map.of()), settings));
-            warnings.addAll(emptyTripWarnings.getOrDefault(route.getId(), List.of()));
+            List<String> warnings = emptyTripWarnings.getOrDefault(route.getId(), List.of());
             return new TransportPlanningResponse(service.getId(), route.getId(), routeNumber, serviceRoutes.size(),
                 service.getName(), driver != null ? driver.getId() : null,
                 driver != null ? driver.getFirstName() + " " + driver.getLastName() : null, tractorRegistration, semiTrailerRegistration,
                 route.getDepartureStart(), route.getArrivalStart(),
                 route.getOriginName(), route.getDestinationName(), route.isEmptyTrip(), costs.totalCost(), costs.driver().totalCost(), costs.structure().totalCost(),
-                costs.vehicle().totalCost(), revenue, warnings);
+                costs.vehicle().totalCost(), revenue, warnings, shiftedRouteIds.contains(route.getId()));
         }).toList();
 
         Map<Long, Set<LocalDate>> transportDatesByDriver = routes.stream().filter(route -> route.getDriverId() != null && route.getDepartureStart() != null)
