@@ -195,6 +195,8 @@ Les conflits métier sont également affichés en `FAILED`, avec leur motif dans
 
 La pause de synchronisation définie dans les paramètres de planification suspend également ce traitement. Un verrou transactionnel commun évite que plusieurs instances Railway importent des trajets chargés et réconcilient des vides simultanément. La réconciliation examine les trajets enregistrés ; elle n'est déclenchée ni par une simple consultation ni par une modification manuelle. Après déploiement, le premier webhook traité avec succès déclenche la première génération ; les anciens webhooks ne sont pas rejoués.
 
+Pour limiter les lectures et calculs répétés, les portions d'un segment sont indexées pendant chaque réconciliation et les conflits avec les trajets à vide sont recherchés directement en base. Les résultats GPS identiques sont réutilisés uniquement pendant une même planification, jamais entre deux traitements.
+
 ## 4. API OptiRoute disponible pour tester
 
 Le modal de création/modification permet la saisie manuelle du départ, de l'arrivée, des points de passage et d'une heure de départ ou d'arrivée. Il ne permet pas de renseigner les fenêtres horaires Dashdoc ; celles-ci sont fournies par les webhooks. En modification, un changement de départ, d'arrivée ou de l'état « trajet à vide » nécessite un nouveau calcul ; un retour à la valeur calculée de « trajet à vide » annule cette nécessité. L'ajout d'une étape vide ne nécessite pas de calcul. Le service n'est replanifié que si un nouveau calcul est effectivement demandé.

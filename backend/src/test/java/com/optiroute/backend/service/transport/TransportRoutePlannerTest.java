@@ -76,6 +76,60 @@ class TransportRoutePlannerTest {
     }
 
     @Test
+    void reusesIdenticalResumptionCalculationOnlyWithinOnePlan() {
+        TransportRequest original = request("2026-11-03T15:00:00+01:00", "2026-11-04T12:00:00+01:00", 10);
+        OffsetDateTime delivery = time("2026-11-04T12:00:00+01:00");
+        TransportRequest source = copy(original, 7L, original.routeTime(), original.timeMode(),
+            new ServiceTiming(null, null, original.routeTime(), null, delivery, delivery), List.of());
+
+        var first = planner.plan(source, selected(10));
+        var second = planner.plan(source, selected(10));
+
+        assertEquals(delivery, arrival(first.getLast()));
+        assertEquals(delivery, arrival(second.getLast()));
+        ArgumentCaptor<RouteRequest> requests = ArgumentCaptor.forClass(RouteRequest.class);
+        verify(routing, atLeastOnce()).calculateRoute(requests.capture(), any());
+        assertEquals(2, requests.getAllValues().stream().filter(request ->
+            request.getTimeMode() == RouteTimeMode.ARRIVAL && delivery.equals(request.getRouteTime())
+                && request.getOrigin().getLng() == 5 && request.getDestination().getLng() == 10).count());
+    }
+
+    @Test
+    void reusesTheSelectedRouteWhenTheEntireInitialRequestMatches() {
+        TransportRequest source = request("2026-11-03T08:00:00+01:00", null, 2);
+        RouteRequest initial = new RouteRequestFactory().fromTransport(source);
+        initial.setDriverId(source.driverId());
+        RouteDto selected = selected(2);
+
+        var segments = planner.plan(source, selected, initial);
+
+        assertSame(selected, segments.getFirst().route());
+        verifyNoInteractions(routing);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"waypoints", "driver", "tractor", "trailer", "emptyTrip"})
+    void recalculatesWhenSelectedRouteParametersDiffer(String changed) {
+        TransportRequest source = request("2026-11-03T08:00:00+01:00", null, 2);
+        RouteRequest initial = new RouteRequestFactory().fromTransport(source);
+        initial.setDriverId(source.driverId());
+        switch (changed) {
+            case "waypoints" -> initial.setWaypoints(List.of(new Position(0, 1)));
+            case "driver" -> initial.setDriverId(8L);
+            case "tractor" -> initial.setTractorId(1L);
+            case "trailer" -> initial.setSemiTrailerId(1L);
+            case "emptyTrip" -> initial.setEmptyTrip(true);
+            default -> throw new IllegalArgumentException(changed);
+        }
+        RouteDto selected = selected(2);
+
+        var segments = planner.plan(source, selected, initial);
+
+        assertNotSame(selected, segments.getFirst().route());
+        verify(routing).calculateRoute(any(), eq(GpsModeType.FASTEST));
+    }
+
+    @Test
     void shouldSplitTenHoursFromFifteenWithLatestDepartureAtSevenAndArrivalAtNoon() {
         var segments = planner.plan(request("2026-11-03T15:00:00+01:00", "2026-11-04T12:00:00+01:00", 10), selected(10));
 

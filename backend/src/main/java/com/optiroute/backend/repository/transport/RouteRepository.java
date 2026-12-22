@@ -8,6 +8,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 import com.optiroute.backend.entity.transport.Route;
 
@@ -37,6 +38,21 @@ public interface RouteRepository extends JpaRepository<Route, Long> {
         OffsetDateTime start,
         OffsetDateTime end
     );
+
+    @Query(value = """
+        select exists (
+            select 1 from route r
+            where r.empty_trip = true
+              and (:excludeGenerated = false or r.service_id <> :generatedServiceId)
+              and (r.driver_id = :driverId or r.tractor_id = :tractorId)
+              and r.start_date <= :latestDeparture
+              and r.end_date >= :earliestArrival
+        )
+        """, nativeQuery = true)
+    boolean existsConflictingEmptyTrip(@Param("excludeGenerated") boolean excludeGenerated,
+        @Param("generatedServiceId") Long generatedServiceId,
+        @Param("driverId") Long driverId, @Param("tractorId") Long tractorId,
+        @Param("latestDeparture") OffsetDateTime latestDeparture, @Param("earliestArrival") OffsetDateTime earliestArrival);
 
     void deleteByServiceId(Long serviceId);
 

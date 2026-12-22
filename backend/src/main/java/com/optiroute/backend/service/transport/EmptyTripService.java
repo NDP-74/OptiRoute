@@ -53,6 +53,7 @@ public class EmptyTripService {
         List<Route> all = routes.findAll();
         List<EmptyTripLink> existing = links.findAll();
         Map<String, Long> shifts = overlapShifts(existing, all);
+        Map<SegmentIdentity, DepartureBounds> bounds = departureBounds(all);
         Map<Long, Map<String, SegmentTiming>> timings = new HashMap<>();
         Map<String, Connection> desired = new LinkedHashMap<>();
         Map<Long, List<Route>> byDriver = all.stream().filter(route -> !route.isEmptyTrip() && route.getDriverId() != null
@@ -60,11 +61,11 @@ public class EmptyTripService {
             .collect(Collectors.groupingBy(Route::getDriverId));
         byDriver.values().forEach(driverRoutes -> {
             orderForOverlaps(driverRoutes, shifts);
-            addConnections(driverRoutes, all, timings, shifts, desired, false);
+            addConnections(driverRoutes, bounds, timings, shifts, desired, false);
             driverRoutes.stream().filter(route -> dashdoc(route) && route.getTractorId() != null)
                 .collect(Collectors.groupingBy(Route::getTractorId)).values().forEach(assigned -> {
                     orderForOverlaps(assigned, shifts);
-                    addConnections(assigned, all, timings, shifts, desired, true);
+                    addConnections(assigned, bounds, timings, shifts, desired, true);
                 });
         });
         Map<String, EmptyTripLink> byPair = new HashMap<>();
@@ -106,7 +107,7 @@ public class EmptyTripService {
         });
     }
 
-    private void addConnections(List<Route> ordered, List<Route> all, Map<Long, Map<String, SegmentTiming>> timings,
+    private void addConnections(List<Route> ordered, Map<SegmentIdentity, DepartureBounds> bounds, Map<Long, Map<String, SegmentTiming>> timings,
             Map<String, Long> shifts, Map<String, Connection> desired, boolean overlapsOnly) {
         for (int i = 1; i < ordered.size(); i++) {
             Route previous = ordered.get(i - 1);
@@ -118,10 +119,8 @@ public class EmptyTripService {
                     || sameSegment(previous, next)
                     || previous.getTractorId() == null || !previous.getTractorId().equals(next.getTractorId())
                     || (!overlap && previous.getArrivalStart().isAfter(next.getDepartureStart()))
-                    || all.stream().anyMatch(route -> sameSegment(route, previous) && route.getDepartureStart() != null
-                        && route.getDepartureStart().isAfter(previous.getDepartureStart()))
-                    || all.stream().anyMatch(route -> sameSegment(route, next) && route.getDepartureStart() != null
-                        && route.getDepartureStart().isBefore(next.getDepartureStart()))) continue;
+                    || bounds.get(segmentIdentity(previous)).last().isAfter(previous.getDepartureStart())
+                    || bounds.get(segmentIdentity(next)).first().isBefore(next.getDepartureStart())) continue;
             boolean sequence = !overnightConnection && dashdoc(previous) && dashdoc(next)
                 && (overlap || !previous.getService().getId().equals(next.getService().getId()));
             var connection = connection(previous, next, timings, shifts, sequence);
@@ -165,13 +164,10 @@ public class EmptyTripService {
         }
         List<Route> current = link.getGeneratedServiceId() == null ? List.of()
             : routes.findByServiceIdOrderByIdAsc(link.getGeneratedServiceId());
-        boolean blocked = routes.findAll().stream().anyMatch(route -> route.isEmptyTrip()
-            && !Objects.equals(route.getService().getId(), link.getGeneratedServiceId())
-            && (Objects.equals(route.getDriverId(), next.getDriverId())
-                || Objects.equals(route.getTractorId(), next.getTractorId()))
-            && route.getDepartureStart() != null && route.getArrivalStart() != null
-            && !route.getDepartureStart().isAfter(next.getDepartureStart())
-            && !route.getArrivalStart().isBefore(previous.getArrivalStart()));
+        Long generatedServiceId = link.getGeneratedServiceId();
+        boolean blocked = routes.existsConflictingEmptyTrip(generatedServiceId != null,
+            generatedServiceId == null ? next.getService().getId() : generatedServiceId,
+            next.getDriverId(), next.getTractorId(), next.getDepartureStart(), previous.getArrivalStart());
         if (blocked) {
             conflict(link, "Liaison à vide non générée : un trajet à vide existe déjà sur cet intervalle.");
             return;
@@ -471,6 +467,26 @@ public class EmptyTripService {
         return !first.isEmptyTrip() && first.getService().getId().equals(second.getService().getId())
             && Objects.equals(first.getSegmentUid(), second.getSegmentUid());
     }
+
+    private static Map<SegmentIdentity, DepartureBounds> departureBounds(List<Route> routes) {
+        Map<SegmentIdentity, DepartureBounds> result = new HashMap<>();
+        for (Route route : routes) {
+            if (route.isEmptyTrip() || route.getDepartureStart() == null) continue;
+            OffsetDateTime departure = route.getDepartureStart();
+            result.compute(segmentIdentity(route), (key, current) -> current == null
+                ? new DepartureBounds(departure, departure)
+                : new DepartureBounds(departure.isBefore(current.first()) ? departure : current.first(),
+                    departure.isAfter(current.last()) ? departure : current.last()));
+        }
+        return result;
+    }
+
+    private static SegmentIdentity segmentIdentity(Route route) {
+        return new SegmentIdentity(route.getService().getId(), route.getSegmentUid());
+    }
+
+    private record SegmentIdentity(Long serviceId, String segmentUid) {}
+    private record DepartureBounds(OffsetDateTime first, OffsetDateTime last) {}
 
     private static boolean sameEndpoints(Route route, TransportRequest request) {
         return Double.compare(route.getOriginLat(), request.originLat()) == 0

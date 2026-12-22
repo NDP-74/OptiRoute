@@ -9,6 +9,7 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -72,6 +73,14 @@ class EmptyTripServiceTest {
             all.stream().filter(route -> route.getId().equals(call.getArgument(0))).findFirst());
         when(routes.findByServiceIdOrderByIdAsc(anyLong())).thenAnswer(call ->
             all.stream().filter(route -> route.getService().getId().equals(call.getArgument(0))).toList());
+        when(routes.existsConflictingEmptyTrip(anyBoolean(), anyLong(), anyLong(), anyLong(), any(), any())).thenAnswer(call ->
+            all.stream().anyMatch(route -> route.isEmptyTrip()
+                && (!(boolean) call.getArgument(0) || !Objects.equals(route.getService().getId(), call.getArgument(1)))
+                && (Objects.equals(route.getDriverId(), call.getArgument(2))
+                    || Objects.equals(route.getTractorId(), call.getArgument(3)))
+                && route.getDepartureStart() != null && route.getArrivalStart() != null
+                && !route.getDepartureStart().isAfter(call.getArgument(4))
+                && !route.getArrivalStart().isBefore(call.getArgument(5))));
         when(links.findAll()).thenAnswer(call -> new ArrayList<>(stored));
         when(links.save(any())).thenAnswer(call -> {
             EmptyTripLink link = call.getArgument(0);
@@ -932,6 +941,61 @@ class EmptyTripServiceTest {
         all.add(continuation);
         subject.reconcile();
         assertTrue(stored.isEmpty());
+    }
+
+    @Test
+    void distinguishesNullAndEmptySegmentIdsWhenIndexingPortions() {
+        Route unrelated = loaded(3, previous.getService().getId(), "11:00", "12:00");
+        unrelated.setDriverId(9L);
+        unrelated.setSegmentUid("");
+        all.add(unrelated);
+
+        assertNotNull(reconcile());
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void excludesIntermediatePortionsEvenWhenAnotherDriverOwnsTheOtherPortion(boolean previousSegment) {
+        Route boundary = previousSegment ? previous : next;
+        Route other = loaded(3, boundary.getService().getId(), previousSegment ? "09:30" : "12:00",
+            previousSegment ? "09:45" : "12:30");
+        other.setDriverId(9L);
+        other.setSegmentUid(boundary.getSegmentUid());
+        all.add(other);
+
+        subject.reconcile();
+
+        assertTrue(stored.isEmpty());
+    }
+
+    @Test
+    void equalDepartureTimesDoNotMakeAPortionIntermediate() {
+        Route other = loaded(3, next.getService().getId(), "12:45", "14:00");
+        other.setDriverId(9L);
+        other.setSegmentUid(next.getSegmentUid());
+        all.add(other);
+
+        assertNotNull(reconcile());
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void detectsEmptyTripsTouchingEitherIntervalBoundary(boolean atNextDeparture) {
+        OffsetDateTime boundary = atNextDeparture ? next.getDepartureStart() : previous.getArrivalStart();
+        Route manual = loaded(3, 13, "11:00", "12:00");
+        manual.setEmptyTrip(true);
+        manual.setDepartureStart(boundary);
+        manual.setArrivalStart(boundary);
+        all.add(manual);
+        EmptyTripLink link = reconcile();
+        clearInvocations(routes);
+
+        subject.generate(link);
+
+        assertEquals("FAILED", link.getStatus());
+        verify(routes).existsConflictingEmptyTrip(false, next.getService().getId(), next.getDriverId(), next.getTractorId(),
+            next.getDepartureStart(), previous.getArrivalStart());
+        verify(routes, never()).findAll();
     }
 
     @Test
