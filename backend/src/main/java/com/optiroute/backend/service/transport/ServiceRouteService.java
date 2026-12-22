@@ -70,7 +70,8 @@ public class ServiceRouteService {
         ServiceTiming lastTiming = last.serviceTiming();
         ServiceTiming serviceTiming = new ServiceTiming(firstTiming.loadingDurationMinutes(), lastTiming.unloadingDurationMinutes(), firstTiming.departureStart(),
             firstTiming.departureEnd(), lastTiming.arrivalStart(), lastTiming.arrivalEnd());
-        TransportRequest serviceRequest = copyDashdocRequest(first,service.getCustomerId(),serviceTiming,first.waypoints());
+        TransportRequest serviceRequest = TransportRequestCopies.withService(first,service.getCustomerId(),
+            first.emptyTrip(),serviceTiming,first.waypoints());
         BigDecimal previousRevenue = service.getRevenue();
         applyService(service,serviceRequest);
         if (existing != null && first.revenue() == null)
@@ -111,7 +112,8 @@ public class ServiceRouteService {
                 }
                 ServiceTiming planTiming = new ServiceTiming(0, request.serviceTiming().unloadingDurationMinutes(), null, null,
                     request.timeMode() == RouteTimeMode.ARRIVAL ? request.routeTime() : null, request.timeMode() == RouteTimeMode.ARRIVAL ? request.routeTime() : null);
-                TransportRequest planRequest = copyDashdocRequest(request,service.getCustomerId(),planTiming,waypoints,emptyTrip);
+                TransportRequest planRequest = TransportRequestCopies.withService(request,service.getCustomerId(),
+                    emptyTrip,planTiming,waypoints);
                 List<TransportRouteSegment> planned = planner.apply(planRequest,mode);
                 if (planned.isEmpty())
                     throw new DashdocConflictException("Aucun trajet calculé pour le segment " + segment.uid());
@@ -170,8 +172,7 @@ public class ServiceRouteService {
             route.setSegmentUid(segment.uid());
             route.setLoadingDuration(i == 0 ? request.serviceTiming().loadingDurationMinutes() : Integer.valueOf(0));
             route.setUnloadingDuration(i == routes.size() - 1 ? request.serviceTiming().unloadingDurationMinutes() : Integer.valueOf(0));
-            route.setDepartureStart(route.getDepartureStart().plus(shift));
-            route.setArrivalStart(route.getArrivalStart().plus(shift));
+            shiftRouteTimes(route, shift);
             route.setDriverId(request.driverId());
             route.setTractorId(request.tractorId());
             route.setSemiTrailerId(request.semiTrailerId());
@@ -185,13 +186,7 @@ public class ServiceRouteService {
             }
             routeRepository.save(route);
         }
-        List<Event> events = eventRepository.findByRouteIdInOrderByRouteIdAscIdAsc(routes.stream().map(Route::getId).toList());
-        events.forEach(event -> attachEvent(event,event.getRoute()));
-        eventRepository.saveAll(events);
-    }
-
-    private static TransportRequest copyDashdocRequest(TransportRequest source, Long customerId, ServiceTiming timing, List<Position> waypoints) {
-        return copyDashdocRequest(source,customerId,timing,waypoints,source.emptyTrip());
+        realignRouteEvents(routes);
     }
 
     @Transactional
@@ -200,19 +195,21 @@ public class ServiceRouteService {
             if (route.getDepartureStart() == null || route.getArrivalStart() == null) {
                 throw new DashdocConflictException("Horaires absents pour le trajet " + route.getId());
             }
-            route.setDepartureStart(route.getDepartureStart().plus(shift));
-            route.setArrivalStart(route.getArrivalStart().plus(shift));
+            shiftRouteTimes(route, shift);
             routeRepository.save(route);
         }
+        realignRouteEvents(routes);
+    }
+
+    private static void shiftRouteTimes(Route route, Duration shift) {
+        route.setDepartureStart(route.getDepartureStart().plus(shift));
+        route.setArrivalStart(route.getArrivalStart().plus(shift));
+    }
+
+    private void realignRouteEvents(List<Route> routes) {
         List<Event> events = eventRepository.findByRouteIdInOrderByRouteIdAscIdAsc(routes.stream().map(Route::getId).toList());
         events.forEach(event -> attachEvent(event, event.getRoute()));
         eventRepository.saveAll(events);
-    }
-
-    private static TransportRequest copyDashdocRequest(TransportRequest source, Long customerId, ServiceTiming timing, List<Position> waypoints, boolean emptyTrip) {
-        return new TransportRequest(source.name(), source.driverId(), source.tractorId(), source.semiTrailerId(), customerId, emptyTrip, source.externalId(),
-            source.externalSource(), source.routeTime(), source.timeMode(), source.originName(), source.originAddress(), source.originLat(), source.originLng(),
-            source.destinationName(), source.destinationAddress(), source.destinationLat(), source.destinationLng(), source.revenue(), timing, waypoints);
     }
 
     @Transactional

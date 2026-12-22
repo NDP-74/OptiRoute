@@ -63,7 +63,7 @@ class OvernightEmptyTripPlanner {
             return viaParking(base, driver, available, minimum, maximum, mode, values.dayStartTime());
         }
         if (samePosition(base.originLat(), base.originLng(), base.destinationLat(), base.destinationLng())) return List.of();
-        TransportRequest request = copy(base, base.originName(), base.originAddress(), base.originLat(), base.originLng(),
+        TransportRequest request = TransportRequestCopies.emptyTripRoute(base, base.originName(), base.originAddress(), base.originLat(), base.originLng(),
             base.destinationName(), base.destinationAddress(), base.destinationLat(), base.destinationLng(),
             available, RouteTimeMode.DEPARTURE, new ServiceTiming(0, 0, available, null, minimum, maximum));
         var routeRequest = requests.fromTransport(request);
@@ -87,30 +87,30 @@ class OvernightEmptyTripPlanner {
         List<TransportRouteSegment> segments = new ArrayList<>();
         OffsetDateTime parkingArrival = available;
         if (!samePosition(base.originLat(), base.originLng(), lat, lng)) {
-            TransportRequest evening = copy(base, base.originName(), base.originAddress(), base.originLat(), base.originLng(),
+            TransportRequest evening = TransportRequestCopies.emptyTripRoute(base, base.originName(), base.originAddress(), base.originLat(), base.originLng(),
                 label, label, lat, lng, available, RouteTimeMode.DEPARTURE, base.serviceTiming());
             RouteDto route = calculate(evening, mode);
             parkingArrival = available.plusSeconds(route.getDuration());
             segments.add(new TransportRouteSegment(evening, route, true));
         }
         if (!samePosition(lat, lng, base.destinationLat(), base.destinationLng())) {
-            TransportRequest morning = copy(base, label, label, lat, lng, base.destinationName(), base.destinationAddress(),
+            TransportRequest morning = TransportRequestCopies.emptyTripRoute(base, label, label, lat, lng, base.destinationName(), base.destinationAddress(),
                 base.destinationLat(), base.destinationLng(), minimum, RouteTimeMode.ARRIVAL, base.serviceTiming());
             RouteDto route = calculate(morning, mode);
             OffsetDateTime departure = minimum.minusSeconds(route.getDuration());
             OffsetDateTime start = minimum.atZoneSameInstant(ZONE).toLocalDate().atTime(dayStart).atZone(ZONE).toOffsetDateTime();
             if (departure.isBefore(start)) {
-                morning = copy(base, label, label, lat, lng, base.destinationName(), base.destinationAddress(),
+                morning = TransportRequestCopies.emptyTripRoute(base, label, label, lat, lng, base.destinationName(), base.destinationAddress(),
                     base.destinationLat(), base.destinationLng(), start, RouteTimeMode.DEPARTURE, base.serviceTiming());
                 route = calculate(morning, mode);
                 OffsetDateTime arrival = start.plusSeconds(route.getDuration());
                 if (arrival.isAfter(maximum)) {
-                    morning = copy(base, label, label, lat, lng, base.destinationName(), base.destinationAddress(),
+                    morning = TransportRequestCopies.emptyTripRoute(base, label, label, lat, lng, base.destinationName(), base.destinationAddress(),
                         base.destinationLat(), base.destinationLng(), maximum, RouteTimeMode.ARRIVAL, base.serviceTiming());
                     route = calculate(morning, mode);
                     departure = maximum.minusSeconds(route.getDuration());
                 } else if (arrival.isBefore(minimum)) {
-                    morning = copy(base, label, label, lat, lng, base.destinationName(), base.destinationAddress(),
+                    morning = TransportRequestCopies.emptyTripRoute(base, label, label, lat, lng, base.destinationName(), base.destinationAddress(),
                         base.destinationLat(), base.destinationLng(), minimum, RouteTimeMode.ARRIVAL, base.serviceTiming());
                     route = calculate(morning, mode);
                     departure = minimum.minusSeconds(route.getDuration());
@@ -122,11 +122,11 @@ class OvernightEmptyTripPlanner {
             OffsetDateTime earliest = parkingArrival.isAfter(midnight) ? parkingArrival : midnight;
             if (departure.isBefore(earliest)) {
                 departure = earliest;
-                morning = copy(base, label, label, lat, lng, base.destinationName(), base.destinationAddress(),
+                morning = TransportRequestCopies.emptyTripRoute(base, label, label, lat, lng, base.destinationName(), base.destinationAddress(),
                     base.destinationLat(), base.destinationLng(), departure, RouteTimeMode.DEPARTURE, base.serviceTiming());
                 route = calculate(morning, mode);
                 if (departure.plusSeconds(route.getDuration()).isBefore(minimum)) {
-                    morning = copy(base, label, label, lat, lng, base.destinationName(), base.destinationAddress(),
+                    morning = TransportRequestCopies.emptyTripRoute(base, label, label, lat, lng, base.destinationName(), base.destinationAddress(),
                         base.destinationLat(), base.destinationLng(), minimum, RouteTimeMode.ARRIVAL, base.serviceTiming());
                     route = calculate(morning, mode);
                     departure = minimum.minusSeconds(route.getDuration());
@@ -170,13 +170,6 @@ class OvernightEmptyTripPlanner {
 
     private static boolean samePosition(double lat1, double lng1, double lat2, double lng2) {
         return Double.compare(lat1, lat2) == 0 && Double.compare(lng1, lng2) == 0;
-    }
-
-    private static TransportRequest copy(TransportRequest base, String fromName, String fromAddress, double fromLat, double fromLng,
-            String toName, String toAddress, double toLat, double toLng, OffsetDateTime time, RouteTimeMode mode, ServiceTiming timing) {
-        return new TransportRequest(base.name(), base.driverId(), base.tractorId(), base.semiTrailerId(), null, true,
-            null, "MANUAL", time, mode, fromName, fromAddress, fromLat, fromLng, toName, toAddress, toLat, toLng,
-            base.revenue(), timing, null);
     }
 
     static final class Conflict extends RuntimeException {

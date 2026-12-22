@@ -28,7 +28,6 @@ import com.optiroute.backend.repository.CustomerRepository;
 import com.optiroute.backend.repository.transport.RouteRepository;
 import com.optiroute.backend.repository.transport.ServiceRepository;
 import com.optiroute.backend.service.dashdoc.DashdocSnapshotService;
-import com.optiroute.backend.service.dashdoc.DashdocTransportMapper.SegmentTiming;
 
 import lombok.RequiredArgsConstructor;
 
@@ -54,11 +53,7 @@ public class TransportDetailService {
     public TransportDetailResponse getDetail(Long serviceId, Long routeId) {
         com.optiroute.backend.entity.transport.Service service = serviceRepository.findById(serviceId).orElseThrow(() -> new EntityNotFoundException("Service not found"));
         List<Route> allServiceRoutes = routeRepository.findByServiceIdOrderByIdAsc(serviceId);
-        Map<String, SegmentTiming> snapshot = "DASHDOC".equalsIgnoreCase(service.getExternalSource())
-            && allServiceRoutes.stream().anyMatch(route -> route.getSegmentUid() != null)
-                ? dashdocSnapshots.latest(service.getExternalId()) : Map.of();
-        allServiceRoutes = allServiceRoutes.stream().sorted(emptyTrips.hasOverlapCorrection(allServiceRoutes)
-            ? DashdocRouteOrder.correctedOrder() : DashdocRouteOrder.order(snapshot)).toList();
+        allServiceRoutes = DashdocRouteOrder.sorted(service, allServiceRoutes, dashdocSnapshots, emptyTrips);
         if (allServiceRoutes.isEmpty()) {
             throw new EntityNotFoundException("Route not found");
         }

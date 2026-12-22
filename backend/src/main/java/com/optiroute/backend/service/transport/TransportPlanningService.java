@@ -30,7 +30,6 @@ import com.optiroute.backend.repository.vehicle.TractorRepository;
 import com.optiroute.backend.service.cost.DriverCostService;
 import com.optiroute.backend.service.cost.VehicleCostService;
 import com.optiroute.backend.service.dashdoc.DashdocSnapshotService;
-import com.optiroute.backend.service.dashdoc.DashdocTransportMapper.SegmentTiming;
 
 import lombok.RequiredArgsConstructor;
 
@@ -74,14 +73,8 @@ public class TransportPlanningService {
             List<Long> serviceIds = routes.stream().map(route -> route.getService().getId()).distinct().toList();
             routeRepository.findByServiceIdIn(serviceIds).stream()
                 .forEach(route -> routesByServiceId.computeIfAbsent(route.getService().getId(), ignored -> new ArrayList<>()).add(route));
-            routesByServiceId.forEach((serviceId, serviceRoutes) -> {
-                var service = serviceRoutes.getFirst().getService();
-                Map<String, SegmentTiming> snapshot = "DASHDOC".equalsIgnoreCase(service.getExternalSource())
-                    && serviceRoutes.stream().anyMatch(route -> route.getSegmentUid() != null)
-                        ? dashdocSnapshots.latest(service.getExternalId()) : Map.of();
-                serviceRoutes.sort(emptyTrips.hasOverlapCorrection(serviceRoutes)
-                    ? DashdocRouteOrder.correctedOrder() : DashdocRouteOrder.order(snapshot));
-            });
+            routesByServiceId.replaceAll((serviceId, serviceRoutes) ->
+                DashdocRouteOrder.sorted(serviceRoutes.getFirst().getService(), serviceRoutes, dashdocSnapshots, emptyTrips));
         }
 
         List<TransportCostDetailsResponse> routeCosts = routes.isEmpty() ? List.of() : transportCostService.calculateAll(routes);

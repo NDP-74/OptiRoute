@@ -492,10 +492,9 @@ class TransportRoutePlanner {
     private TransportRequest segmentRequest(TransportRequest source, String originName, String originAddress,
             double originLat, double originLng, String destinationName, String destinationAddress, double destinationLat,
             double destinationLng, List<Position> waypoints, OffsetDateTime routeTime, RouteTimeMode timeMode) {
-        return new TransportRequest(source.name(), source.driverId(), source.tractorId(), source.semiTrailerId(),
-            source.customerId(), source.emptyTrip(), source.externalId(), source.externalSource(), routeTime, timeMode,
+        return TransportRequestCopies.withRoute(source,
             originName, originAddress, originLat, originLng, destinationName, destinationAddress, destinationLat,
-            destinationLng, source.revenue(), source.serviceTiming(), waypoints == null ? List.of() : new ArrayList<>(waypoints));
+            destinationLng, routeTime, timeMode, waypoints == null ? List.of() : new ArrayList<>(waypoints));
     }
 
     private static LocalDate date(OffsetDateTime time) {
