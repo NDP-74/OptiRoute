@@ -89,6 +89,27 @@ class TransportRoutePlannerTest {
     }
 
     @Test
+    void overnightEmptyLinkUsesTheActualLongHaulPlannerForDistantShortDistanceParking() {
+        driver.setDriverType(DriverType.SHORT_DISTANCE);
+        driver.setLocationLongitude(BigDecimal.valueOf(5));
+        var repository = mock(com.optiroute.backend.repository.driver.DriverRepository.class);
+        when(repository.findById(7L)).thenReturn(java.util.Optional.of(driver));
+        var overnight = new OvernightEmptyTripPlanner(repository, settings, new RouteRequestFactory(), routing, planner);
+        var previous = new com.optiroute.backend.entity.transport.Route();
+        previous.setDriverId(7L);
+        previous.setDestinationLat(0); previous.setDestinationLng(0);
+        TransportRequest base = request("2026-11-03T15:00:00+01:00", null, 10);
+        var segments = overnight.plan(base, previous, time("2026-11-03T15:00:00+01:00"),
+            time("2026-11-04T12:00:00+01:00"), time("2026-11-04T12:00:00+01:00"), GpsModeType.FASTEST);
+
+        assertEquals(2, segments.size());
+        assertEquals("Arrêt de nuit à 20:00", segments.getFirst().request().destinationName());
+        assertEquals(time("2026-11-03T20:00:00+01:00"), arrival(segments.getFirst()));
+        assertEquals(time("2026-11-04T12:00:00+01:00"), arrival(segments.getLast()));
+        assertTrue(segments.stream().allMatch(s -> s.request().emptyTrip()));
+    }
+
+    @Test
     void shouldUseDashdocScheduledStartAsExactDepartureAcrossDaylightSavingTime() {
         OffsetDateTime scheduledStart = time("2026-03-29T01:15:00Z");
         TransportRequest dashdoc = new TransportRequest(

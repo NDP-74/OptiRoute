@@ -51,11 +51,15 @@ class TransportRoutePlanner {
     }
 
     List<TransportRouteSegment> plan(TransportRequest transport, RouteDto selectedRoute, RouteRequest initialRequest) {
-        return plan(transport, selectedRoute, initialRequest, planningSettings.current());
+        return plan(transport, selectedRoute, initialRequest, planningSettings.current(), null);
+    }
+
+    List<TransportRouteSegment> planAsLongHaul(TransportRequest transport, RouteDto selectedRoute, RouteRequest initialRequest) {
+        return plan(transport, selectedRoute, initialRequest, planningSettings.current(), DriverType.LONG_HAUL);
     }
 
     private List<TransportRouteSegment> plan(TransportRequest transport, RouteDto selectedRoute,
-            RouteRequest initialRequest, PlanningSettingsValues settings) {
+            RouteRequest initialRequest, PlanningSettingsValues settings, DriverType driverTypeOverride) {
         if ("DASHDOC".equalsIgnoreCase(transport.externalSource())
                 && transport.timeMode() == RouteTimeMode.ARRIVAL && transport.routeTime() != null) {
             OffsetDateTime start = transport.routeTime().minusSeconds(selectedRoute.getDuration());
@@ -88,7 +92,9 @@ class TransportRoutePlanner {
             || (transport.routeTime() != null && transport.timeMode() != RouteTimeMode.ARRIVAL);
         GpsModeType mode = selectedRoute.getType() == null ? GpsModeType.FASTEST : selectedRoute.getType();
         Driver driver = transport.driverId() == null ? null : driverService.getEntityById(transport.driverId());
-        boolean regional = driver != null && driver.getDriverType() == DriverType.REGIONAL;
+        DriverType driverType = driverTypeOverride != null ? driverTypeOverride
+            : driver == null ? null : driver.getDriverType();
+        boolean regional = driverType == DriverType.REGIONAL;
         TransportRequest current = timedRequest(transport, departure, RouteTimeMode.DEPARTURE);
         OffsetDateTime availableFrom = departureIsFixed ? departure : null;
         List<TransportRouteSegment> segments = new ArrayList<>();
@@ -132,7 +138,7 @@ class TransportRoutePlanner {
             boolean overnight = arrival.isAfter(cutoff)
                 || (deadline != null && date(deadline).isAfter(date(start)));
             RouteTimeline timeline = null;
-            if (overnight && driver != null && driver.getDriverType() == DriverType.SHORT_DISTANCE
+            if (overnight && driverType == DriverType.SHORT_DISTANCE && driver != null
                     && driver.getLocationLatitude() != null && driver.getLocationLongitude() != null) {
                 timeline = routeOptimizationService.calculateTimeline(calculationRequest(current, mode));
                 List<TransportRouteSegment> parkingSegments = planOptionalParking(
@@ -520,7 +526,13 @@ class TransportRoutePlanner {
         return availableFrom != null && start.isBefore(availableFrom.minus(HERE_TOLERANCE));
     }
 
-    private static TransportPlanningException conflict(String reason) {
-        return new TransportPlanningException("Planning incompatible : " + reason);
+    private static PlanningConflict conflict(String reason) {
+        return new PlanningConflict("Planning incompatible : " + reason);
+    }
+
+    static final class PlanningConflict extends TransportPlanningException {
+        PlanningConflict(String message) {
+            super(message);
+        }
     }
 }

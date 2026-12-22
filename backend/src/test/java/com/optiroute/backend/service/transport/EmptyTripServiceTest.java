@@ -44,8 +44,9 @@ class EmptyTripServiceTest {
     private final DashdocSnapshotService snapshots = mock(DashdocSnapshotService.class);
     private final RouteOptimizationService routing = mock(RouteOptimizationService.class);
     private final ServiceRouteService transports = mock(ServiceRouteService.class);
+    private final OvernightEmptyTripPlanner overnight = mock(OvernightEmptyTripPlanner.class);
     private final EmptyTripService subject = new EmptyTripService(routes, links, events, snapshots,
-        new RouteRequestFactory(), routing, transports);
+        new RouteRequestFactory(), routing, transports, overnight);
     private final List<Route> all = new ArrayList<>();
     private final List<EmptyTripLink> stored = new ArrayList<>();
     private Route previous;
@@ -151,7 +152,7 @@ class EmptyTripServiceTest {
         gps.setDistanceMeters(100_000); gps.setPolyline("gps"); gps.setCosts(new RouteCostDetailsDto());
         var writer = new ServiceRouteService(services, routes, events, mock(TractorRepository.class),
             mock(SemiTrailerRepository.class), PlanningSettingsTestSupport.defaultSettings());
-        var realSubject = new EmptyTripService(routes, links, events, snapshots, new RouteRequestFactory(), routing, writer);
+        var realSubject = new EmptyTripService(routes, links, events, snapshots, new RouteRequestFactory(), routing, writer, overnight);
         realSubject.reconcile();
         EmptyTripLink link = stored.getFirst();
         realSubject.generate(link);
@@ -169,6 +170,57 @@ class EmptyTripServiceTest {
         assertEquals(3, all.size());
         assertEquals(time("12:45"), next.getDepartureStart());
         verify(routing, times(1)).calculateRoute(any(), any());
+    }
+
+    @Test
+    void persistsBothRegionalLegsAndReplansThemWithoutDuplicates() {
+        next.setDepartureStart(next.getDepartureStart().plusDays(1));
+        next.setArrivalStart(next.getArrivalStart().plusDays(1));
+        loading(time("12:00").plusDays(1), time("12:30").plusDays(1));
+        ServiceRepository services = mock(ServiceRepository.class);
+        when(services.save(any())).thenAnswer(call -> {
+            Service service = call.getArgument(0); service.setId(100L);
+            when(services.findById(100L)).thenReturn(java.util.Optional.of(service));
+            return service;
+        });
+        when(routes.save(any())).thenAnswer(call -> {
+            Route route = call.getArgument(0);
+            if (route.getId() == null) { route.setId((long) all.size() + 1); all.add(route); }
+            return route;
+        });
+        gps.setDistanceMeters(100_000); gps.setPolyline("gps"); gps.setCosts(new RouteCostDetailsDto());
+        var driver = new com.optiroute.backend.entity.driver.Driver();
+        driver.setDriverType(com.optiroute.backend.type.driver.DriverType.REGIONAL);
+        driver.setLocationLabel("Dépôt");
+        driver.setLocationLatitude(java.math.BigDecimal.valueOf(44.5));
+        driver.setLocationLongitude(java.math.BigDecimal.valueOf(4.5));
+        var drivers = mock(com.optiroute.backend.repository.driver.DriverRepository.class);
+        when(drivers.findById(1L)).thenReturn(java.util.Optional.of(driver));
+        var settings = PlanningSettingsTestSupport.defaultSettings();
+        var realOvernight = new OvernightEmptyTripPlanner(drivers, settings, new RouteRequestFactory(), routing,
+            mock(TransportRoutePlanner.class));
+        var writer = new ServiceRouteService(services, routes, events, mock(TractorRepository.class),
+            mock(SemiTrailerRepository.class), settings);
+        var realSubject = new EmptyTripService(routes, links, events, snapshots, new RouteRequestFactory(),
+            routing, writer, realOvernight);
+
+        realSubject.reconcile();
+        EmptyTripLink link = stored.getFirst();
+        realSubject.generate(link);
+        assertEquals(4, all.size());
+        Route evening = all.get(2), morning = all.get(3);
+        assertTrue(evening.isEmptyTrip()); assertTrue(morning.isEmptyTrip());
+        assertEquals(evening.getService().getId(), morning.getService().getId());
+        assertEquals(time("10:45"), evening.getDepartureStart());
+        assertEquals(time("12:00").plusDays(1), morning.getArrivalStart());
+        assertEquals(0, evening.getLoadingDuration()); assertEquals(0, morning.getUnloadingDuration());
+
+        loading(time("12:15").plusDays(1), time("12:30").plusDays(1));
+        realSubject.reconcile();
+        realSubject.generate(link);
+        assertEquals(4, all.size());
+        assertEquals(100L, link.getGeneratedServiceId());
+        assertEquals(time("12:15").plusDays(1), morning.getArrivalStart());
     }
 
     @Test
@@ -351,11 +403,10 @@ class EmptyTripServiceTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"same-place", "other-day", "other-driver", "other-tractor", "same-service"})
+    @ValueSource(strings = {"same-place", "other-driver", "other-tractor", "same-service"})
     void excludesIneligibleConnections(String kind) {
         switch (kind) {
             case "same-place" -> { next.setOriginLat(44); next.setOriginLng(4); }
-            case "other-day" -> next.setDepartureStart(next.getDepartureStart().plusDays(1));
             case "other-driver" -> next.setDriverId(9L);
             case "other-tractor" -> next.setTractorId(9L);
             case "same-service" -> next.setService(previous.getService());
@@ -502,21 +553,93 @@ class EmptyTripServiceTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"driver", "tractor", "day"})
+    @ValueSource(strings = {"driver", "tractor"})
     void dashdocOverlapsOutsideTheScopeAreNotShifted(String mismatch) {
         overlappingDashdoc();
         switch (mismatch) {
             case "driver" -> next.setDriverId(8L);
             case "tractor" -> next.setTractorId(8L);
-            case "day" -> {
-                next.setDepartureStart(next.getDepartureStart().plusDays(1));
-                next.setArrivalStart(next.getArrivalStart().plusDays(1));
-            }
             default -> throw new AssertionError(mismatch);
         }
         subject.reconcile();
         assertTrue(stored.isEmpty());
         verifyNoInteractions(routing, transports);
+    }
+
+    @Test
+    void createsAndReusesOvernightConnectionAcrossNonConsecutiveDays() {
+        next.setDepartureStart(next.getDepartureStart().plusDays(3));
+        next.setArrivalStart(next.getArrivalStart().plusDays(3));
+        loading(time("12:00").plusDays(3));
+        when(overnight.signature(1L)).thenReturn("|driver");
+        TransportRequest segmentRequest = mock(TransportRequest.class);
+        var segments = List.of(new TransportRouteSegment(segmentRequest, gps, true));
+        when(overnight.plan(any(), same(previous), eq(time("10:45")), eq(time("12:00").plusDays(3)),
+                eq(time("12:00").plusDays(3)), any())).thenReturn(segments);
+        Service generated = new Service(); generated.setId(100L);
+        when(transports.create(any(), eq(segments))).thenReturn(generated);
+
+        EmptyTripLink link = reconcile();
+        subject.generate(link);
+        assertEquals("DONE", link.getStatus());
+        assertEquals(100L, link.getGeneratedServiceId());
+        subject.reconcile();
+        assertSame(link, stored.getFirst());
+        assertEquals("DONE", link.getStatus());
+        verify(transports, times(1)).create(any(), eq(segments));
+    }
+
+    @Test
+    void doesNotConnectAcrossAnExistingMultiDayLoadedSegment() {
+        Route continuation = loaded(3, 11, "08:00", "09:00");
+        continuation.setService(previous.getService());
+        continuation.setSegmentUid(previous.getSegmentUid());
+        continuation.setDepartureStart(continuation.getDepartureStart().plusDays(1));
+        continuation.setArrivalStart(continuation.getArrivalStart().plusDays(1));
+        next.setDepartureStart(next.getDepartureStart().plusDays(1));
+        next.setArrivalStart(next.getArrivalStart().plusDays(1));
+        all.add(continuation);
+        subject.reconcile();
+        assertTrue(stored.stream().noneMatch(link -> link.getPreviousRouteId().equals(previous.getId())));
+    }
+
+    @Test
+    void connectsDistinctSegmentsOfTheSameDashdocServiceOnDifferentDays() {
+        previous.setService(next.getService());
+        previous.setSegmentUid("previous");
+        next.setDepartureStart(next.getDepartureStart().plusDays(1));
+        next.setArrivalStart(next.getArrivalStart().plusDays(1));
+        loading(time("12:00").plusDays(1));
+        EmptyTripLink link = reconcile();
+        assertEquals(previous.getId(), link.getPreviousRouteId());
+        assertEquals(next.getId(), link.getNextRouteId());
+        assertFalse(link.isResolvesOverlap());
+    }
+
+    @Test
+    void overnightArrivalMustLeaveTimeForLoadingBeforeTheExistingDeparture() {
+        next.setDepartureStart(time("06:00").plusDays(1));
+        next.setArrivalStart(time("08:00").plusDays(1));
+        next.setLoadingDuration(30);
+        loading(time("05:30").plusDays(1), time("06:30").plusDays(1));
+        EmptyTripLink link = reconcile();
+        subject.generate(link);
+        verify(overnight).plan(any(), same(previous), eq(time("10:45")),
+            eq(time("05:30").plusDays(1)), eq(time("05:30").plusDays(1)), any());
+        verify(transports, never()).shiftDashdocRoutes(anyList(), any());
+    }
+
+    @Test
+    void impossibleLoadingBeforeTheOriginalDepartureIsReported() {
+        next.setDepartureStart(time("05:45").plusDays(1));
+        next.setArrivalStart(time("08:00").plusDays(1));
+        next.setLoadingDuration(30);
+        loading(time("05:30").plusDays(1), time("06:30").plusDays(1));
+        EmptyTripLink link = reconcile();
+        subject.generate(link);
+        assertEquals("FAILED", link.getStatus());
+        assertTrue(link.getWarning().contains("chargement"));
+        verify(overnight, never()).plan(any(), any(), any(), any(), any(), any());
     }
 
     @Test
