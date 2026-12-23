@@ -9,12 +9,15 @@ import java.util.List;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.transaction.support.TransactionCallback;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.optiroute.backend.entity.driver.Driver;
 import com.optiroute.backend.entity.transport.Service;
 import com.optiroute.backend.repository.driver.DriverRepository;
 import com.optiroute.backend.repository.transport.ServiceRepository;
@@ -70,6 +73,74 @@ class DashdocWebhookProcessorTest {
         var order = inOrder(emptyTrips, facade);
         order.verify(emptyTrips).restoreBeforeImport(7L);
         order.verify(facade).synchronizeDashdoc(eq(service), anyList(), anyMap());
+    }
+
+    @Test
+    void updateWithAbsentOrUnknownDriverDeletesExistingServiceAndCompletes() throws Exception {
+        job("transport.updated");
+        Service service = new Service(); service.setId(7L);
+        when(services.findAllByExternalSourceAndExternalId("DASHDOC", "uid")).thenReturn(List.of(service));
+        when(mapper.hasAbsentOrUnknownDriver(any(), anyList())).thenReturn(true);
+
+        processor.processNext();
+
+        verify(facade).deleteTransport(7L);
+        verify(facade, never()).synchronizeDashdoc(any(), anyList(), anyMap());
+        verify(mapper, never()).mapSegments(any(), anyList(), anyList(), anyList());
+        verify(jdbc).update(contains("status = 'DONE'"), eq(42L));
+        verify(jdbc).update(contains("update empty_trip_refresh set requested = true"));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"null", "{\"display_name\":\"Conducteur extérieur\"}"})
+    void realMapperDeletesWholeServiceWhenAnySegmentHasNoKnownDriver(String trucker) throws Exception {
+        job("transport.updated", """
+            {"uid":"uid","segments":[
+              {"uid":"first","trucker":{"display_name":"Camille Martin"}},
+              {"uid":"second","trucker":%s}
+            ]}
+            """.formatted(trucker));
+        Service service = new Service(); service.setId(7L);
+        when(services.findAllByExternalSourceAndExternalId("DASHDOC", "uid")).thenReturn(List.of(service));
+        Driver driver = new Driver(); driver.setFirstName("Camille"); driver.setLastName("Martin");
+        DriverRepository driverRepository = mock(DriverRepository.class);
+        when(driverRepository.findAll()).thenReturn(List.of(driver));
+        var realMapperProcessor = new DashdocWebhookProcessor(jdbc, transactions, new ObjectMapper(),
+            new DashdocTransportMapper(), mock(DashdocSnapshotService.class), services, driverRepository,
+            mock(TractorRepository.class), mock(SemiTrailerRepository.class), facade, queueState, emptyTrips);
+
+        realMapperProcessor.processNext();
+
+        verify(facade).deleteTransport(7L);
+        verify(facade, never()).synchronizeDashdoc(any(), anyList(), anyMap());
+        verify(jdbc).update(contains("status = 'DONE'"), eq(42L));
+    }
+
+    @Test
+    void updateWithAbsentOrUnknownDriverAndNoServiceCompletesWithoutCreatingOne() throws Exception {
+        job("transport.updated");
+        when(services.findAllByExternalSourceAndExternalId("DASHDOC", "uid")).thenReturn(List.of());
+        when(mapper.hasAbsentOrUnknownDriver(any(), anyList())).thenReturn(true);
+
+        processor.processNext();
+
+        verifyNoInteractions(facade);
+        verify(jdbc).update(contains("status = 'DONE'"), eq(42L));
+        verify(jdbc).update(contains("update empty_trip_refresh set requested = true"));
+    }
+
+    @Test
+    void failureToDeleteServiceIsRetriedRatherThanMarkedDone() throws Exception {
+        job("transport.updated");
+        Service service = new Service(); service.setId(7L);
+        when(services.findAllByExternalSourceAndExternalId("DASHDOC", "uid")).thenReturn(List.of(service));
+        when(mapper.hasAbsentOrUnknownDriver(any(), anyList())).thenReturn(true);
+        doThrow(new IllegalStateException("Suppression impossible")).when(facade).deleteTransport(7L);
+
+        processor.processNext();
+
+        verify(jdbc).update(contains("next_attempt = current_timestamp"), eq("Suppression impossible"), eq(42L));
+        verify(jdbc, never()).update(contains("status = 'DONE'"), eq(42L));
     }
 
     @Test
@@ -169,11 +240,16 @@ class DashdocWebhookProcessorTest {
 
     @SuppressWarnings("unchecked")
     private void job(String type) throws Exception {
+        job(type, "{\"uid\":\"uid\"}");
+    }
+
+    @SuppressWarnings("unchecked")
+    private void job(String type, String data) throws Exception {
         ResultSet row = mock(ResultSet.class);
         when(row.getLong("id")).thenReturn(42L);
         when(row.getString("transport_uid")).thenReturn("uid");
         when(row.getObject("event_created", OffsetDateTime.class)).thenReturn(OffsetDateTime.parse("2026-11-20T08:00:00Z"));
-        when(row.getString("payload")).thenReturn("{\"type\":\"" + type + "\",\"data\":{\"uid\":\"uid\"}}");
+        when(row.getString("payload")).thenReturn("{\"type\":\"" + type + "\",\"data\":" + data + "}");
         when(row.getString("event_type")).thenReturn(type);
         when(jdbc.query(anyString(), any(RowMapper.class))).thenAnswer(invocation ->
             List.of(((RowMapper<?>) invocation.getArgument(1)).mapRow(row, 0)));

@@ -40,6 +40,25 @@ public class DashdocTransportMapper {
         MissingDateException(String message) { super(message); }
     }
 
+    boolean hasAbsentOrUnknownDriver(JsonNode transport, List<Driver> drivers) {
+        List<JsonNode> segments = sortedSegments(transport);
+        for (JsonNode segment : segments) {
+            if (!segment.isObject()) {
+                throw new DashdocTransportMappingException("Segment Dashdoc invalide");
+            }
+            JsonNode trucker = segment.path("trucker");
+            if (!trucker.isMissingNode() && !trucker.isNull() && !trucker.isObject()) {
+                throw new DashdocTransportMappingException("Conducteur Dashdoc invalide");
+            }
+            JsonNode name = trucker.path("display_name");
+            if (!name.isMissingNode() && !name.isNull() && !name.isTextual()) {
+                throw new DashdocTransportMappingException("Nom du conducteur Dashdoc invalide");
+            }
+        }
+        return segments.stream().anyMatch(segment ->
+            matchingDrivers(text(segment.path("trucker"), "display_name"), drivers).isEmpty());
+    }
+
     public List<Segment> mapSegments(JsonNode transport, List<Driver> drivers, List<Tractor> tractors,
             List<SemiTrailer> trailers) {
         String transportId = externalId(transport);
@@ -260,14 +279,19 @@ public class DashdocTransportMapper {
     }
 
     private static Driver findDriver(String displayName, List<Driver> drivers) {
-        String normalizedName = normalizeName(displayName);
-        List<Driver> matches = drivers.stream()
-            .filter(driver -> normalizeName(driver.getFirstName() + " " + driver.getLastName()).equals(normalizedName))
-            .toList();
-        if (normalizedName.isEmpty() || matches.size() != 1) {
+        List<Driver> matches = matchingDrivers(displayName, drivers);
+        if (matches.size() != 1) {
             throw new DashdocTransportMappingException("Correspondance conducteur introuvable ou ambiguë");
         }
         return matches.getFirst();
+    }
+
+    private static List<Driver> matchingDrivers(String displayName, List<Driver> drivers) {
+        String normalizedName = normalizeName(displayName);
+        if (normalizedName.isEmpty()) return List.of();
+        return drivers.stream()
+            .filter(driver -> normalizeName(driver.getFirstName() + " " + driver.getLastName()).equals(normalizedName))
+            .toList();
     }
 
     private static Tractor findTractor(String registration, List<Tractor> tractors) {

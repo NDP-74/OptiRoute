@@ -131,6 +131,53 @@ class DashdocTransportMapperTest {
     }
 
     @Test
+    void detectsAbsentOrUnknownDriverOnAnySegmentUsingNormalizedNames() throws Exception {
+        ObjectNode transport = webhookTransport();
+        ObjectNode first = (ObjectNode) transport.withArray("segments").get(0);
+        ((ObjectNode) first.path("trucker")).put("display_name", " CAMILLE  MARTIN ");
+        ObjectNode second = first.deepCopy();
+        second.put("uid", "two");
+        transport.withArray("segments").add(second);
+        Driver driver = new Driver();
+        driver.setFirstName("Camille"); driver.setLastName("Martin");
+
+        assertFalse(mapper.hasAbsentOrUnknownDriver(transport, List.of(driver)));
+        ((ObjectNode) second.path("trucker")).put("display_name", "Conducteur inconnu");
+        assertTrue(mapper.hasAbsentOrUnknownDriver(transport, List.of(driver)));
+        second.remove("trucker");
+        assertTrue(mapper.hasAbsentOrUnknownDriver(transport, List.of(driver)));
+        second.putNull("trucker");
+        assertTrue(mapper.hasAbsentOrUnknownDriver(transport, List.of(driver)));
+    }
+
+    @Test
+    void ambiguousDriverDoesNotTriggerDeletionAndRemainsIgnored() throws Exception {
+        ObjectNode transport = webhookTransport();
+        Driver first = new Driver();
+        first.setFirstName("Camille"); first.setLastName("Martin");
+        Driver second = new Driver();
+        second.setFirstName("Camille"); second.setLastName("Martin");
+
+        assertFalse(mapper.hasAbsentOrUnknownDriver(transport, List.of(first, second)));
+        assertThrows(DashdocTransportMapper.IgnoredException.class,
+            () -> mapper.mapSegments(transport, List.of(first, second), List.of(), List.of()));
+    }
+
+    @Test
+    void malformedSegmentsDoNotTriggerDeletion() throws Exception {
+        ObjectNode transport = webhookTransport();
+        ((ObjectNode) transport.withArray("segments").get(0)).remove("trucker");
+        transport.withArray("segments").add("invalid");
+        assertThrows(DashdocTransportMappingException.class,
+            () -> mapper.hasAbsentOrUnknownDriver(transport, List.of()));
+
+        transport.withArray("segments").remove(1);
+        ((ObjectNode) transport.withArray("segments").get(0)).put("trucker", "invalid");
+        assertThrows(DashdocTransportMappingException.class,
+            () -> mapper.hasAbsentOrUnknownDriver(transport, List.of()));
+    }
+
+    @Test
     void emptyFirstSiteSlotFallsBackToSegmentSchedule() throws Exception {
         ObjectNode transport = webhookTransport();
         ObjectNode segment = (ObjectNode) transport.withArray("segments").get(0);

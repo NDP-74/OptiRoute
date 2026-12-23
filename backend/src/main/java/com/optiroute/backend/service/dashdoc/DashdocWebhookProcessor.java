@@ -152,7 +152,12 @@ public class DashdocWebhookProcessor {
             throw new DashdocTransportMappingException("Plusieurs services utilisent le même identifiant Dashdoc");
         }
         Service service = existing.isEmpty() ? null : existing.getFirst();
-        var mapped = mapper.mapSegments(data, drivers.findAll(), tractors.findAll(), trailers.findAll());
+        var availableDrivers = drivers.findAll();
+        if ("transport.updated".equals(type) && mapper.hasAbsentOrUnknownDriver(data, availableDrivers)) {
+            if (service != null) transportFacade.deleteTransport(service.getId());
+            return;
+        }
+        var mapped = mapper.mapSegments(data, availableDrivers, tractors.findAll(), trailers.findAll());
         if (service != null) emptyTrips.restoreBeforeImport(service.getId());
         transportFacade.synchronizeDashdoc(service, mapped, service == null ? java.util.Map.of() : snapshots.latest(job.uid()));
     }
