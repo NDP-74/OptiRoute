@@ -317,7 +317,7 @@ public class EmptyTripService {
             SegmentTiming timing = snapshot.get(next.getSegmentUid());
             target = timing == null ? null : timing.loadingStart();
             deadline = timing == null || timing.loadingEnd() == null ? target : timing.loadingEnd();
-            if (timing != null && timing.breakingOrigin() && !overlap
+            if (timing != null && (timing.breakingOrigin() || timing.dateOnlyLoading()) && !overlap
                     && !sameDay(previous.getArrivalStart(), next.getDepartureStart())) {
                 int loading = next.getLoadingDuration() == null ? 0 : next.getLoadingDuration();
                 target = next.getDepartureStart().minusMinutes(loading);

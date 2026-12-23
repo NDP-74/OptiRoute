@@ -91,7 +91,7 @@ class ServiceRouteServiceTest {
              "serviceTiming":{"loadingDurationMinutes":45}}
             """, TransportRequest.class);
         var segment = new DashdocTransportMapper.Segment("segment", 0, request, null);
-        var previous = new DashdocTransportMapper.SegmentTiming("segment", 0, null, null, null, null, null, false);
+        var previous = new DashdocTransportMapper.SegmentTiming("segment", 0, null, null, null, null, null, false, false);
 
         subject.synchronizeDashdoc(service, List.of(segment), Map.of("segment", previous),
             (ignored, mode) -> { throw new AssertionError("Unexpected GPS recalculation"); });
@@ -427,7 +427,7 @@ class ServiceRouteServiceTest {
     private static DashdocTransportMapper.SegmentTiming timing(DashdocTransportMapper.Segment segment) {
         return new DashdocTransportMapper.SegmentTiming(segment.uid(), segment.order(), segment.request().routeTime(),
             segment.request().timeMode(), segment.loadingStart(), segment.request().serviceTiming().departureEnd(),
-            segment.request().serviceTiming().arrivalEnd(), false);
+            segment.request().serviceTiming().arrivalEnd(), false, false);
     }
 
     @Test

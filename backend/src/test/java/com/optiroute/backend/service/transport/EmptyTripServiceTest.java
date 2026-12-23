@@ -4,12 +4,15 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
+import java.math.BigDecimal;
 import java.time.OffsetDateTime;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
+import java.util.concurrent.atomic.AtomicReference;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -17,26 +20,33 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.optiroute.backend.dto.request.transport.TransportRequest;
 import com.optiroute.backend.dto.response.route.RouteDto;
 import com.optiroute.backend.dto.response.route.RouteCostDetailsDto;
 import com.optiroute.backend.dto.response.route.RoutesResponse;
 import com.optiroute.backend.entity.transport.EmptyTripLink;
+import com.optiroute.backend.entity.transport.DashdocWebhookEvent;
 import com.optiroute.backend.entity.transport.Route;
 import com.optiroute.backend.entity.transport.Service;
+import com.optiroute.backend.entity.driver.Driver;
 import com.optiroute.backend.mapper.RouteRequestFactory;
 import com.optiroute.backend.model.Position;
 import com.optiroute.backend.repository.EventRepository;
+import com.optiroute.backend.repository.driver.DriverRepository;
+import com.optiroute.backend.repository.transport.DashdocWebhookEventRepository;
 import com.optiroute.backend.repository.transport.EmptyTripLinkRepository;
 import com.optiroute.backend.repository.transport.RouteRepository;
 import com.optiroute.backend.repository.transport.ServiceRepository;
 import com.optiroute.backend.repository.vehicle.TractorRepository;
 import com.optiroute.backend.repository.vehicle.SemiTrailerRepository;
 import com.optiroute.backend.service.dashdoc.DashdocSnapshotService;
+import com.optiroute.backend.service.dashdoc.DashdocTransportMapper;
 import com.optiroute.backend.service.dashdoc.DashdocTransportMapper.SegmentTiming;
 import com.optiroute.backend.service.route.RouteOptimizationService;
 import com.optiroute.backend.type.GpsModeType;
 import com.optiroute.backend.type.RouteTimeMode;
+import com.optiroute.backend.type.driver.DriverType;
 
 class EmptyTripServiceTest {
     private final RouteRepository routes = mock(RouteRepository.class);
@@ -420,10 +430,12 @@ class EmptyTripServiceTest {
         verify(overnight, never()).plan(any(), any(), any(), any(), any(), any());
     }
 
-    @Test
-    void sameDayBreakingSegmentDoesNotUseTheOvernightFallback() {
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void sameDaySegmentDoesNotUseTheOvernightFallback(boolean breaking) {
         when(snapshots.latest("dashdoc")).thenReturn(Map.of("next",
-            new SegmentTiming("next", 1, next.getArrivalStart(), RouteTimeMode.ARRIVAL, null, null, null, true)));
+            new SegmentTiming("next", 1, next.getArrivalStart(), RouteTimeMode.ARRIVAL, null, null, null,
+                breaking, !breaking)));
 
         EmptyTripLink link = reconcile();
         subject.generate(link);
@@ -679,6 +691,72 @@ class EmptyTripServiceTest {
     }
 
     @Test
+    void dateOnlyLoadingConnectsShortDistanceDriverBeforeTheCalculatedDeparture() {
+        previous.setArrivalStart(time("12:00"));
+        previous.setUnloadingDuration(30);
+        next.setDepartureStart(time("14:48").plusDays(1).plusSeconds(46));
+        next.setArrivalStart(time("20:00").plusDays(1));
+        next.setLoadingDuration(30);
+        Route continuation = loaded(3, next.getService().getId(), "05:00", "08:00");
+        continuation.setService(next.getService());
+        continuation.setSegmentUid(next.getSegmentUid());
+        continuation.setDepartureStart(continuation.getDepartureStart().plusDays(2));
+        continuation.setArrivalStart(continuation.getArrivalStart().plusDays(2));
+        all.add(continuation);
+        loading(null);
+        EmptyTripLink link = reconcile();
+        subject.generate(link);
+        assertEquals("FAILED", link.getStatus());
+
+        var webhookEvents = mock(DashdocWebhookEventRepository.class);
+        var webhook = new DashdocWebhookEvent();
+        webhook.setPayload("""
+            {"data":{"segments":[{"uid":"next",
+              "origin":{"category":"loading","slots":[{"start":"2026-12-17T00:00:00+01:00","end":"2026-12-17T23:59:00+01:00"}]},
+              "destination":{"slots":[{"start":"2026-12-18T08:00:00+01:00","end":"2026-12-18T08:00:00+01:00"}]}
+            }]}}
+            """);
+        when(webhookEvents.findFirstByTransportUidAndStatusOrderByEventCreatedDescIdDesc("dashdoc", "DONE"))
+            .thenReturn(Optional.of(webhook));
+        var realSnapshots = new DashdocSnapshotService(webhookEvents, new ObjectMapper(), new DashdocTransportMapper());
+        var driver = new Driver();
+        driver.setDriverType(DriverType.SHORT_DISTANCE);
+        driver.setLocationLabel("Dépôt");
+        driver.setLocationLatitude(BigDecimal.valueOf(44.1));
+        driver.setLocationLongitude(BigDecimal.valueOf(4.1));
+        var drivers = mock(DriverRepository.class);
+        when(drivers.findById(1L)).thenReturn(Optional.of(driver));
+        var settings = PlanningSettingsTestSupport.defaultSettings();
+        var planner = new OvernightEmptyTripPlanner(drivers, settings, new RouteRequestFactory(), routing,
+            mock(TransportRoutePlanner.class));
+        var realSubject = new EmptyTripService(routes, links, events, realSnapshots, new RouteRequestFactory(),
+            routing, transports, planner);
+        Service generated = new Service(); generated.setId(100L);
+        var saved = new AtomicReference<List<TransportRouteSegment>>();
+        when(transports.create(any(), anyList())).thenAnswer(call -> {
+            saved.set(call.getArgument(1));
+            return generated;
+        });
+
+        realSubject.reconcile();
+        assertEquals("PENDING", link.getStatus());
+        realSubject.generate(link);
+
+        assertEquals("DONE", link.getStatus());
+        var legs = saved.get();
+        assertNotNull(legs);
+        assertEquals(2, legs.size());
+        assertEquals(time("12:30"), legs.getFirst().request().routeTime());
+        assertEquals("Dépôt", legs.getFirst().request().destinationName());
+        assertEquals("Dépôt", legs.getLast().request().originName());
+        assertEquals(RouteTimeMode.ARRIVAL, legs.getLast().request().timeMode());
+        assertEquals(time("14:18").plusDays(1).plusSeconds(46), legs.getLast().request().routeTime());
+        assertEquals(time("14:48").plusDays(1).plusSeconds(46), next.getDepartureStart());
+        realSubject.reconcile();
+        assertEquals("DONE", link.getStatus());
+    }
+
+    @Test
     void regionalDriverConnectsToTheNextDaysBreakingSegmentOfAnotherDriversService() {
         previous.setArrivalStart(time("13:00"));
         previous.setUnloadingDuration(30);
@@ -692,7 +770,7 @@ class EmptyTripServiceTest {
         firstSegment.setTractorId(8L);
         all.add(firstSegment);
         when(snapshots.latest("dashdoc")).thenReturn(Map.of("next",
-            new SegmentTiming("next", 1, next.getArrivalStart(), RouteTimeMode.ARRIVAL, null, null, null, false)));
+            new SegmentTiming("next", 1, next.getArrivalStart(), RouteTimeMode.ARRIVAL, null, null, null, false, false)));
 
         ServiceRepository services = mock(ServiceRepository.class);
         when(services.save(any())).thenAnswer(call -> {
@@ -725,7 +803,7 @@ class EmptyTripServiceTest {
         realSubject.generate(link);
         assertEquals("FAILED", link.getStatus());
         when(snapshots.latest("dashdoc")).thenReturn(Map.of("next",
-            new SegmentTiming("next", 1, next.getArrivalStart(), RouteTimeMode.ARRIVAL, null, null, null, true)));
+            new SegmentTiming("next", 1, next.getArrivalStart(), RouteTimeMode.ARRIVAL, null, null, null, true, false)));
         realSubject.reconcile();
         assertEquals("PENDING", link.getStatus());
         realSubject.generate(link);
@@ -1324,7 +1402,7 @@ class EmptyTripServiceTest {
 
     private void loading(OffsetDateTime target, OffsetDateTime end) {
         when(snapshots.latest("dashdoc")).thenReturn(Map.of("next",
-            new SegmentTiming("next", 0, time("14:00"), RouteTimeMode.ARRIVAL, target, end, null, false)));
+            new SegmentTiming("next", 0, time("14:00"), RouteTimeMode.ARRIVAL, target, end, null, false, false)));
     }
 
     private Route loaded(long id, long serviceId, String start, String end) {
