@@ -950,6 +950,51 @@ class EmptyTripServiceTest {
     }
 
     @Test
+    void identicalImportsRequeueRestoredShiftAndReuseTheExistingEmptyTrip() {
+        overlappingDashdoc();
+        EmptyTripLink link = reconcile();
+        subject.generate(link);
+        Route empty = generated(link);
+        empty.setDepartureStart(time("10:45"));
+        empty.setArrivalStart(time("11:45"));
+        subject.reconcile();
+
+        for (int i = 0; i < 2; i++) {
+            subject.restoreBeforeImport(next.getService().getId());
+            assertEquals(time("09:00"), next.getDepartureStart());
+            subject.reconcile();
+            assertEquals("PENDING", link.getStatus());
+
+            subject.generate(link);
+            assertEquals(time("11:45"), next.getDepartureStart());
+            assertEquals(time("14:45"), next.getArrivalStart());
+            assertEquals(9900, link.getOverlapShiftSeconds());
+            assertEquals("DONE", link.getStatus());
+            subject.reconcile();
+            assertEquals("DONE", link.getStatus());
+            assertEquals(1, stored.size());
+        }
+        verify(routing, times(1)).calculateRoute(any(), any());
+        verify(transports, times(2)).updateWithoutRouting(eq(100L), any());
+    }
+
+    @Test
+    void importingAnotherServiceDoesNotRequeueAnUnchangedShiftedLink() {
+        overlappingDashdoc();
+        EmptyTripLink link = reconcile();
+        subject.generate(link);
+        generated(link);
+        subject.reconcile();
+
+        subject.restoreBeforeImport(previous.getService().getId());
+        subject.reconcile();
+
+        assertEquals("DONE", link.getStatus());
+        assertEquals(time("11:45"), next.getDepartureStart());
+        assertEquals(9900, link.getOverlapShiftSeconds());
+    }
+
+    @Test
     void dashdocTripsWithInsufficientGapWaitForEmptyTripAndLoading() {
         previous.getService().setExternalSource("DASHDOC");
         previous.setSegmentUid("previous");

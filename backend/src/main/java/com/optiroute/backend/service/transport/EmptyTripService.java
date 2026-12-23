@@ -104,14 +104,18 @@ public class EmptyTripService {
                     && link.getWarning() != null && link.getLastError() == null)
                     || ("DONE".equals(link.getStatus()) && link.getGeneratedServiceId() == null && !connection.samePlace())) {
                 link.setInputSignature(signature);
-                link.setStatus("PENDING");
-                link.setAttempts(0);
-                link.setNextAttempt(OffsetDateTime.now());
-                link.setLastError(null);
-                link.setWarning(null);
+                markPending(link);
             }
             links.save(link);
         });
+    }
+
+    private static void markPending(EmptyTripLink link) {
+        link.setStatus("PENDING");
+        link.setAttempts(0);
+        link.setNextAttempt(OffsetDateTime.now());
+        link.setLastError(null);
+        link.setWarning(null);
     }
 
     private void addConnections(List<Route> ordered, Map<SegmentIdentity, DepartureBounds> bounds, Map<Long, Map<String, SegmentTiming>> timings,
@@ -369,7 +373,11 @@ public class EmptyTripService {
         for (EmptyTripLink link : links.findAll()) {
             if (link.getOverlapShiftSeconds() == 0) continue;
             Route next = routes.findById(link.getNextRouteId()).orElse(null);
-            if (next != null && Objects.equals(serviceId, next.getService().getId())) restoreShift(link);
+            if (next != null && Objects.equals(serviceId, next.getService().getId())) {
+                restoreShift(link);
+                markPending(link);
+                links.save(link);
+            }
         }
     }
 
