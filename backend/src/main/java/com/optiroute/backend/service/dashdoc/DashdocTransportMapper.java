@@ -29,7 +29,7 @@ public class DashdocTransportMapper {
 
     public record Segment(String uid, int order, TransportRequest request, OffsetDateTime loadingStart) {}
     public record SegmentTiming(String uid, int order, OffsetDateTime reference, RouteTimeMode mode,
-            OffsetDateTime loadingStart, OffsetDateTime loadingEnd, OffsetDateTime arrivalEnd) {}
+            OffsetDateTime loadingStart, OffsetDateTime loadingEnd, OffsetDateTime arrivalEnd, boolean breakingOrigin) {}
 
     public static class IgnoredException extends DashdocTransportMappingException {
         IgnoredException(String message) { super(message); }
@@ -174,7 +174,8 @@ public class DashdocTransportMapper {
                 }
             }
             result.add(new SegmentTiming(ids.get(i), i, reference, mode, loadingStarts.get(i), loadingEnds.get(i),
-                end == null ? null : end.end()));
+                end == null ? null : end.end(),
+                "breaking".equalsIgnoreCase(text(sorted.get(i).path("origin"), "category"))));
         }
         return result;
     }

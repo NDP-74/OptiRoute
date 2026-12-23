@@ -3,6 +3,8 @@ package com.optiroute.backend.service.dashdoc;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.time.OffsetDateTime;
 import java.util.List;
@@ -63,6 +65,8 @@ class DashdocTransportMapperTest {
         var timing = mapper.snapshotTimings(transport).getFirst();
         assertEquals(OffsetDateTime.parse("2026-11-20T09:30:00+01:00"), timing.loadingStart());
         assertEquals(OffsetDateTime.parse("2026-11-20T11:00:00+01:00"), timing.loadingEnd());
+        assertFalse(timing.breakingOrigin());
+        assertTrue(mapper.snapshotTimings(transport).getLast().breakingOrigin());
         assertNull(segments.getLast().loadingStart());
         assertEquals(8L, segments.getLast().request().driverId());
         assertEquals(10L, segments.getLast().request().tractorId());

@@ -317,6 +317,12 @@ public class EmptyTripService {
             SegmentTiming timing = snapshot.get(next.getSegmentUid());
             target = timing == null ? null : timing.loadingStart();
             deadline = timing == null || timing.loadingEnd() == null ? target : timing.loadingEnd();
+            if (timing != null && timing.breakingOrigin() && !overlap
+                    && !sameDay(previous.getArrivalStart(), next.getDepartureStart())) {
+                int loading = next.getLoadingDuration() == null ? 0 : next.getLoadingDuration();
+                target = next.getDepartureStart().minusMinutes(loading);
+                deadline = target;
+            }
         } else {
             target = service.getDepartureStart();
             deadline = service.getDepartureEnd() == null ? target : service.getDepartureEnd();

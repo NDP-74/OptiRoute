@@ -53,9 +53,9 @@ class TransportPlanningServiceTest {
         var snapshots = mock(DashdocSnapshotService.class);
         when(snapshots.latest("transport")).thenReturn(java.util.Map.of(
             "first", new SegmentTiming("first", 0, first.getArrivalStart(), RouteTimeMode.ARRIVAL,
-                null, null, first.getArrivalStart().minusHours(1)),
+                null, null, first.getArrivalStart().minusHours(1), false),
             "second", new SegmentTiming("second", 1, second.getArrivalStart(), RouteTimeMode.ARRIVAL,
-                null, null, second.getArrivalStart().minusHours(1))));
+                null, null, second.getArrivalStart().minusHours(1), false)));
         first.setDriverId(9L);
         Driver visible = new Driver();
         visible.setId(9L);

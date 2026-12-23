@@ -407,6 +407,33 @@ class EmptyTripServiceTest {
     }
 
     @Test
+    void overnightLoadingWithMissingWindowStillFails() {
+        next.setDepartureStart(next.getDepartureStart().plusDays(1));
+        next.setArrivalStart(next.getArrivalStart().plusDays(1));
+        loading(null);
+
+        EmptyTripLink link = reconcile();
+        subject.generate(link);
+
+        assertEquals("FAILED", link.getStatus());
+        assertTrue(link.getWarning().contains("heure minimale"));
+        verify(overnight, never()).plan(any(), any(), any(), any(), any(), any());
+    }
+
+    @Test
+    void sameDayBreakingSegmentDoesNotUseTheOvernightFallback() {
+        when(snapshots.latest("dashdoc")).thenReturn(Map.of("next",
+            new SegmentTiming("next", 1, next.getArrivalStart(), RouteTimeMode.ARRIVAL, null, null, null, true)));
+
+        EmptyTripLink link = reconcile();
+        subject.generate(link);
+
+        assertEquals("FAILED", link.getStatus());
+        assertTrue(link.getWarning().contains("heure minimale"));
+        verifyNoInteractions(routing, transports);
+    }
+
+    @Test
     void businessFailureIsReconsideredOnTheNextReconciliationWithoutRetryingTechnicalFailures() {
         loading(null);
         EmptyTripLink link = reconcile();
@@ -649,6 +676,71 @@ class EmptyTripServiceTest {
         verify(overnight).plan(any(), same(previous), eq(time("10:45")),
             eq(time("05:30").plusDays(1)), eq(time("05:30").plusDays(1)), any());
         verify(transports, never()).shiftDashdocRoutes(anyList(), any());
+    }
+
+    @Test
+    void regionalDriverConnectsToTheNextDaysBreakingSegmentOfAnotherDriversService() {
+        previous.setArrivalStart(time("13:00"));
+        previous.setUnloadingDuration(30);
+        next.setDepartureStart(time("07:20").plusDays(1).plusSeconds(14));
+        next.setArrivalStart(time("08:00").plusDays(1));
+        next.setLoadingDuration(0);
+        Route firstSegment = loaded(3, next.getService().getId(), "12:30", "14:03");
+        firstSegment.setService(next.getService());
+        firstSegment.setSegmentUid("first");
+        firstSegment.setDriverId(9L);
+        firstSegment.setTractorId(8L);
+        all.add(firstSegment);
+        when(snapshots.latest("dashdoc")).thenReturn(Map.of("next",
+            new SegmentTiming("next", 1, next.getArrivalStart(), RouteTimeMode.ARRIVAL, null, null, null, false)));
+
+        ServiceRepository services = mock(ServiceRepository.class);
+        when(services.save(any())).thenAnswer(call -> {
+            Service service = call.getArgument(0); service.setId(100L);
+            return service;
+        });
+        when(routes.save(any())).thenAnswer(call -> {
+            Route route = call.getArgument(0);
+            if (route.getId() == null) { route.setId((long) all.size() + 1); all.add(route); }
+            return route;
+        });
+        gps.setDistanceMeters(100_000); gps.setPolyline("gps"); gps.setCosts(new RouteCostDetailsDto());
+        var driver = new com.optiroute.backend.entity.driver.Driver();
+        driver.setDriverType(com.optiroute.backend.type.driver.DriverType.REGIONAL);
+        driver.setLocationLabel("Dépôt");
+        driver.setLocationLatitude(java.math.BigDecimal.valueOf(44.5));
+        driver.setLocationLongitude(java.math.BigDecimal.valueOf(4.5));
+        var drivers = mock(com.optiroute.backend.repository.driver.DriverRepository.class);
+        when(drivers.findById(1L)).thenReturn(java.util.Optional.of(driver));
+        var settings = PlanningSettingsTestSupport.defaultSettings();
+        var planner = new OvernightEmptyTripPlanner(drivers, settings, new RouteRequestFactory(), routing,
+            mock(TransportRoutePlanner.class));
+        var writer = new ServiceRouteService(services, routes, events, mock(TractorRepository.class),
+            mock(SemiTrailerRepository.class), settings);
+        var realSubject = new EmptyTripService(routes, links, events, snapshots, new RouteRequestFactory(),
+            routing, writer, planner);
+
+        realSubject.reconcile();
+        EmptyTripLink link = stored.getFirst();
+        realSubject.generate(link);
+        assertEquals("FAILED", link.getStatus());
+        when(snapshots.latest("dashdoc")).thenReturn(Map.of("next",
+            new SegmentTiming("next", 1, next.getArrivalStart(), RouteTimeMode.ARRIVAL, null, null, null, true)));
+        realSubject.reconcile();
+        assertEquals("PENDING", link.getStatus());
+        realSubject.generate(link);
+
+        assertEquals("DONE", link.getStatus());
+        assertEquals(5, all.size());
+        Route evening = all.get(3), morning = all.get(4);
+        assertEquals(time("13:30"), evening.getDepartureStart());
+        assertEquals("Dépôt", evening.getDestinationName());
+        assertEquals("Dépôt", morning.getOriginName());
+        assertEquals(time("07:20").plusDays(1).plusSeconds(14), morning.getArrivalStart());
+        assertEquals(next.getDepartureStart(), morning.getArrivalStart());
+        realSubject.reconcile();
+        assertEquals("DONE", link.getStatus());
+        assertEquals(1, stored.size());
     }
 
     @Test
@@ -1232,7 +1324,7 @@ class EmptyTripServiceTest {
 
     private void loading(OffsetDateTime target, OffsetDateTime end) {
         when(snapshots.latest("dashdoc")).thenReturn(Map.of("next",
-            new SegmentTiming("next", 0, time("14:00"), RouteTimeMode.ARRIVAL, target, end, null)));
+            new SegmentTiming("next", 0, time("14:00"), RouteTimeMode.ARRIVAL, target, end, null, false)));
     }
 
     private Route loaded(long id, long serviceId, String start, String end) {
