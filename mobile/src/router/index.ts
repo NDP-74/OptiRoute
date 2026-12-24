@@ -1,6 +1,7 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import { useDriverAccessStore } from '../stores/driverAccess'
-import DriverHomeView from '../views/DriverHomeView.vue'
+import FeaturePlaceholderView from '../views/FeaturePlaceholderView.vue'
+import HomeView from '../views/HomeView.vue'
 import LoginView from '../views/LoginView.vue'
 
 const router = createRouter({
@@ -14,7 +15,29 @@ const router = createRouter({
     {
       path: '/accueil',
       name: 'driver-home',
-      component: DriverHomeView,
+      component: HomeView,
+      meta: { requiresDriver: true },
+    },
+    {
+      path: '/itineraires',
+      name: 'driver-routes',
+      component: FeaturePlaceholderView,
+      props: { title: 'Mes itinéraires' },
+      meta: { requiresDriver: true },
+    },
+    {
+      path: '/absence',
+      name: 'driver-absence',
+      component: FeaturePlaceholderView,
+      props: { title: "Demande d'absence" },
+      meta: { requiresDriver: true },
+    },
+    {
+      path: '/entretien',
+      name: 'driver-maintenance',
+      component: FeaturePlaceholderView,
+      props: { title: 'Entretien du matériel' },
+      meta: { requiresDriver: true },
     },
     {
       path: '/:pathMatch(.*)*',
@@ -24,7 +47,7 @@ const router = createRouter({
 })
 
 router.beforeEach((to) => {
-  if (to.name === 'driver-home' && !useDriverAccessStore().allowed) return { name: 'login' }
+  if (to.meta.requiresDriver && !useDriverAccessStore().allowed) return { name: 'login' }
 })
 
 export default router
