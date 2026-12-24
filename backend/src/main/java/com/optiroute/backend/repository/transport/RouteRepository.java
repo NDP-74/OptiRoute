@@ -39,6 +39,17 @@ public interface RouteRepository extends JpaRepository<Route, Long> {
         OffsetDateTime end
     );
 
+    @EntityGraph(attributePaths = "service")
+    @Query("""
+        select r from Route r
+        where r.driverId = :driverId
+          and r.departureStart < :end
+          and (r.arrivalStart >= :start or (r.arrivalStart is null and r.departureStart >= :start))
+        order by r.departureStart, r.id
+        """)
+    List<Route> findDriverRoutesOverlapping(@Param("driverId") Long driverId,
+        @Param("start") OffsetDateTime start, @Param("end") OffsetDateTime end);
+
     @Query(value = """
         select exists (
             select 1 from route r

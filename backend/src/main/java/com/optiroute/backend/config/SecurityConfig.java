@@ -45,6 +45,7 @@ public class SecurityConfig {
                         .requestMatchers("/api/auth/**").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/dashdoc/webhook").permitAll()
                         .requestMatchers("/api/users/me", "/api/users/me/**").hasAnyRole("OPERATOR", "DRIVER")
+                        .requestMatchers(HttpMethod.GET, "/api/mobile/routes").hasRole("DRIVER")
                         .requestMatchers("/api/**").hasRole("OPERATOR")
                         .anyRequest().authenticated())
                 .addFilterBefore(

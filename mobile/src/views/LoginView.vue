@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref } from 'vue'
-import { Capacitor } from '@capacitor/core'
 import { useRouter } from 'vue-router'
+import { apiBaseUrl } from '@/api/baseUrl'
 import logo from '@/assets/logo-optiroute.png'
 import { useDriverAccessStore } from '@/stores/driverAccess'
 
@@ -21,10 +21,8 @@ async function submitLogin() {
 
   submitting.value = true
   error.value = ''
-  const baseUrl = import.meta.env.VITE_API_BASE_URL ??
-    (Capacitor.isNativePlatform() ? 'http://10.0.2.2:8080' : '')
   try {
-    const response = await fetch(`${baseUrl.replace(/\/$/, '')}/api/auth/login`, {
+    const response = await fetch(`${apiBaseUrl}/api/auth/login`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ login: value, password: password.value }),
@@ -38,14 +36,14 @@ async function submitLogin() {
       return
     }
 
-    const result: { token: string; role: string } = await response.json()
+    const result: { token: string; role: string; firstName: string; lastName: string } = await response.json()
     if (result.role !== 'DRIVER') {
       password.value = ''
       error.value = 'Ce compte ne peut pas accéder à l’application chauffeur.'
       return
     }
     password.value = ''
-    driverAccess.setToken(result.token)
+    driverAccess.setToken(result.token, result.firstName, result.lastName)
     await router.push({ name: 'driver-home' })
   } catch {
     error.value = 'Impossible de joindre le serveur. Vérifiez votre connexion et son adresse.'

@@ -78,6 +78,15 @@ leur récupération et leur stockage nécessiteraient une évolution spécifique
 - Configurer les origines CORS nécessaires sans considérer CORS comme une
   protection d'accès.
 
+## Liste des itinéraires
+
+- L'accueil affiche le prénom et le nom renvoyés à la connexion.
+- L'API mobile renvoie uniquement les trajets affectés au chauffeur connecté,
+  pour aujourd'hui et demain dans le fuseau Europe/Paris. Un trajet présent sur
+  les deux journées apparaît dans les deux listes.
+- La liste et la connexion nécessitent actuellement le réseau. La page de
+  détail d'un itinéraire reste à développer.
+
 ## Ordre de réalisation suggéré
 
 1. Tester le lancement du projet mobile sur un téléphone Android.

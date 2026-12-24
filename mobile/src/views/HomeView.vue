@@ -29,7 +29,7 @@ function logout() {
 
       <section class="welcome" aria-labelledby="welcome-title">
         <p class="eyebrow"><span class="eyebrow-dot"></span> ESPACE CONDUCTEUR</p>
-        <h1 id="welcome-title">Bienvenue sur votre<br /><span>espace conducteur.</span></h1>
+        <h1 id="welcome-title">Bienvenue,<br /><span>{{ driverAccess.firstName }} {{ driverAccess.lastName }}.</span></h1>
         <p class="welcome-copy">Toutes vos informations utiles, au même endroit.</p>
         <div class="welcome-decoration" aria-hidden="true">
           <svg viewBox="0 0 120 120" fill="none">
