@@ -3,6 +3,7 @@ package com.optiroute.backend.controller;
 import com.optiroute.backend.dto.request.LoginRequest;
 import com.optiroute.backend.dto.response.LoginResponse;
 import com.optiroute.backend.service.AuthService;
+import jakarta.validation.Valid;
 
 import org.springframework.web.bind.annotation.*;
 
@@ -17,7 +18,7 @@ public class AuthController {
     }
 
     @PostMapping("/login")
-    public LoginResponse login(@RequestBody LoginRequest request) {
+    public LoginResponse login(@Valid @RequestBody LoginRequest request) {
         return authService.login(request);
     }
 }

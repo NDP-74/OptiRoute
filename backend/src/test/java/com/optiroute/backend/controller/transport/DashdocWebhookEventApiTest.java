@@ -68,9 +68,16 @@ class DashdocWebhookEventApiTest {
 
     @Test
     void authenticatedUserCanRequestReconciliation() throws Exception {
-        mvc.perform(post("/api/dashdoc/empty-trips/reconcile").with(user("test")))
+        mvc.perform(post("/api/dashdoc/empty-trips/reconcile").with(user("test").roles("OPERATOR")))
             .andExpect(status().isAccepted());
         verify(emptyTrips).requestReconciliation();
+    }
+
+    @Test
+    void driverCannotAccessOperatorEndpoints() throws Exception {
+        mvc.perform(get("/api/dashdoc/webhook-events").with(user("driver").roles("DRIVER")))
+            .andExpect(status().isForbidden());
+        verifyNoInteractions(repository);
     }
 
     @Test
@@ -82,7 +89,8 @@ class DashdocWebhookEventApiTest {
         when(repository.findAll(any(Specification.class), any(Pageable.class)))
             .thenReturn(new PageImpl<>(List.of(event), pageable, 1));
 
-        mvc.perform(get("/api/dashdoc/webhook-events?sort=STATUS&status=DONE&from=2026-11-01").with(user("test")))
+        mvc.perform(get("/api/dashdoc/webhook-events?sort=STATUS&status=DONE&from=2026-11-01")
+                .with(user("test").roles("OPERATOR")))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.events[0].id").value("9007199254740993"))
             .andExpect(jsonPath("$.events[0].payload").value("{}"))

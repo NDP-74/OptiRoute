@@ -7,6 +7,7 @@ import lombok.Setter;
 import java.math.BigDecimal;
 
 import com.optiroute.backend.entity.EntityUtils;
+import com.optiroute.backend.entity.User;
 import com.optiroute.backend.entity.vehicle.SemiTrailer;
 import com.optiroute.backend.entity.vehicle.Tractor;
 
@@ -29,8 +30,9 @@ public class Driver extends EntityUtils {
     @Column(nullable = false)
     private String lastName;
 
-    @Column(nullable = false, unique = true)
-    private String login;
+    @OneToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "user_id", nullable = false, unique = true)
+    private User user;
 
     @Column(nullable = false)
     private Boolean isActive = true;

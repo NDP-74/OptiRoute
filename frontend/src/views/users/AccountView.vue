@@ -55,10 +55,10 @@ onMounted(loadCurrentUser)
 			<div class="grid grid-cols-1 gap-5 sm:grid-cols-2">
 				<div class="sm:col-span-2">
 					<label class="mb-1 block text-sm font-medium text-slate-700">
-						Email
+						Identifiant
 					</label>
 
-					<input :value="user.email" type="email" readonly
+					<input :value="user.login" type="text" readonly
 						class="w-full rounded-xl border border-slate-300 bg-slate-50 px-4 py-3 text-slate-700 outline-none" />
 				</div>
 

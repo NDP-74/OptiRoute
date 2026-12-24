@@ -6,6 +6,7 @@ import logo from '@/assets/logo-optiroute.png'
 import { useDriverAccessStore } from '@/stores/driverAccess'
 
 const login = ref('')
+const password = ref('')
 const error = ref('')
 const submitting = ref(false)
 const router = useRouter()
@@ -22,29 +23,35 @@ async function submitLogin() {
   error.value = ''
   const baseUrl = import.meta.env.VITE_API_BASE_URL ??
     (Capacitor.isNativePlatform() ? 'http://10.0.2.2:8080' : '')
-  let response: Response
   try {
-    response = await fetch(`${baseUrl.replace(/\/$/, '')}/api/auth/driver-login`, {
+    const response = await fetch(`${baseUrl.replace(/\/$/, '')}/api/auth/login`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ login: value }),
+      body: JSON.stringify({ login: value, password: password.value }),
     })
+    if (response.status === 401) {
+      error.value = 'Identifiant ou mot de passe incorrect.'
+      return
+    }
+    if (!response.ok) {
+      error.value = 'Le service de connexion est indisponible. Vérifiez la configuration du serveur.'
+      return
+    }
+
+    const result: { token: string; role: string } = await response.json()
+    if (result.role !== 'DRIVER') {
+      password.value = ''
+      error.value = 'Ce compte ne peut pas accéder à l’application chauffeur.'
+      return
+    }
+    password.value = ''
+    driverAccess.setToken(result.token)
+    await router.push({ name: 'driver-home' })
   } catch {
     error.value = 'Impossible de joindre le serveur. Vérifiez votre connexion et son adresse.'
-    return
   } finally {
     submitting.value = false
   }
-  if (response.status === 401) {
-    error.value = 'Identifiant conducteur introuvable.'
-    return
-  }
-  if (response.status !== 204) {
-    error.value = 'Le service de connexion est indisponible. Vérifiez la configuration du serveur.'
-    return
-  }
-  driverAccess.allowed = true
-  await router.push({ name: 'driver-home' })
 }
 </script>
 
@@ -68,6 +75,19 @@ async function submitLogin() {
             autocomplete="username"
             autocapitalize="none"
             maxlength="255"
+            required
+          />
+        </div>
+
+        <div class="field">
+          <label for="password">Mot de passe</label>
+          <input
+            id="password"
+            v-model="password"
+            type="password"
+            name="password"
+            placeholder="Votre mot de passe"
+            autocomplete="current-password"
             required
           />
         </div>

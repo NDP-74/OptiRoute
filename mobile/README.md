@@ -55,15 +55,32 @@ Un simple rafraîchissement du navigateur ne met pas à jour l'application Andro
 
 ### Tester la connexion conducteur
 
-Cet accès temporaire vérifie uniquement que le login existe en base. Il ne prouve
-pas l'identité du conducteur, ne crée pas de session authentifiée et ne doit pas
-être activé en production.
+La connexion envoie le login et le mot de passe au backend. Les comptes chauffeur
+utilisent le rôle `DRIVER` et reçoivent un jeton après vérification du mot de
+passe. Les comptes opérateur conservent leur email actuel comme login, mais ne
+peuvent pas ouvrir l'application chauffeur.
 
-Sur l'ordinateur, démarrez le backend avec la base de données habituelle et ces
-variables d'environnement (PowerShell) :
+Avant le premier lancement avec une base existante, sauvegardez-la puis exécutez
+la migration `backend/src/main/resources/db/manual/2026-12-24-unify-driver-user-accounts.sql`.
+Les comptes chauffeur issus de cette migration sont créés sans mot de passe et
+ne peuvent pas encore se connecter. Pour les nouveaux chauffeurs, le mot de
+passe initial est identique au login généré et son hash est enregistré en base.
+La modification du mot de passe chauffeur n'est pas encore disponible. Si le
+login change lors d'une modification du nom, le mot de passe reste inchangé.
+Les sessions déjà ouvertes devront se reconnecter après le déploiement, car les
+nouveaux jetons contiennent le rôle du compte.
+
+Un mot de passe identique au login est facilement devinable : ne pas utiliser ce
+fonctionnement en production avant de prévoir un mécanisme sûr de définition
+et de changement du mot de passe.
+
+Sur l'ordinateur, démarrez le backend avec la base de données habituelle et
+définissez `JWT_SECRET` avec une clé aléatoire d'au moins 32 octets. Ne la
+commitez pas. Autorisez aussi l'origine du navigateur de développement
+(PowerShell) :
 
 ```powershell
-$env:APP_MOBILE_DRIVER_LOGIN_ENABLED = "true"
+$env:JWT_SECRET = "<clé aléatoire>"
 $env:CORS_ALLOWED_ORIGINS = "http://localhost:5173,http://localhost"
 ```
 

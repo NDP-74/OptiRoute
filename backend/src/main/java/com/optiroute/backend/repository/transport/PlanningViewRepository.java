@@ -9,7 +9,7 @@ import java.util.Optional;
 
 public interface PlanningViewRepository extends JpaRepository<PlanningView, Long> {
     @EntityGraph(attributePaths = "rows")
-    List<PlanningView> findAllByOwnerEmailOrderByNameAscIdAsc(String email);
+    List<PlanningView> findAllByOwnerLoginOrderByNameAscIdAsc(String login);
 
-    Optional<PlanningView> findByIdAndOwnerEmail(Long id, String email);
+    Optional<PlanningView> findByIdAndOwnerLogin(Long id, String login);
 }

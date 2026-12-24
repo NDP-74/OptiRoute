@@ -26,37 +26,37 @@ public class PlanningViewService {
     private final UserRepository users;
     private final DriverRepository drivers;
 
-    public List<PlanningViewResponse> list(String email) {
-        return views.findAllByOwnerEmailOrderByNameAscIdAsc(email).stream().map(this::response).toList();
+    public List<PlanningViewResponse> list(String login) {
+        return views.findAllByOwnerLoginOrderByNameAscIdAsc(login).stream().map(this::response).toList();
     }
 
-    public PlanningViewResponse get(String email, Long id) {
-        return response(requireOwnedView(email, id));
+    public PlanningViewResponse get(String login, Long id) {
+        return response(requireOwnedView(login, id));
     }
 
     @Transactional
-    public PlanningViewResponse create(String email, PlanningViewRequest request) {
+    public PlanningViewResponse create(String login, PlanningViewRequest request) {
         PlanningView view = new PlanningView();
-        view.setOwner(users.findByEmail(email).orElseThrow(() ->
+        view.setOwner(users.findByLogin(login).orElseThrow(() ->
             new ResponseStatusException(HttpStatus.NOT_FOUND, "Compte introuvable.")));
         apply(view, request);
         return response(views.save(view));
     }
 
     @Transactional
-    public PlanningViewResponse update(String email, Long id, PlanningViewRequest request) {
-        PlanningView view = requireOwnedView(email, id);
+    public PlanningViewResponse update(String login, Long id, PlanningViewRequest request) {
+        PlanningView view = requireOwnedView(login, id);
         apply(view, request);
         return response(view);
     }
 
     @Transactional
-    public void delete(String email, Long id) {
-        views.delete(requireOwnedView(email, id));
+    public void delete(String login, Long id) {
+        views.delete(requireOwnedView(login, id));
     }
 
-    private PlanningView requireOwnedView(String email, Long id) {
-        return views.findByIdAndOwnerEmail(id, email).orElseThrow(() ->
+    private PlanningView requireOwnedView(String login, Long id) {
+        return views.findByIdAndOwnerLogin(id, login).orElseThrow(() ->
             new ResponseStatusException(HttpStatus.NOT_FOUND, "Vue du planning introuvable."));
     }
 

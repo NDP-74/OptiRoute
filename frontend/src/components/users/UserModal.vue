@@ -22,14 +22,14 @@ const emit = defineEmits<{
     updated: []
 }>()
 
-const email = ref("")
+const login = ref("")
 const password = ref("")
 const firstName = ref("")
 const lastName = ref("")
 const loading = ref(false)
 
 const resetForm = () => {
-    email.value = ""
+    login.value = ""
     password.value = ""
     firstName.value = ""
     lastName.value = ""
@@ -37,7 +37,7 @@ const resetForm = () => {
 
 const syncForm = () => {
     if (props.user) {
-        email.value = props.user.email
+        login.value = props.user.login
         firstName.value = props.user.firstName
         lastName.value = props.user.lastName
         password.value = ""
@@ -58,7 +58,7 @@ const submitUser = async () => {
 
         if (props.user) {
             await updateUser(props.user.id, {
-                email: email.value,
+                login: login.value,
                 firstName: firstName.value,
                 lastName: lastName.value,
                 password: password.value || undefined,
@@ -72,7 +72,7 @@ const submitUser = async () => {
             emit("close")
         } else {
             const payload: CreateUserRequest = {
-                email: email.value,
+                login: login.value,
                 password: password.value,
                 firstName: firstName.value,
                 lastName: lastName.value,
@@ -123,10 +123,10 @@ watch(
             <div class="space-y-4">
                 <div>
                     <label class="mb-1 block text-sm font-medium text-gray-700">
-                        Email
+                        Identifiant
                     </label>
 
-                    <input v-model="email" type="email" required :disabled="loading"
+                    <input v-model="login" type="text" required maxlength="255" autocomplete="username" :disabled="loading"
                         class="w-full rounded-xl border px-4 py-3 outline-none focus:border-blue-500" />
                 </div>
 
@@ -135,7 +135,7 @@ watch(
                         {{ props.user ? "Nouveau mot de passe" : "Mot de passe" }}
                     </label>
 
-                    <input v-model="password" type="password" :required="!props.user" :disabled="loading"
+                    <input v-model="password" type="password" :required="!props.user" minlength="8" :disabled="loading"
                         :placeholder="props.user ? 'Optionnel' : undefined"
                         class="w-full rounded-xl border px-4 py-3 outline-none focus:border-blue-500" />
                 </div>

@@ -65,7 +65,12 @@ leur récupération et leur stockage nécessiteraient une évolution spécifique
 
 ## Sécurité et accès
 
-- Relier chaque compte mobile à son chauffeur.
+- Utiliser un compte commun aux applications, identifié par un login et un
+  mot de passe ; distinguer les rôles `DRIVER` et `OPERATOR`.
+- Relier chaque compte `DRIVER` à un seul profil métier `driver`.
+- Stocker uniquement le hash du mot de passe côté backend ; ne jamais renvoyer
+  le mot de passe ou son hash au mobile.
+- Délivrer un jeton après vérification du login et du mot de passe.
 - Vérifier côté serveur l'accès aux seuls trajets et documents autorisés.
 - Protéger les jetons et les données locales ; prévoir la gestion de session et
   la déconnexion.

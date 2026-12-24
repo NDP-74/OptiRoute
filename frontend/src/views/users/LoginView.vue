@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import { ref } from 'vue'
-import { login } from '@/api/authApi'
+import { login as loginWithPassword } from '@/api/authApi'
 import { useAuthStore } from '@/stores/authStore'
 import { useRouter } from 'vue-router'
 
-const email = ref('')
+const login = ref('')
 const password = ref('')
 
 const authStore = useAuthStore()
@@ -16,7 +16,13 @@ const handleLogin = async () => {
     try {
         loading.value = true
 
-        const response = await login(email.value, password.value)
+        const response = await loginWithPassword(login.value, password.value)
+        if (response.role !== 'OPERATOR') {
+            password.value = ''
+            alert('Ce compte ne peut pas accéder à l’application web.')
+            return
+        }
+        password.value = ''
         authStore.setToken(response.token, response.firstName, response.lastName)
         router.push('/homepage')
     } catch (e) {
@@ -43,7 +49,8 @@ const handleLogin = async () => {
 
             <div class="space-y-4">
 
-                <input v-model="email" type="email" placeholder="Email"
+                <input v-model="login" type="text" placeholder="Identifiant"
+                    autocomplete="username"
                     class="w-full px-4 py-3 border rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500" />
 
                 <input v-model="password" type="password" placeholder="Mot de passe"

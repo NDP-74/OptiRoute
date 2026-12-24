@@ -1,19 +1,20 @@
 export interface User {
     id: number
-    email: string
+    login: string
+    role: 'DRIVER' | 'OPERATOR'
     firstName: string
     lastName: string
 }
 
 export interface UpdateUserRequest {
-    email: string
+    login: string
     firstName: string
     lastName: string
     password?: string
 }
 
 export interface CreateUserRequest {
-    email: string
+    login: string
     password: string
     firstName: string
     lastName: string

@@ -92,7 +92,7 @@ public class TransportDetailService {
             service.getId(), route.getId(), routeNumber, allServiceRoutes.size(),
             service.getName(), service.getStatus(), route.isEmptyTrip(),
 
-            driver != null ? driver.getId() : null, driver != null ? driver.getFirstName() + " " + driver.getLastName() : null, driver != null ? driver.getLogin() : null,
+            driver != null ? driver.getId() : null, driver != null ? driver.getFirstName() + " " + driver.getLastName() : null, driver != null ? driver.getUser().getLogin() : null,
 
             tractor != null ? tractor.getId() : null, tractor != null ? tractor.getRegistration() : null,
 

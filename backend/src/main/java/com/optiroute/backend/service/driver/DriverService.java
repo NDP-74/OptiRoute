@@ -10,10 +10,13 @@ import com.optiroute.backend.dto.request.driver.DriverRequest;
 import com.optiroute.backend.dto.response.driver.DriverResponse;
 import com.optiroute.backend.dto.response.driver.DriverLightResponse;
 import com.optiroute.backend.entity.driver.Driver;
+import com.optiroute.backend.entity.User;
 import com.optiroute.backend.repository.driver.DriverRepository;
+import com.optiroute.backend.repository.UserRepository;
 import com.optiroute.backend.service.vehicle.SemiTrailerService;
 import com.optiroute.backend.service.vehicle.TractorService;
 
+import com.optiroute.backend.type.UserRole;
 import com.optiroute.backend.utils.DriverUtils;
 
 import java.util.List;
@@ -22,11 +25,16 @@ import java.util.List;
 public class DriverService {
 
     private final DriverRepository driverRepository;
+    private final UserRepository userRepository;
+    private final PasswordEncoder passwordEncoder;
     private final TractorService tractorService;
     private final SemiTrailerService semiTrailerService;
 
-    public DriverService(DriverRepository driverRepository, PasswordEncoder passwordEncoder, TractorService tractorService, SemiTrailerService semiTrailerService) {
+    public DriverService(DriverRepository driverRepository, UserRepository userRepository, PasswordEncoder passwordEncoder,
+            TractorService tractorService, SemiTrailerService semiTrailerService) {
         this.driverRepository = driverRepository;
+        this.userRepository = userRepository;
+        this.passwordEncoder = passwordEncoder;
         this.tractorService = tractorService;
         this.semiTrailerService = semiTrailerService;
     }
@@ -49,7 +57,13 @@ public class DriverService {
     @Transactional
     public DriverResponse createDriver(DriverRequest request) {
         Driver driver = new Driver();
-        driver.setLogin(DriverUtils.generateUniqueLogin(driverRepository,request.firstName(),request.lastName()));
+        User user = new User();
+        user.setLogin(DriverUtils.generateUniqueLogin(userRepository, request.firstName(), request.lastName()));
+        user.setPassword(passwordEncoder.encode(user.getLogin()));
+        user.setRole(UserRole.DRIVER);
+        user.setFirstName(request.firstName());
+        user.setLastName(request.lastName());
+        driver.setUser(userRepository.save(user));
         driver.setFirstName(request.firstName());
         driver.setLastName(request.lastName());
         driver.setAnnualSalary(request.annualSalary());
@@ -64,9 +78,12 @@ public class DriverService {
     @Transactional
     public DriverResponse updateDriver(Long id, DriverRequest request) {
         Driver driver = driverRepository.findById(id).orElseThrow(() -> new EntityNotFoundException("Driver not found with id " + id));
-        if (!DriverUtils.loginMatchesName(driver.getLogin(), request.firstName(), request.lastName())) {
-            driver.setLogin(DriverUtils.generateUniqueLogin(driverRepository, request.firstName(), request.lastName(), id));
+        User user = driver.getUser();
+        if (!DriverUtils.loginMatchesName(user.getLogin(), request.firstName(), request.lastName())) {
+            user.setLogin(DriverUtils.generateUniqueLogin(userRepository, request.firstName(), request.lastName(), user.getId()));
         }
+        user.setFirstName(request.firstName());
+        user.setLastName(request.lastName());
         driver.setFirstName(request.firstName());
         driver.setLastName(request.lastName());
         driver.setAnnualSalary(request.annualSalary());
@@ -93,10 +110,11 @@ public class DriverService {
 
     @Transactional
     public void deleteDriver(Long id) {
-        if (!driverRepository.existsById(id)) {
-            throw new EntityNotFoundException("Driver not found with id " + id);
-        }
-
-        driverRepository.deleteById(id);
+        Driver driver = driverRepository.findById(id)
+                .orElseThrow(() -> new EntityNotFoundException("Driver not found with id " + id));
+        User user = driver.getUser();
+        driverRepository.delete(driver);
+        driverRepository.flush();
+        userRepository.delete(user);
     }
 }

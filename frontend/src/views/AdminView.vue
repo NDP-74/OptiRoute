@@ -53,7 +53,7 @@ const filteredUsers = computed(() => {
     }
 
     return users.value.filter(user =>
-        `${user.firstName} ${user.lastName} ${user.email}`.toLocaleLowerCase().includes(query),
+        `${user.firstName} ${user.lastName} ${user.login}`.toLocaleLowerCase().includes(query),
     )
 })
 
@@ -191,7 +191,7 @@ const closeUserAction = () => {
                 <div class="relative w-full sm:max-w-xs">
                     <Search
                         class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-                    <input v-model="searchQuery" type="search" placeholder="Rechercher un nom ou un email"
+                    <input v-model="searchQuery" type="search" placeholder="Rechercher un nom ou un identifiant"
                         aria-label="Rechercher un utilisateur"
                         class="w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 pl-9 pr-9 text-sm text-slate-700 outline-none transition placeholder:text-slate-400 focus:border-blue-400 focus:bg-white focus:ring-4 focus:ring-blue-50" />
                     <button v-if="searchQuery" type="button" aria-label="Effacer la recherche" @click="searchQuery = ''"
@@ -210,7 +210,7 @@ const closeUserAction = () => {
                                 class="whitespace-nowrap px-4 py-3 text-left text-sm font-semibold text-gray-700">
                                 Utilisateur</th>
                             <th scope="col"
-                                class="whitespace-nowrap px-4 py-3 text-left text-sm font-semibold text-gray-700">Email
+                                class="whitespace-nowrap px-4 py-3 text-left text-sm font-semibold text-gray-700">Identifiant
                             </th>
                             <th scope="col"
                                 class="whitespace-nowrap px-4 py-3 text-right text-sm font-semibold text-gray-700">
@@ -231,7 +231,7 @@ const closeUserAction = () => {
                                     }}</span>
                                 </div>
                             </td>
-                            <td class="whitespace-nowrap px-4 py-3 text-sm text-gray-600">{{ user.email }}</td>
+                            <td class="whitespace-nowrap px-4 py-3 text-sm text-gray-600">{{ user.login }}</td>
                             <td class="whitespace-nowrap px-4 py-3 text-right">
                                 <AppDropdown :open="openDropdownId === user.id" @update:open="value => {
                                     openDropdownId = value ? user.id : null

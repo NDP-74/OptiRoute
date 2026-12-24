@@ -1,7 +1,17 @@
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import { defineStore } from 'pinia'
 
 export const useDriverAccessStore = defineStore('driverAccess', () => {
-  const allowed = ref(false)
-  return { allowed }
+  const token = ref<string | null>(null)
+  const allowed = computed(() => token.value !== null)
+
+  function setToken(value: string) {
+    token.value = value
+  }
+
+  function logout() {
+    token.value = null
+  }
+
+  return { token, allowed, setToken, logout }
 })

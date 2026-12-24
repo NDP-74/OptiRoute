@@ -29,7 +29,7 @@ class PlanningViewServiceTest {
     @Test
     void createsOwnedViewWithSelectedOrder() {
         User user = new User();
-        when(users.findByEmail("owner")).thenReturn(Optional.of(user));
+        when(users.findByLogin("owner")).thenReturn(Optional.of(user));
         when(drivers.findAllById(Set.of(3L, 7L))).thenReturn(List.of(new Driver(), new Driver()));
         when(views.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
         var saved = service.create("owner", new PlanningViewRequest(" Matin ", List.of(
@@ -50,13 +50,13 @@ class PlanningViewServiceTest {
             assertThrows(ResponseStatusException.class, () -> service.get("other", 42L)).getStatusCode());
         assertEquals(HttpStatus.NOT_FOUND,
             assertThrows(ResponseStatusException.class, () -> service.delete("other", 42L)).getStatusCode());
-        verify(views, times(2)).findByIdAndOwnerEmail(42L, "other");
+        verify(views, times(2)).findByIdAndOwnerLogin(42L, "other");
         verify(views, never()).delete(any());
     }
 
     @Test
     void rejectsDuplicateUnusedVehiclesRows() {
-        when(users.findByEmail("owner")).thenReturn(Optional.of(new User()));
+        when(users.findByLogin("owner")).thenReturn(Optional.of(new User()));
         var row = new PlanningViewRequest.Row(RowType.UNUSED_VEHICLES, null);
         assertEquals(HttpStatus.BAD_REQUEST, assertThrows(ResponseStatusException.class,
             () -> service.create("owner", new PlanningViewRequest("Matin", List.of(row, row)))).getStatusCode());

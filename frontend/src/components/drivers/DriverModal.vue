@@ -58,7 +58,7 @@ const submitDriver = async () => {
     try {
         loading.value = true
 
-        const payload: CreateDriverRequest = {
+        const profile: CreateDriverRequest = {
             firstName: form.firstName,
             lastName: form.lastName,
             annualSalary: form.annualSalary,
@@ -73,7 +73,7 @@ const submitDriver = async () => {
         }
 
         if (props.driver) {
-            await updateDriver(props.driver.id, payload)
+            await updateDriver(props.driver.id, profile)
 
             notification.success(
                 "Conducteur modifié",
@@ -81,7 +81,7 @@ const submitDriver = async () => {
             )
             emit("updated")
         } else {
-            const driver = await createDriver(payload)
+            const driver = await createDriver(profile)
 
             notification.success(
                 "Conducteur créé",

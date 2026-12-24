@@ -7,7 +7,7 @@ import static org.mockito.Mockito.*;
 
 import org.junit.jupiter.api.Test;
 
-import com.optiroute.backend.repository.driver.DriverRepository;
+import com.optiroute.backend.repository.UserRepository;
 
 class DriverUtilsTest {
 
@@ -22,7 +22,7 @@ class DriverUtilsTest {
 
     @Test
     void shouldIgnoreTheEditedDriverWhenCheckingLoginUniqueness() {
-        DriverRepository repository = mock(DriverRepository.class);
+        UserRepository repository = mock(UserRepository.class);
         when(repository.existsByLoginAndIdNot("JDURAND", 4L)).thenReturn(false);
 
         assertEquals("JDURAND", DriverUtils.generateUniqueLogin(repository, "Jean", "Durand", 4L));
@@ -31,7 +31,7 @@ class DriverUtilsTest {
 
     @Test
     void shouldAddASuffixWhenAnotherDriverOwnsTheLogin() {
-        DriverRepository repository = mock(DriverRepository.class);
+        UserRepository repository = mock(UserRepository.class);
         when(repository.existsByLogin("JDUPONT")).thenReturn(true);
 
         assertEquals("JDUPONT2", DriverUtils.generateUniqueLogin(repository, "Jean", "Dupont"));
@@ -40,7 +40,7 @@ class DriverUtilsTest {
 
     @Test
     void shouldNotFailWithAFirstNameWithoutLatinCharacters() {
-        DriverRepository repository = mock(DriverRepository.class);
+        UserRepository repository = mock(UserRepository.class);
 
         assertEquals("DUPONT", DriverUtils.generateUniqueLogin(repository, "李", "Dupont"));
     }
