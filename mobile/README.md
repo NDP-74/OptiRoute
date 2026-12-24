@@ -43,6 +43,14 @@ npm run build
 
 ### Mettre à jour l'application Android
 
+La carte du détail nécessite `VITE_HERE_API_KEY` dans l'environnement de build
+mobile (ou dans un fichier `.env.local` du dossier `mobile`). Cette clé est
+embarquée dans l'application : utilisez une clé HERE dédiée aux cartes,
+restreinte selon les possibilités offertes par HERE, et jamais une clé privée
+du backend. La carte et le chargement du SDK nécessitent Internet.
+Si le fond de carte reste blanc, vérifiez également les droits de la clé pour
+le service de cartes HERE et ses restrictions d'origine.
+
 Après chaque modification de l'application mobile, depuis le dossier `mobile` :
 
 ```sh

@@ -2,6 +2,7 @@ package com.optiroute.backend.controller.driver;
 
 import com.optiroute.backend.config.SecurityConfig;
 import com.optiroute.backend.dto.response.driver.DriverRoutesResponse;
+import com.optiroute.backend.dto.response.driver.DriverRouteDetailResponse;
 import com.optiroute.backend.security.JwtAuthenticationFilter;
 import com.optiroute.backend.security.JwtService;
 import com.optiroute.backend.service.driver.DriverRoutesService;
@@ -64,5 +65,25 @@ class DriverRoutesControllerTest {
             .andExpect(status().isOk());
 
         verify(service).getRoutes("driver");
+    }
+
+    @Test
+    void detailRequiresDriverRoleAndUsesAuthenticatedIdentity() throws Exception {
+        mvc.perform(get("/api/mobile/routes/42")).andExpect(status().is4xxClientError());
+        mvc.perform(get("/api/mobile/routes/42").with(user("operator").roles("OPERATOR")))
+            .andExpect(status().isForbidden());
+        verifyNoInteractions(service);
+
+        when(service.getRoute("driver", 42L)).thenReturn(new DriverRouteDetailResponse(
+            "42", "Livraison", "Départ", 45.75, 4.85,
+            "Arrivée", 48.85, 2.35, 5400L, "encoded"));
+        mvc.perform(get("/api/mobile/routes/42?driverId=99").with(user("driver").roles("DRIVER")))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.id").value("42"))
+            .andExpect(jsonPath("$.originAddress").value("Départ"))
+            .andExpect(jsonPath("$.destinationAddress").value("Arrivée"))
+            .andExpect(jsonPath("$.durationSeconds").value(5400))
+            .andExpect(jsonPath("$.polyline").value("encoded"));
+        verify(service).getRoute("driver", 42L);
     }
 }

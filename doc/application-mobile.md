@@ -56,9 +56,9 @@ Les conserver jusqu'à confirmation du serveur.
 
 ## Carte et données existantes
 
-Le frontend utilise déjà HERE Maps. Le backend fournit notamment une polyline,
-des points de départ et d'arrivée et des étapes. Vérifier la compatibilité des
-formats existants dans l'application mobile.
+Le frontend et le mobile utilisent HERE Maps. La page de détail affiche la
+polyline du trajet, les adresses de départ et d'arrivée et la durée. La carte
+nécessite une connexion et une clé HERE configurée dans le projet mobile.
 
 Les manœuvres ne sont pas actuellement demandées dans l'appel HERE existant :
 leur récupération et leur stockage nécessiteraient une évolution spécifique.
@@ -84,8 +84,8 @@ leur récupération et leur stockage nécessiteraient une évolution spécifique
 - L'API mobile renvoie uniquement les trajets affectés au chauffeur connecté,
   pour aujourd'hui et demain dans le fuseau Europe/Paris. Un trajet présent sur
   les deux journées apparaît dans les deux listes.
-- La liste et la connexion nécessitent actuellement le réseau. La page de
-  détail d'un itinéraire reste à développer.
+- La liste et le détail nécessitent actuellement le réseau. Le serveur ne
+  renvoie le détail que si le trajet est affecté au chauffeur connecté.
 
 ## Ordre de réalisation suggéré
 

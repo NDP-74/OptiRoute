@@ -4,6 +4,7 @@ import FeaturePlaceholderView from '../views/FeaturePlaceholderView.vue'
 import HomeView from '../views/HomeView.vue'
 import LoginView from '../views/LoginView.vue'
 import RoutesView from '../views/RoutesView.vue'
+import RouteDetailView from '../views/RouteDetailView.vue'
 
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
@@ -28,8 +29,7 @@ const router = createRouter({
     {
       path: '/itineraires/:id',
       name: 'driver-route-detail',
-      component: FeaturePlaceholderView,
-      props: { title: "Détail de l'itinéraire", backName: 'driver-routes', backLabel: 'Mes itinéraires' },
+      component: RouteDetailView,
       meta: { requiresDriver: true },
     },
     {

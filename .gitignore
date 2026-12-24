@@ -3,3 +3,4 @@ todo.txt
 API_PVT_DOC.json
 backend/src/main/resources/application.properties
 doc/ptv-documentation.json
+mobile/.env

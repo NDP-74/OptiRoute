@@ -92,6 +92,44 @@ class DriverRoutesServiceTest {
         assertEquals(List.of(), result.tomorrow().routes());
     }
 
+    @Test
+    void returnsOnlyTheAssignedRouteDetails() {
+        User user = new User();
+        user.setId(7L);
+        user.setRole(UserRole.DRIVER);
+        Driver driver = new Driver();
+        driver.setId(13L);
+        Route assigned = route(42L, "Livraison", "2026-03-29T12:00:00+02:00", null);
+        assigned.setOriginAddress("Départ");
+        assigned.setOriginLat(45.75);
+        assigned.setOriginLng(4.85);
+        assigned.setDestinationAddress("Arrivée");
+        assigned.setDestinationLat(48.85);
+        assigned.setDestinationLng(2.35);
+        assigned.setDurationSeconds(5400L);
+        assigned.setPolyline("encoded");
+        when(users.findByLogin("chauffeur")).thenReturn(Optional.of(user));
+        when(drivers.findByUserId(7L)).thenReturn(Optional.of(driver));
+        when(routes.findByIdAndDriverId(42L, 13L)).thenReturn(Optional.of(assigned));
+
+        var result = service.getRoute("chauffeur", 42L);
+
+        assertEquals("42", result.id());
+        assertEquals("Livraison", result.title());
+        assertEquals("Départ", result.originAddress());
+        assertEquals(45.75, result.originLat());
+        assertEquals(4.85, result.originLng());
+        assertEquals("Arrivée", result.destinationAddress());
+        assertEquals(48.85, result.destinationLat());
+        assertEquals(2.35, result.destinationLng());
+        assertEquals(5400L, result.durationSeconds());
+        assertEquals("encoded", result.polyline());
+        assertEquals(HttpStatus.NOT_FOUND,
+            assertThrows(ResponseStatusException.class, () -> service.getRoute("chauffeur", 99L)).getStatusCode());
+        verify(routes).findByIdAndDriverId(99L, 13L);
+        verify(routes, never()).findById(anyLong());
+    }
+
     private static Route route(Long id, String title, String start, String end) {
         Service service = new Service();
         service.setName(title);
