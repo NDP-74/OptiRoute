@@ -44,7 +44,7 @@
       <PlanningRow v-for="driver in drivers" :key="driver.id" :driver="driver" :days="days"
         @transport-select="emit('transport-select', $event)" @cost-detail-select="emit('cost-detail-select', $event)" />
 
-      <PlanningTotalRow :total-result="totalResult" :day-count="days.length" />
+      <PlanningTotalRow :total-result="totalResult" :days="days" :daily-results="dailyResults" @retry="emit('retry')" />
     </div>
   </div>
 </template>
@@ -55,15 +55,20 @@ import { computed } from "vue";
 import PlanningRow from "@/components/planning/PlanningRow.vue";
 import PlanningHeader from "@/components/planning/PlanningHeader.vue";
 import PlanningTotalRow from "@/components/planning/PlanningTotalRow.vue";
+import { buildPlanningSummary } from "@/utils/planningSummary";
 
 import type {
   PlanningDay,
   PlanningDriver,
+  PlanningDriverSummary,
+  PlanningUnassignedVehicles,
 } from "@/models/planning/planning";
 
 const props = defineProps<{
   drivers: PlanningDriver[];
   days: PlanningDay[];
+  driverSummaries: PlanningDriverSummary[];
+  unassignedVehicles: PlanningUnassignedVehicles;
   loading: boolean;
   error: string | null;
 }>();
@@ -76,6 +81,11 @@ const emit = defineEmits<{
 
 const totalResult = computed<number>(() => {
   return props.drivers.reduce((total, driver) => total + driver.totalRevenue - driver.totalCost, 0);
+});
+
+const dailyResults = computed(() => {
+  const summary = buildPlanningSummary(props.drivers, props.days, props.driverSummaries, props.unassignedVehicles);
+  return summary?.dayTotals.map(amount => (amount.revenue - amount.cost) / 100) ?? null;
 });
 
 </script>

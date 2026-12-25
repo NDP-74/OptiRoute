@@ -12,6 +12,7 @@ const server = await createServer({
 after(() => server.close());
 
 const { default: SummaryGrid } = await server.ssrLoadModule("/src/components/planning/SummaryGrid.vue");
+const { default: PlanningGrid } = await server.ssrLoadModule("/src/components/planning/PlanningGrid.vue");
 const { formatCurrency } = await server.ssrLoadModule("/src/utils/formatters.ts");
 
 const days = [
@@ -25,9 +26,13 @@ const driver = (id, name, days) => ({
 const props = {
     days, loading: false, error: null,
     drivers: [
-        driver(1, "Alice", { "2026-10-29": [{ totalCost: 100.1, revenue: 300 }] }),
-        driver(2, "Bob", {}),
-        driver(-1, "Véhicules non utilisés", {}),
+        { ...driver(1, "Alice", { "2026-10-29": [{
+            id: 1, routeId: 1, routeCount: 1, name: "Transport",
+            departureStart: "2026-10-29T08:00:00+01:00", arrivalStart: "2026-10-30T09:00:00+01:00",
+            totalCost: 100.1, revenue: 300,
+        }] }), totalCost: 180.6, totalRevenue: 300 },
+        { ...driver(2, "Bob", {}), totalCost: 70 },
+        { ...driver(-1, "Véhicules non utilisés", {}), totalCost: 1.15 },
     ],
     driverSummaries: [
         { id: 1, salaryByDay: { "2026-10-29": 0, "2026-10-30": 80.5 } },
@@ -63,4 +68,25 @@ test("shows an error rather than incomplete totals when daily costs are missing"
     const html = await render({ ...props, driverSummaries: [] });
     assert.ok(html.includes("Le détail journalier des coûts est indisponible."));
     assert.ok(!html.includes("<table"));
+});
+
+test("planning totals match summary daily results and respect visible rows", async () => {
+    const renderPlanning = values => renderToString(createSSRApp({ render: () => h(PlanningGrid, values) }));
+    const html = await renderPlanning(props);
+    const totalRow = html.slice(html.lastIndexOf("border-t-2 border-slate-300"));
+    assertAmounts(totalRow, 48.25, 149.33, -101.08);
+
+    const filtered = await renderPlanning({ ...props, drivers: [props.drivers[0]] });
+    const filteredTotal = filtered.slice(filtered.lastIndexOf("border-t-2 border-slate-300"));
+    assertAmounts(filteredTotal, 119.4, 199.9, -80.5);
+    assert.ok(!filteredTotal.includes(formatCurrency(149.33)));
+});
+
+test("planning reports missing daily costs without hiding the planning", async () => {
+    const html = await renderToString(createSSRApp({
+        render: () => h(PlanningGrid, { ...props, driverSummaries: [] }),
+    }));
+    assert.ok(html.includes("Alice"));
+    assert.ok(html.includes("Résultat indisponible"));
+    assert.ok(html.includes("Réessayer"));
 });

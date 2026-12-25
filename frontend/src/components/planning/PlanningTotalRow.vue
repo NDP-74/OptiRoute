@@ -12,6 +12,16 @@
                 {{ formattedTotalResult }}
             </p>
         </div>
+        <div v-for="(day, index) in days" :key="day.key"
+            class="flex min-h-[56px] items-center justify-center border-r border-slate-300 px-3 py-4">
+            <p v-if="dailyResults && dailyResults[index] !== undefined" class="text-sm font-semibold"
+                :class="dailyResults[index] >= 0 ? 'text-emerald-700' : 'text-red-600'">
+                {{ currencyFormatter.format(dailyResults[index]) }}
+            </p>
+            <button v-else type="button" class="text-sm text-red-600 underline" @click="emit('retry')">
+                Résultat indisponible — Réessayer
+            </button>
+        </div>
     </div>
 </template>
 
@@ -19,13 +29,16 @@
 import { computed } from "vue";
 
 import { createPlanningGridStyle } from "@/utils/planningUtils";
+import type { PlanningDay } from "@/models/planning/planning";
 
 const props = defineProps<{
     totalResult: number;
-    dayCount: number;
+    days: PlanningDay[];
+    dailyResults: number[] | null;
 }>();
 
-const gridStyle = computed(() => createPlanningGridStyle(props.dayCount));
+const emit = defineEmits<{ retry: [] }>();
+const gridStyle = computed(() => createPlanningGridStyle(props.days.length));
 
 const currencyFormatter = new Intl.NumberFormat("fr-FR", {
     style: "currency",

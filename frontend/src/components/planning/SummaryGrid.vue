@@ -3,7 +3,7 @@
         <div v-if="loading" class="flex min-h-[240px] items-center justify-center text-sm text-slate-500">
             Chargement de la synthèse...
         </div>
-        <div v-else-if="error || missingDailyCosts" class="flex min-h-[240px] flex-col items-center justify-center gap-4 text-center">
+        <div v-else-if="error || !summary" class="flex min-h-[240px] flex-col items-center justify-center gap-4 text-center">
             <p class="font-medium text-slate-800">{{ error || "Le détail journalier des coûts est indisponible." }}</p>
             <button type="button" class="rounded-lg border border-slate-300 px-4 py-2 text-sm hover:bg-slate-50"
                 @click="emit('retry')">Réessayer</button>
@@ -49,9 +49,9 @@
 <script setup lang="ts">
 import { computed } from "vue";
 import SummaryAmounts from "@/components/planning/SummaryAmounts.vue";
+import { buildPlanningSummary } from "@/utils/planningSummary";
 import type { PlanningDay, PlanningDriver, PlanningDriverSummary, PlanningUnassignedVehicles } from "@/models/planning/planning";
 
-interface Amounts { cost: number; revenue: number }
 const props = defineProps<{
     drivers: PlanningDriver[];
     days: PlanningDay[];
@@ -62,38 +62,8 @@ const props = defineProps<{
 }>();
 const emit = defineEmits<{ retry: [] }>();
 
-const cents = (amount: number): number => Math.round(amount * 100);
-const add = (a: Amounts, b: Amounts): Amounts => ({ cost: a.cost + b.cost, revenue: a.revenue + b.revenue });
-const zero = (): Amounts => ({ cost: 0, revenue: 0 });
-
-const missingDailyCosts = computed(() => {
-    const summaries = new Map(props.driverSummaries.map(driver => [driver.id, driver]));
-    return props.drivers.some(driver => props.days.some(day => {
-        const amounts = driver.id === -1
-            ? props.unassignedVehicles.depreciationByDay
-            : summaries.get(driver.id)?.salaryByDay;
-        const amount = amounts?.[day.key];
-        return typeof amount !== "number" || !Number.isFinite(amount);
-    }));
-});
-
-const rows = computed(() => {
-    const summaries = new Map(props.driverSummaries.map(driver => [driver.id, driver]));
-    return props.drivers.map(driver => {
-        const amounts = props.days.map(day => {
-            const fixedCost = driver.id === -1
-                ? props.unassignedVehicles.depreciationByDay[day.key]
-                : summaries.get(driver.id)?.salaryByDay[day.key];
-            const transports = driver.days[day.key] ?? [];
-            return transports.reduce((total, transport) => add(total, {
-                cost: cents(transport.totalCost),
-                revenue: cents(transport.revenue),
-            }), { cost: cents(fixedCost ?? 0), revenue: 0 });
-        });
-        return { id: driver.id, name: driver.name, days: amounts, total: amounts.reduce(add, zero()) };
-    });
-});
-const dayTotals = computed(() => props.days.map((_, index) =>
-    rows.value.reduce((total, row) => add(total, row.days[index] ?? zero()), zero())));
-const grandTotal = computed(() => dayTotals.value.reduce(add, zero()));
+const summary = computed(() => buildPlanningSummary(props.drivers, props.days, props.driverSummaries, props.unassignedVehicles));
+const rows = computed(() => summary.value?.rows ?? []);
+const dayTotals = computed(() => summary.value?.dayTotals ?? []);
+const grandTotal = computed(() => summary.value?.grandTotal ?? { cost: 0, revenue: 0 });
 </script>

@@ -39,7 +39,8 @@ des trajets par chauffeur et par jour de départ, et affiche le résultat (CA mo
 L'option `includeDailyCosts` de l'API du planning ajoute les salaires des jours sans trajet et
 l'amortissement des véhicules non utilisés par jour. Pour ces véhicules, les différences entre
 amortissements cumulés arrondis garantissent que les montants journaliers totalisent le coût
-de la période affiché dans le planning.
+de la période affiché dans le planning. La ligne Total du planning affiche le même résultat
+journalier que la synthèse, pour les lignes de la vue sélectionnée.
 
 Les index complémentaires sont dans
 [`2026-11-17-add-planning-query-indexes.sql`](../backend/src/main/resources/db/manual/2026-11-17-add-planning-query-indexes.sql).

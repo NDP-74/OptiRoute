@@ -9,7 +9,8 @@
         <SummaryGrid v-if="summary" :drivers="planningDrivers" :days="days" :driver-summaries="drivers"
             :unassigned-vehicles="unassignedVehicles" :loading="loading || loadingViews" :error="error"
             @retry="loadCurrentPeriod" />
-        <PlanningGrid v-else :drivers="planningDrivers" :days="days" :loading="loading || loadingViews" :error="error"
+        <PlanningGrid v-else :drivers="planningDrivers" :days="days" :driver-summaries="drivers"
+            :unassigned-vehicles="unassignedVehicles" :loading="loading || loadingViews" :error="error"
             @retry="loadCurrentPeriod" @transport-select="openTransport" @cost-detail-select="openCostDetail" />
 
         <CostDetailDrawer :open="selectedCostDetailDriverId !== null" :driver="selectedCostDetailDriver"
@@ -47,7 +48,7 @@ import type { PlanningDay, PlanningDriver, PlanningTransport, } from "@/models/p
 import type { SavedPlanningView } from "@/models/planning/PlanningView";
 import { formatParisDateKey } from "@/utils/formatters";
 
-const props = defineProps<{ summary?: boolean }>();
+defineProps<{ summary?: boolean }>();
 
 const selectedTransport = ref<{ serviceId: number; routeId: number } | null>(null);
 const selectedCostDetailDriverId = ref<number | null>(null);
@@ -380,7 +381,7 @@ async function loadCurrentPeriod(): Promise<void> {
         startDate: formatDateKey(selectedStartDate.value),
         endDate: formatDateKey(endDateExclusive),
         viewId: selectedViewId.value ?? undefined,
-        includeDailyCosts: props.summary || undefined,
+        includeDailyCosts: true,
     });
 }
 
