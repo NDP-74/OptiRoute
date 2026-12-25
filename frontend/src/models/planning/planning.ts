@@ -34,6 +34,7 @@ export interface PlanningRequest {
     startDate: string;
     endDate: string;
     viewId?: number;
+    includeDailyCosts?: boolean;
 }
 
 export interface PlanningDriverSummary {
@@ -44,12 +45,14 @@ export interface PlanningDriverSummary {
     salaryForNonTransportDays: number;
     costType: "FIXED" | "HOURLY" | null;
     driverType: DriverType;
+    salaryByDay: Record<string, number>;
 }
 
 export interface PlanningUnassignedVehicles {
     registrations: string[];
     depreciationCost: number;
     vehicles: PlanningUnassignedVehicle[];
+    depreciationByDay: Record<string, number>;
 }
 
 export interface PlanningUnassignedVehicle {

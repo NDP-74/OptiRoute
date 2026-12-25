@@ -15,6 +15,7 @@ const props = defineProps<{
     endDate: Date;
     views: SavedPlanningView[];
     loadingViews: boolean;
+    showCreateRoute?: boolean;
 }>();
 
 const emit = defineEmits<{
@@ -133,7 +134,7 @@ watch(
                 </div>
             </div>
 
-            <div class="flex flex-wrap items-center gap-2">
+            <div v-if="showCreateRoute !== false" class="flex flex-wrap items-center gap-2">
                 <button type="button"
                     class="rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-blue-700"
                     @click="emit('create-route')">

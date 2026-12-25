@@ -11,7 +11,7 @@ export function usePlanning() {
     const loading = ref(false);
     const transports = ref<PlanningResponse["transports"]>([]);
     const drivers = ref<PlanningResponse["drivers"]>([]);
-    const unassignedVehicles = ref<PlanningResponse["unassignedVehicles"]>({ registrations: [], depreciationCost: 0, vehicles: [] });
+    const unassignedVehicles = ref<PlanningResponse["unassignedVehicles"]>({ registrations: [], depreciationCost: 0, vehicles: [], depreciationByDay: {} });
     const error = ref<string | null>(null);
     let latestRequest = 0;
 

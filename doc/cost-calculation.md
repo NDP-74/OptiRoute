@@ -34,6 +34,13 @@ les trajets voisins nécessaires aux contextes journaliers, événements, véhic
 de coûts sont chargés en groupe plutôt que relus pour chaque trajet. Le calcul individuel reste
 utilisé pour le détail d'un transport.
 
+La page Synthèse réutilise la période et la vue du planning. Elle regroupe les coûts et le CA
+des trajets par chauffeur et par jour de départ, et affiche le résultat (CA moins coûts).
+L'option `includeDailyCosts` de l'API du planning ajoute les salaires des jours sans trajet et
+l'amortissement des véhicules non utilisés par jour. Pour ces véhicules, les différences entre
+amortissements cumulés arrondis garantissent que les montants journaliers totalisent le coût
+de la période affiché dans le planning.
+
 Les index complémentaires sont dans
 [`2026-11-17-add-planning-query-indexes.sql`](../backend/src/main/resources/db/manual/2026-11-17-add-planning-query-indexes.sql).
 Ils doivent être exécutés une fois sur chaque base existante : `spring.jpa.hibernate.ddl-auto`

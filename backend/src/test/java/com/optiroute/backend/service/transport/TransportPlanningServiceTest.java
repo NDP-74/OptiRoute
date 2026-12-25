@@ -1,6 +1,7 @@
 package com.optiroute.backend.service.transport;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
@@ -26,11 +27,80 @@ import com.optiroute.backend.repository.vehicle.SemiTrailerRepository;
 import com.optiroute.backend.repository.vehicle.TractorRepository;
 import com.optiroute.backend.service.cost.DriverCostService;
 import com.optiroute.backend.service.cost.VehicleCostService;
+import com.optiroute.backend.service.cost.WorkingDaysService;
+import com.optiroute.backend.service.cost.CostParameterEngine;
 import com.optiroute.backend.service.dashdoc.DashdocSnapshotService;
 import com.optiroute.backend.service.dashdoc.DashdocTransportMapper.SegmentTiming;
 import com.optiroute.backend.type.RouteTimeMode;
+import com.optiroute.backend.type.driver.DriverCostType;
 
 class TransportPlanningServiceTest {
+
+    @Test
+    void dailyCostsMatchPlanningTotalsAcrossTransportDaysAndWeekend() {
+        RouteRepository routes = mock(RouteRepository.class);
+        DriverRepository drivers = mock(DriverRepository.class);
+        TractorRepository tractors = mock(TractorRepository.class);
+        TransportCostService transportCosts = mock(TransportCostService.class);
+        Route route = route(11L, 100_000L);
+        route.setDriverId(9L);
+        Driver driver = new Driver();
+        driver.setId(9L);
+        driver.setFirstName("Alice");
+        driver.setLastName("Martin");
+        driver.setCostType(DriverCostType.FIXED);
+        driver.setAnnualSalary(new BigDecimal("26100.00"));
+        Tractor unused = new Tractor();
+        unused.setId(2L);
+        unused.setRegistration("UNUSED");
+        unused.setPurchaseCost(new BigDecimal("100.00"));
+        unused.setDepreciationStartDate(LocalDate.parse("2026-01-01"));
+        unused.setDepreciationEndDate(LocalDate.parse("2026-12-31"));
+        when(routes.findByDepartureStartGreaterThanEqualAndDepartureStartLessThan(any(), any())).thenReturn(List.of(route));
+        when(routes.findByDriverIdInAndDepartureStartGreaterThanEqualAndDepartureStartLessThan(eq(List.of(9L)), any(), any()))
+            .thenReturn(List.of(route));
+        when(routes.findByServiceIdIn(List.of(1L))).thenReturn(List.of(route));
+        when(drivers.findAll()).thenReturn(List.of(driver));
+        when(drivers.findAllById(List.of(9L))).thenReturn(List.of(driver));
+        when(tractors.findAll()).thenReturn(List.of(unused));
+        var emptyCategory = new CostCategoryResponse(List.of(), BigDecimal.ZERO);
+        when(transportCosts.calculateAll(List.of(route))).thenReturn(List.of(
+            new TransportCostDetailsResponse(emptyCategory, emptyCategory, emptyCategory, new BigDecimal("50.00"))));
+        var workingDays = new WorkingDaysService();
+        var costParameters = mock(CostParameterEngine.class);
+        var subject = new TransportPlanningService(routes, drivers, transportCosts,
+            new DriverCostService(workingDays, costParameters), tractors, mock(SemiTrailerRepository.class),
+            new VehicleCostService(costParameters, workingDays), mock(DashdocSnapshotService.class), mock(EmptyTripService.class));
+
+        var start = LocalDate.parse("2026-10-29");
+        var end = LocalDate.parse("2026-11-03");
+        var response = subject.getPlanning(start, end, null, true, true);
+        var salaries = response.drivers().getFirst().salaryByDay();
+        assertEquals(5, salaries.size());
+        assertEquals(0, salaries.get(start).compareTo(BigDecimal.ZERO));
+        assertTrue(salaries.get(start.plusDays(1)).signum() > 0);
+        assertEquals(0, salaries.get(start.plusDays(2)).compareTo(BigDecimal.ZERO));
+        assertEquals(0, salaries.get(start.plusDays(3)).compareTo(BigDecimal.ZERO));
+        assertTrue(salaries.get(start.plusDays(4)).signum() > 0);
+        assertEquals(0, salaries.values().stream().reduce(BigDecimal.ZERO, BigDecimal::add)
+            .compareTo(response.drivers().getFirst().salaryForNonTransportDays()));
+        var depreciation = response.unassignedVehicles().depreciationByDay();
+        assertEquals(5, depreciation.size());
+        assertEquals(0, depreciation.get(start.plusDays(2)).compareTo(BigDecimal.ZERO));
+        assertEquals(0, depreciation.get(start.plusDays(3)).compareTo(BigDecimal.ZERO));
+        assertEquals(0, depreciation.values().stream().reduce(BigDecimal.ZERO, BigDecimal::add)
+            .compareTo(response.unassignedVehicles().depreciationCost()));
+        assertEquals(new BigDecimal("1.15"), response.unassignedVehicles().depreciationCost());
+
+        var filtered = subject.getPlanning(start, end, List.of(9L), false, true);
+        assertEquals(salaries, filtered.drivers().getFirst().salaryByDay());
+        assertTrue(filtered.unassignedVehicles().registrations().isEmpty());
+        assertTrue(filtered.unassignedVehicles().depreciationByDay().isEmpty());
+
+        var ordinaryPlanning = subject.getPlanning(start, end);
+        assertTrue(ordinaryPlanning.drivers().getFirst().salaryByDay().isEmpty());
+        assertTrue(ordinaryPlanning.unassignedVehicles().depreciationByDay().isEmpty());
+    }
 
     @Test
     void shouldAllocateServiceRevenueAcrossRouteDistances() {

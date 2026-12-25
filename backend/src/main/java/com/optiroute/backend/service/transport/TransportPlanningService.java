@@ -10,6 +10,7 @@ import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.LinkedHashMap;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -57,6 +58,10 @@ public class TransportPlanningService {
     }
 
     public PlanningResponse getPlanning(LocalDate startDate, LocalDate endDate, List<Long> driverIds, boolean includeUnusedVehicles) {
+        return getPlanning(startDate, endDate, driverIds, includeUnusedVehicles, false);
+    }
+
+    public PlanningResponse getPlanning(LocalDate startDate, LocalDate endDate, List<Long> driverIds, boolean includeUnusedVehicles, boolean includeDailyCosts) {
         if (endDate.isBefore(startDate) || endDate.isEqual(startDate)) {
             throw new IllegalArgumentException("endDate must be after startDate");
         }
@@ -133,14 +138,23 @@ public class TransportPlanningService {
             .map(driver -> new PlanningDriverResponse(driver.getId(), driver.getFirstName() + " " + driver.getLastName(),
                 driver.getTractor() != null ? driver.getTractor().getRegistration() : null, driver.getSemiTrailer() != null ? driver.getSemiTrailer().getRegistration() : null,
                 driverCostService.calculateSalaryForPeriodExcludingDates(driver,startDate,endDate,transportDatesByDriver.getOrDefault(driver.getId(),Set.of())),
-                driver.getCostType(), driver.getDriverType()))
+                driver.getCostType(), driver.getDriverType(),
+                includeDailyCosts ? salaryByDay(driver, startDate, endDate, transportDatesByDriver.getOrDefault(driver.getId(), Set.of())) : Map.of()))
             .toList();
 
         PlanningUnassignedVehiclesResponse unassignedVehicles = includeUnusedVehicles
-            ? buildUnassignedVehicles(availableDrivers, allTractors, allSemiTrailers, startDate, endDate)
-            : new PlanningUnassignedVehiclesResponse(List.of(), MoneyUtils.ZERO, List.of());
+            ? buildUnassignedVehicles(availableDrivers, allTractors, allSemiTrailers, startDate, endDate, includeDailyCosts)
+            : new PlanningUnassignedVehiclesResponse(List.of(), MoneyUtils.ZERO, List.of(), Map.of());
 
         return new PlanningResponse(transports, drivers, unassignedVehicles);
+    }
+
+    private Map<LocalDate, BigDecimal> salaryByDay(Driver driver, LocalDate start, LocalDate end, Set<LocalDate> excludedDates) {
+        Map<LocalDate, BigDecimal> result = new LinkedHashMap<>();
+        for (LocalDate day = start; day.isBefore(end); day = day.plusDays(1)) {
+            result.put(day, driverCostService.calculateSalaryForPeriodExcludingDates(driver, day, day.plusDays(1), excludedDates));
+        }
+        return result;
     }
 
     // Véhicules non affectés à un conducteur, avec leur coût d'amortissement cumulé
@@ -150,7 +164,8 @@ public class TransportPlanningService {
         List<Tractor> allTractors,
         List<SemiTrailer> allSemiTrailers,
         LocalDate startDate,
-        LocalDate endDate
+        LocalDate endDate,
+        boolean includeDailyCosts
     ) {
         Set<Long> assignedTractorIds = allDrivers.stream().map(Driver::getTractor).filter(java.util.Objects::nonNull).map(Tractor::getId).collect(Collectors.toSet());
         Set<Long> assignedSemiTrailerIds = allDrivers.stream().map(Driver::getSemiTrailer).filter(java.util.Objects::nonNull).map(SemiTrailer::getId).collect(Collectors.toSet());
@@ -167,7 +182,27 @@ public class TransportPlanningService {
         List<String> registrations = vehicles.stream().map(PlanningUnassignedVehicleResponse::registration).toList();
         BigDecimal depreciationCost = MoneyUtils.sum(vehicles, PlanningUnassignedVehicleResponse::depreciationCost);
 
-        return new PlanningUnassignedVehiclesResponse(registrations, depreciationCost, vehicles);
+        Map<LocalDate, BigDecimal> depreciationByDay = new LinkedHashMap<>();
+        BigDecimal previous = BigDecimal.ZERO;
+        for (LocalDate day = startDate; includeDailyCosts && day.isBefore(endDate); day = day.plusDays(1)) {
+            LocalDate nextDay = day.plusDays(1);
+            BigDecimal cumulative = BigDecimal.ZERO;
+            if (nextDay.equals(endDate)) {
+                cumulative = depreciationCost;
+            } else {
+                for (Tractor tractor : unassignedTractors) {
+                    cumulative = cumulative.add(vehicleCostService.calculateDepreciationForPeriod(tractor.getPurchaseCost(),
+                        tractor.getDepreciationStartDate(), tractor.getDepreciationEndDate(), startDate, nextDay));
+                }
+                for (SemiTrailer semiTrailer : unassignedSemiTrailers) {
+                    cumulative = cumulative.add(vehicleCostService.calculateDepreciationForPeriod(semiTrailer.getPurchaseCost(),
+                        semiTrailer.getDepreciationStartDate(), semiTrailer.getDepreciationEndDate(), startDate, nextDay));
+                }
+            }
+            depreciationByDay.put(day, cumulative.subtract(previous));
+            previous = cumulative;
+        }
+        return new PlanningUnassignedVehiclesResponse(registrations, depreciationCost, vehicles, depreciationByDay);
     }
 
 }

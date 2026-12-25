@@ -69,12 +69,12 @@ function goToAccount(close: () => void) {
         class="relative z-10 flex h-14 shrink-0 items-center justify-between gap-2 border-b border-slate-200 bg-white px-3 shadow-sm shadow-slate-900/5 sm:px-5">
 
         <nav aria-label="Navigation principale" class="flex min-w-0 items-center gap-0.5 sm:gap-1">
-            <button type="button" aria-label="Planification" :aria-current="isHomepageSection ? 'page' : undefined"
+            <button type="button" aria-label="Exploitation" :aria-current="isHomepageSection ? 'page' : undefined"
                 class="flex items-center gap-2 rounded-lg px-2.5 py-2 text-sm font-medium transition-colors sm:px-3"
                 :class="isHomepageSection ? 'bg-[#1673c9] text-white shadow-sm shadow-blue-900/15' : 'text-slate-600 hover:bg-blue-50 hover:text-[#145ca3]'"
                 @click="goToHomepage">
                 <CalendarDays :size="17" />
-                <span class="hidden sm:inline">Planification</span>
+                <span class="hidden sm:inline">Exploitation</span>
             </button>
 
             <button type="button" aria-label="Gestion" :aria-current="isGestionSection ? 'page' : undefined"
@@ -127,7 +127,7 @@ function goToAccount(close: () => void) {
                             <UserRound class="h-4 w-4" />
                         </span>
                         <span class="hidden max-w-36 truncate text-sm font-medium md:inline">{{ currentUserName
-                            }}</span>
+                        }}</span>
                     </button>
                 </template>
             </AppDropdown>

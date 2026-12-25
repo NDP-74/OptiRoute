@@ -1,12 +1,15 @@
 <template>
     <div class="relative flex h-full min-h-0 flex-col overflow-hidden bg-slate-100">
-        <PlanningToolbar :start-date="selectedStartDate" :end-date="selectedEndDate"
+        <PlanningToolbar :start-date="selectedStartDate" :end-date="selectedEndDate" :show-create-route="!summary"
             v-model:view-id="selectedViewId" :views="savedViews" :loading-views="loadingViews"
             @update:range="handleRangeChange" @today-range="applyTodayRange"
             @create-view="openViewEditor(null)" @edit-view="editSavedView"
             @create-route="openRouteModal" />
 
-        <PlanningGrid :drivers="planningDrivers" :days="days" :loading="loading || loadingViews" :error="error"
+        <SummaryGrid v-if="summary" :drivers="planningDrivers" :days="days" :driver-summaries="drivers"
+            :unassigned-vehicles="unassignedVehicles" :loading="loading || loadingViews" :error="error"
+            @retry="loadCurrentPeriod" />
+        <PlanningGrid v-else :drivers="planningDrivers" :days="days" :loading="loading || loadingViews" :error="error"
             @retry="loadCurrentPeriod" @transport-select="openTransport" @cost-detail-select="openCostDetail" />
 
         <CostDetailDrawer :open="selectedCostDetailDriverId !== null" :driver="selectedCostDetailDriver"
@@ -27,6 +30,7 @@ import { computed, onMounted, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 
 import PlanningGrid from "@/components/planning/PlanningGrid.vue";
+import SummaryGrid from "@/components/planning/SummaryGrid.vue";
 import PlanningToolbar from "@/components/planning/PlanningToolbar.vue";
 import PlanningViewModal from "@/components/planning/PlanningViewModal.vue";
 import PlanningRouteModal from "@/components/planning/PlanningRouteModal.vue";
@@ -43,6 +47,7 @@ import type { PlanningDay, PlanningDriver, PlanningTransport, } from "@/models/p
 import type { SavedPlanningView } from "@/models/planning/PlanningView";
 import { formatParisDateKey } from "@/utils/formatters";
 
+const props = defineProps<{ summary?: boolean }>();
 
 const selectedTransport = ref<{ serviceId: number; routeId: number } | null>(null);
 const selectedCostDetailDriverId = ref<number | null>(null);
@@ -375,6 +380,7 @@ async function loadCurrentPeriod(): Promise<void> {
         startDate: formatDateKey(selectedStartDate.value),
         endDate: formatDateKey(endDateExclusive),
         viewId: selectedViewId.value ?? undefined,
+        includeDailyCosts: props.summary || undefined,
     });
 }
 
@@ -393,7 +399,7 @@ function syncUrlRange(start: Date, end: Date): void {
     }
 
     void router.replace({
-        name: "planning",
+        name: route.name === "planningSummary" ? "planningSummary" : "planning",
         query: {
             startDate: nextStart,
             endDate: nextEnd,
