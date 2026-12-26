@@ -12,10 +12,6 @@ const route = useRoute()
 const router = useRouter()
 const authStore = useAuthStore()
 
-const isGestionSection = computed(() =>
-    route.path.startsWith('/gestion')
-)
-
 const isRoutesSection = computed(() =>
     route.path.startsWith('/routes')
 )
@@ -33,7 +29,19 @@ const isAdminSection = computed(() =>
 )
 
 const isVehiclesSection = computed(() =>
-    route.path.startsWith('/gestion/tractors') || route.path.startsWith('/gestion/semiTrailers')
+    route.path.startsWith('/fleet-management/tractors') || route.path.startsWith('/fleet-management/semiTrailers')
+)
+
+const isToolsSection = computed(() =>
+    route.path.startsWith('/tools')
+)
+
+const isHumanResourcesSection = computed(() =>
+    route.path.startsWith('/rh')
+)
+
+const isFleetManagementSection = computed(() =>
+    route.path.startsWith('/fleet-management')
 )
 
 const vehiclesOpen = ref(isVehiclesSection.value)
@@ -76,20 +84,11 @@ watch(isVehiclesSection, (isActive) => {
 
                 <SidebarLink to="/homepage/planning" label="Planning" :icon="CalendarDays" />
                 <div aria-hidden="true" class="mx-4 my-1 h-0.5 bg-blue-100/10"></div>
-
-                <SidebarLink to="/homepage/planning/settings" label="Paramètre" :icon="Settings" />
-                <div aria-hidden="true" class="mx-4 my-1 h-0.5 bg-blue-100/10"></div>
             </template>
 
 
-            <!-- GESTION SECTION -->
-            <template v-else-if="isGestionSection">
-                <SidebarLink to="/gestion/operationCosts" label="Coûts référentiels" :icon="Coins" />
-                <div aria-hidden="true" class="mx-4 my-1 h-0.5 bg-blue-100/10"></div>
-
-                <SidebarLink to="/gestion/drivers" label="Conducteurs" :icon="Users" />
-                <div aria-hidden="true" class="mx-4 my-1 h-0.5 bg-blue-100/10"></div>
-
+            <!-- FLEET MANAGEMENT SECTION -->
+            <template v-else-if="isFleetManagementSection">
                 <!-- VEHICLES MENU -->
                 <div>
                     <button type="button"
@@ -105,12 +104,28 @@ watch(isVehiclesSection, (isActive) => {
                     </button>
 
                     <div v-show="vehiclesOpen" class="mt-1 space-y-1 border-l border-blue-400/25 pl-3">
-                        <SidebarLink to="/gestion/tractors" label="Tracteurs" :icon="Truck" />
+                        <SidebarLink to="/fleet-management/tractors" label="Tracteurs" :icon="Truck" />
                         <div aria-hidden="true" class="mx-4 my-1 h-0.5 bg-blue-100/10"></div>
-                        <SidebarLink to="/gestion/semiTrailers" label="Semi-remorques" :icon="Container" />
+                        <SidebarLink to="/fleet-management/semiTrailers" label="Semi-remorques" :icon="Container" />
                     </div>
                 </div>
+                <div aria-hidden="true" class="mx-4 my-1 h-0.5 bg-blue-100/10"></div>
+            </template>
 
+            <!-- HUMAN RESOURCES SECTION -->
+            <template v-else-if="isHumanResourcesSection">
+                <SidebarLink to="/rh/drivers" label="Conducteurs" :icon="Users" />
+                <div aria-hidden="true" class="mx-4 my-1 h-0.5 bg-blue-100/10"></div>
+                <SidebarLink to="/rh/absences" label="Gestion des absences" :icon="CalendarDays" />
+                <div aria-hidden="true" class="mx-4 my-1 h-0.5 bg-blue-100/10"></div>
+            </template>
+
+            <!-- TOOLS SECTION -->
+            <template v-else-if="isToolsSection">
+                <SidebarLink to="/tools/operationCosts" label="Coûts référentiels" :icon="Coins" />
+                <div aria-hidden="true" class="mx-4 my-1 h-0.5 bg-blue-100/10"></div>
+                <SidebarLink to="/tools/settings" label="Paramètre" :icon="Settings" />
+                <div aria-hidden="true" class="mx-4 my-1 h-0.5 bg-blue-100/10"></div>
             </template>
 
             <!-- USER SECTION -->
@@ -132,7 +147,6 @@ watch(isVehiclesSection, (isActive) => {
             <template v-else-if="isAdminSection">
                 <SidebarLink to="/admin/homepage" label="Homepage" :icon="House" />
                 <div aria-hidden="true" class="mx-4 my-1 h-0.5 bg-blue-100/10"></div>
-                <SidebarLink to="/admin/absences" label="Gestion des absences" :icon="CalendarDays" />
             </template>
 
         </nav>

@@ -34,17 +34,27 @@ const routes = [
 
     {
         path: '/',
-        redirect: '/homepage/planning'
+        redirect: '/homepage/planning/summary'
     },
 
     {
         path: '/homepage',
-        redirect: '/homepage/planning'
+        redirect: '/homepage/planning/summary'
     },
 
     {
-        path: '/gestion',
-        redirect: '/gestion/operationCosts'
+        path: '/fleet-management',
+        redirect: '/fleet-management/tractors'
+    },
+
+    {
+        path: '/rh',
+        redirect: '/rh/drivers'
+    },
+
+    {
+        path: '/tools',
+        redirect: '/tools/operationCosts'
     },
 
     {
@@ -61,18 +71,35 @@ const routes = [
 
         children: [
             {
-                path: 'gestion',
+                path: 'tools',
                 children: [
                     {
                         path: 'operationCosts',
                         name: 'operationCosts',
                         component: OperationCostsView
-                    },
+                    }
+                ]
+            },
+
+            {
+                path: 'rh',
+                children: [
                     {
                         path: 'drivers',
                         name: 'drivers',
                         component: DriversView
                     },
+                    {
+                        path: 'absences',
+                        name: 'absenceManagement',
+                        component: AbsenceManagementView
+                    }
+                ]
+            },
+
+            {
+                path: 'fleet-management',
+                children: [
                     {
                         path: 'tractors',
                         name: 'tractors',
@@ -93,11 +120,6 @@ const routes = [
                         path: 'homepage',
                         name: 'homepage',
                         component: AdminView
-                    },
-                    {
-                        path: 'absences',
-                        name: 'absenceManagement',
-                        component: AbsenceManagementView
                     }
                 ]
             },
@@ -168,13 +190,21 @@ const routes = [
                         path: 'summary',
                         name: 'planningSummary',
                         component: SummaryView
-                    },
-                    {
-                        path: 'settings',
-                        name: 'planningSettings',
-                        component: PlanningSettingsView
                     }
                 ]
+            }
+        ]
+    },
+
+    {
+        path: '/tools',
+        component: PlanningLayout,
+        meta: { requiresAuth: true },
+        children: [
+            {
+                path: 'settings',
+                name: 'planningSettings',
+                component: PlanningSettingsView
             }
         ]
     }

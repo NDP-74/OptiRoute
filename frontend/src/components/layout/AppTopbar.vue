@@ -4,7 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { computed, ref } from 'vue'
 import { UserRound } from 'lucide-vue-next'
 import AppDropdown from '@/components/ui/AppDropdown.vue'
-import { CalendarDays, Settings2, Route, ShieldCheck } from 'lucide-vue-next'
+import { CalendarDays, Settings2, Route, ShieldCheck, Settings } from 'lucide-vue-next'
 
 // Variables
 
@@ -25,12 +25,20 @@ const isHomepageSection = computed(() =>
     route.path.startsWith('/homepage')
 )
 
-const isGestionSection = computed(() =>
-    route.path.startsWith('/gestion')
+const isToolsSection = computed(() =>
+    route.path.startsWith('/tools')
+)
+
+const isHumanResourcesSection = computed(() =>
+    route.path.startsWith('/rh')
 )
 
 const isAdminSection = computed(() =>
     route.path.startsWith('/admin')
+)
+
+const isFleetManagementSection = computed(() =>
+    route.path.startsWith('/fleet-management')
 )
 
 // Functions
@@ -43,12 +51,20 @@ function goToHomepage() {
     router.push('/homepage')
 }
 
-function goToGestion() {
-    router.push('/gestion')
+function goToTools() {
+    router.push('/tools')
+}
+
+function goToHumanResources() {
+    router.push('/rh')
 }
 
 function goToAdmin() {
     router.push('/admin')
+}
+
+function goToFleetManagement() {
+    router.push('/fleet-management')
 }
 
 function handleLogout() {
@@ -77,12 +93,22 @@ function goToAccount(close: () => void) {
                 <span class="hidden sm:inline">Exploitation</span>
             </button>
 
-            <button type="button" aria-label="Gestion" :aria-current="isGestionSection ? 'page' : undefined"
+            <button type="button" aria-label="Gestion de parc"
+                :aria-current="isFleetManagementSection ? 'page' : undefined"
                 class="flex items-center gap-2 rounded-lg px-2.5 py-2 text-sm font-medium transition-colors sm:px-3"
-                :class="isGestionSection ? 'bg-[#1673c9] text-white shadow-sm shadow-blue-900/15' : 'text-slate-600 hover:bg-blue-50 hover:text-[#145ca3]'"
-                @click="goToGestion">
+                :class="isFleetManagementSection ? 'bg-[#1673c9] text-white shadow-sm shadow-blue-900/15' : 'text-slate-600 hover:bg-blue-50 hover:text-[#145ca3]'"
+                @click="goToFleetManagement">
+                <Route :size="17" />
+                <span class="hidden sm:inline">Gestion de parc</span>
+            </button>
+
+            <button type="button" aria-label="Ressources Humaines"
+                :aria-current="isHumanResourcesSection ? 'page' : undefined"
+                class="flex items-center gap-2 rounded-lg px-2.5 py-2 text-sm font-medium transition-colors sm:px-3"
+                :class="isHumanResourcesSection ? 'bg-[#1673c9] text-white shadow-sm shadow-blue-900/15' : 'text-slate-600 hover:bg-blue-50 hover:text-[#145ca3]'"
+                @click="goToHumanResources">
                 <Settings2 :size="17" />
-                <span class="hidden sm:inline">Gestion</span>
+                <span class="hidden sm:inline">Ressources Humaines</span>
             </button>
 
             <button type="button" aria-label="Itinéraires" :aria-current="isRoutesSection ? 'page' : undefined"
@@ -91,6 +117,14 @@ function goToAccount(close: () => void) {
                 @click="goToRoutes">
                 <Route :size="17" />
                 <span class="hidden sm:inline">Itinéraires</span>
+            </button>
+
+            <button type="button" aria-label="Outils et Gestion" :aria-current="isToolsSection ? 'page' : undefined"
+                class="flex items-center gap-2 rounded-lg px-2.5 py-2 text-sm font-medium transition-colors sm:px-3"
+                :class="isToolsSection ? 'bg-[#1673c9] text-white shadow-sm shadow-blue-900/15' : 'text-slate-600 hover:bg-blue-50 hover:text-[#145ca3]'"
+                @click="goToTools">
+                <Settings :size="17" />
+                <span class="hidden sm:inline">Outils et Gestion</span>
             </button>
 
             <button type="button" aria-label="Administration" :aria-current="isAdminSection ? 'page' : undefined"
