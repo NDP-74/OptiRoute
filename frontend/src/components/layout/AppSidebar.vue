@@ -131,6 +131,8 @@ watch(isVehiclesSection, (isActive) => {
             <!-- ADMIN SECTION -->
             <template v-else-if="isAdminSection">
                 <SidebarLink to="/admin/homepage" label="Homepage" :icon="House" />
+                <div aria-hidden="true" class="mx-4 my-1 h-0.5 bg-blue-100/10"></div>
+                <SidebarLink to="/admin/absences" label="Gestion des absences" :icon="CalendarDays" />
             </template>
 
         </nav>

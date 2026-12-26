@@ -5,6 +5,7 @@ import HomeView from '../views/HomeView.vue'
 import LoginView from '../views/LoginView.vue'
 import RoutesView from '../views/RoutesView.vue'
 import RouteDetailView from '../views/RouteDetailView.vue'
+import AbsenceView from '../views/AbsenceView.vue'
 
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
@@ -35,8 +36,7 @@ const router = createRouter({
     {
       path: '/absence',
       name: 'driver-absence',
-      component: FeaturePlaceholderView,
-      props: { title: "Demande d'absence" },
+      component: AbsenceView,
       meta: { requiresDriver: true },
     },
     {

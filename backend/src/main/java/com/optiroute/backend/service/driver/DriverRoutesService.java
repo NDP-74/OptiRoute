@@ -7,12 +7,11 @@ import com.optiroute.backend.entity.transport.Route;
 import com.optiroute.backend.repository.UserRepository;
 import com.optiroute.backend.repository.driver.DriverRepository;
 import com.optiroute.backend.repository.transport.RouteRepository;
-import com.optiroute.backend.type.UserRole;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
+import org.springframework.http.HttpStatus;
 
 import java.time.Clock;
 import java.time.LocalDate;
@@ -66,12 +65,7 @@ public class DriverRoutesService {
     }
 
     private Driver requireActiveDriver(String login) {
-        var user = users.findByLogin(login)
-            .filter(account -> account.getRole() == UserRole.DRIVER)
-            .orElseThrow(() -> new ResponseStatusException(HttpStatus.FORBIDDEN, "Compte chauffeur introuvable."));
-        return drivers.findByUserId(user.getId())
-            .filter(value -> Boolean.TRUE.equals(value.getIsActive()))
-            .orElseThrow(() -> new ResponseStatusException(HttpStatus.FORBIDDEN, "Compte chauffeur inactif."));
+        return DriverAccess.requireActive(login, users, drivers);
     }
 
     private DriverRoutesResponse.Day day(LocalDate date, List<Route> routes) {

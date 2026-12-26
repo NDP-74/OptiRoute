@@ -2,6 +2,7 @@ import { createRouter, createWebHistory } from 'vue-router'
 
 import OperationCostsView from '@/views/OperationCostsView.vue'
 import AdminView from '@/views/AdminView.vue'
+import AbsenceManagementView from '@/views/AbsenceManagementView.vue'
 import LoginView from '@/views/users/LoginView.vue'
 import AccountView from '@/views/users/AccountView.vue'
 import ChangePasswordView from '@/views/users/ChangePasswordView.vue'
@@ -92,6 +93,11 @@ const routes = [
                         path: 'homepage',
                         name: 'homepage',
                         component: AdminView
+                    },
+                    {
+                        path: 'absences',
+                        name: 'absenceManagement',
+                        component: AbsenceManagementView
                     }
                 ]
             },

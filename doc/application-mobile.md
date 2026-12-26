@@ -87,6 +87,18 @@ leur récupération et leur stockage nécessiteraient une évolution spécifique
 - La liste et le détail nécessitent actuellement le réseau. Le serveur ne
   renvoie le détail que si le trajet est affecté au chauffeur connecté.
 
+## Demandes d'absence
+
+- La page affiche les soldes renseignés par l'administration avec leurs périodes,
+  les demandes du chauffeur et leur statut.
+- Une demande est envoyée en ligne pour un type actif, avec des bornes incluses
+  choisies en matin ou après-midi. La date de début ne peut pas être passée.
+- Les demandes en attente ou validées ne peuvent pas se chevaucher. Un opérateur
+  peut les accepter ou les refuser ; le chauffeur voit la décision et l'éventuel
+  motif après actualisation. L'acceptation débite le compteur choisi par
+  l'opérateur, hors week-ends et jours fériés métropolitains.
+- Si l'envoi n'est pas confirmé, actualiser la liste avant de réessayer.
+
 ## Ordre de réalisation suggéré
 
 1. Tester le lancement du projet mobile sur un téléphone Android.
