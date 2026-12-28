@@ -22,6 +22,8 @@ Formulaire dynamique avec verification des données
 Revoir la persistence / calcul des avertissements (pour les trajets à vide ET en charge) + revoir gestion des trajets à vides (avec leur table)
 Réfléchier au nettoyage des tables sur le moyen / long terme
 
+Vérifier le system actuel pour les congés (3 tables + différent types de congés)
+
 ----- DEBUG -----
 SELECT * FROM route WHERE fuel_cost = 20.68; -> revele 3 trajets (au lieu de 1 car 3 segments) -> double erreur 3 services on été crées -> 163 / 165 / 166
 SELECT * FROM service WHERE ID = 162 OR ID = 165 OR ID = 166;

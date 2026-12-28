@@ -26,30 +26,50 @@
                         {{ row.name }}
                     </th>
                     <td v-for="(amount, index) in row.days" :key="days[index]?.key"
-                        class="border-b border-r border-slate-200 px-4 py-3">
-                        <SummaryAmounts :amount="amount" />
+                        class="border-b border-r border-slate-200">
+                        <button v-if="days[index]" type="button" class="h-full w-full px-4 py-4 text-left hover:bg-blue-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600"
+                            :aria-label="`Détails : ${row.name}, ${days[index].label}`"
+                            @click="selection = { driverId: row.id, dayKey: days[index].key }">
+                            <SummaryAmounts :amount="amount" />
+                        </button>
                     </td>
-                    <td class="border-b border-slate-200 bg-slate-50 px-4 py-3">
-                        <SummaryAmounts :amount="row.total" />
+                    <td class="border-b border-slate-200 bg-slate-50">
+                        <button type="button" class="h-full w-full px-4 py-4 text-left hover:bg-blue-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600"
+                            :aria-label="`Détails : ${row.name}, total période`" @click="selection = { driverId: row.id, dayKey: null }">
+                            <SummaryAmounts :amount="row.total" />
+                        </button>
                     </td>
                 </tr>
             </tbody>
             <tfoot class="bg-slate-100 font-semibold">
                 <tr class="align-top">
                     <th scope="row" class="border-r border-slate-200 px-4 py-4 text-left">Total général</th>
-                    <td v-for="(amount, index) in dayTotals" :key="days[index]?.key"
-                        class="border-r border-slate-200 px-4 py-3"><SummaryAmounts :amount="amount" /></td>
-                    <td class="px-4 py-3"><SummaryAmounts :amount="grandTotal" /></td>
+                    <td v-for="(amount, index) in dayTotals" :key="days[index]?.key" class="border-r border-slate-200">
+                        <button v-if="days[index]" type="button" class="h-full w-full px-4 py-4 text-left hover:bg-blue-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600"
+                            :aria-label="`Détails : total général, ${days[index].label}`"
+                            @click="selection = { driverId: null, dayKey: days[index].key }">
+                            <SummaryAmounts :amount="amount" />
+                        </button>
+                    </td>
+                    <td>
+                        <button type="button" class="h-full w-full px-4 py-4 text-left hover:bg-blue-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600"
+                            aria-label="Détails : total général, total période" @click="selection = { driverId: null, dayKey: null }">
+                            <SummaryAmounts :amount="grandTotal" />
+                        </button>
+                    </td>
                 </tr>
             </tfoot>
         </table>
+        <SummaryDetailDrawer :detail="selectedDetail" @close="selection = null" />
     </div>
 </template>
 
 <script setup lang="ts">
-import { computed } from "vue";
+import { computed, ref, watch } from "vue";
 import SummaryAmounts from "@/components/planning/SummaryAmounts.vue";
-import { buildPlanningSummary } from "@/utils/planningSummary";
+import SummaryDetailDrawer from "@/components/planning/SummaryDetailDrawer.vue";
+import { buildPlanningSummary, buildSummaryDetail } from "@/utils/planningSummary";
+import type { SummarySelection } from "@/utils/planningSummary";
 import type { PlanningDay, PlanningDriver, PlanningDriverSummary, PlanningUnassignedVehicles } from "@/models/planning/planning";
 
 const props = defineProps<{
@@ -66,4 +86,11 @@ const summary = computed(() => buildPlanningSummary(props.drivers, props.days, p
 const rows = computed(() => summary.value?.rows ?? []);
 const dayTotals = computed(() => summary.value?.dayTotals ?? []);
 const grandTotal = computed(() => summary.value?.grandTotal ?? { cost: 0, revenue: 0 });
+const selection = ref<SummarySelection | null>(null);
+const selectedDetail = computed(() => selection.value && !props.loading && !props.error
+    ? buildSummaryDetail(selection.value, props.drivers, props.days, props.driverSummaries, props.unassignedVehicles)
+    : null);
+watch(() => props.loading, loading => { if (loading) selection.value = null; });
+watch(() => props.days.map(day => day.key).join(","), () => { selection.value = null; });
+watch(() => props.drivers.map(driver => driver.id).join(","), () => { selection.value = null; });
 </script>
