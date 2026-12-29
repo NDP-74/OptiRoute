@@ -13,16 +13,16 @@ import { getDrivers } from '@/api/driver/driverApi'
 import type { DriverSummary } from '@/models/driver/Driver'
 import AbsenceMonthGrid from '@/components/absence/AbsenceMonthGrid.vue'
 import AppModal from '@/components/ui/AppModal.vue'
+import { useNotification } from '@/composables/useNotification'
 
+const notification = useNotification()
 const statusLabels: Record<AbsenceStatus, string> = {
     PENDING: 'En attente', APPROVED: 'Validée', REJECTED: 'Refusée', CANCELLED: 'Annulée',
 }
 const requests = ref<AbsenceRequest[]>([])
 const drivers = ref<DriverSummary[]>([])
 const loading = ref(true)
-const loadError = ref('')
-const message = ref('')
-const error = ref('')
+const loadFailed = ref(false)
 const busy = ref(false)
 const statusFilter = ref<AbsenceStatus | 'ALL'>('PENDING')
 const driverFilter = ref<number | 'ALL'>('ALL')
@@ -35,26 +35,25 @@ const visibleRequests = computed(() => requests.value.filter(item =>
 const selected = ref<AbsenceRequest | null>(null)
 const decisionChoice = ref<'APPROVED' | 'REJECTED' | null>(null)
 const decisionReason = ref('')
-const decisionError = ref('')
 const needsRefresh = ref(false)
 
 function showRequest(request: AbsenceRequest) {
     if (busy.value) return
     selected.value = request
     decisionChoice.value = null
-    decisionError.value = ''
 }
 
 async function load() {
     loading.value = true
-    loadError.value = ''
+    loadFailed.value = false
     try {
         const [requestData, driverData] = await Promise.all([getAbsenceRequests(), getDrivers()])
         requests.value = requestData
         drivers.value = driverData
         needsRefresh.value = false
     } catch (e) {
-        loadError.value = getApiErrorMessage(e, 'Impossible de charger les congés.')
+        loadFailed.value = true
+        notification.error('Chargement impossible', getApiErrorMessage(e, 'Impossible de charger les congés.'))
     } finally {
         loading.value = false
     }
@@ -63,19 +62,15 @@ async function load() {
 async function refreshRequests() {
     if (busy.value) return
     busy.value = true
-    error.value = ''
-    decisionError.value = ''
     try {
         const [requestData, driverData] = await Promise.all([getAbsenceRequests(), getDrivers()])
         requests.value = requestData
         drivers.value = driverData
         selected.value = null
         needsRefresh.value = false
-        message.value = 'Demandes actualisées.'
+        notification.success('Congés actualisés', 'Les demandes et le calendrier ont été actualisés.')
     } catch (e) {
-        const text = getApiErrorMessage(e, 'Impossible d’actualiser les demandes.')
-        if (selected.value) decisionError.value = text
-        else error.value = text
+        notification.error('Actualisation impossible', getApiErrorMessage(e, 'Impossible d’actualiser les demandes.'))
     } finally {
         busy.value = false
     }
@@ -85,27 +80,26 @@ function openDecision(item: AbsenceRequest, choice: 'APPROVED' | 'REJECTED') {
     selected.value = item
     decisionChoice.value = choice
     decisionReason.value = ''
-    decisionError.value = ''
 }
 
 async function submitDecision() {
     if (busy.value || needsRefresh.value || !selected.value || !decisionChoice.value) return
     busy.value = true
-    decisionError.value = ''
     try {
         const updated = await decideAbsenceRequest(selected.value.id, decisionChoice.value,
             decisionChoice.value === 'REJECTED' ? decisionReason.value.trim() || null : null)
         requests.value = requests.value.map(item => item.id === updated.id ? updated : item)
         selected.value = null
-        message.value = updated.status === 'APPROVED' ? 'Demande acceptée.' : 'Demande refusée.'
+        notification.success(updated.status === 'APPROVED' ? 'Demande acceptée.' : 'Demande refusée.')
     } catch (e) {
         if (isAxiosError(e) && e.response && e.response.status < 500 && e.response.status !== 409) {
-            decisionError.value = getApiErrorMessage(e, 'Impossible de traiter cette demande.')
+            notification.error('Décision impossible', getApiErrorMessage(e, 'Impossible de traiter cette demande.'))
         } else {
             needsRefresh.value = true
-            decisionError.value = isAxiosError(e) && e.response?.status === 409
+            const text = isAxiosError(e) && e.response?.status === 409
                 ? getApiErrorMessage(e, 'La demande a changé. Actualisez la liste.')
                 : 'La décision n’a pas pu être confirmée. Actualisez la liste avant de réessayer.'
+            notification.warning('Actualisation nécessaire', text)
         }
     } finally {
         busy.value = false
@@ -124,18 +118,13 @@ onMounted(load)
                 <RouterLink to="/tools/settings" class="text-blue-700 underline">les paramètres</RouterLink>.
             </p>
             </div>
-            <button class="primary inline-flex items-center gap-2" type="button" :disabled="loading || busy" @click="loadError ? load() : refreshRequests()">
+            <button class="primary inline-flex items-center gap-2" type="button" :disabled="loading || busy" @click="loadFailed ? load() : refreshRequests()">
                 <RefreshCw :size="16" :class="{ 'animate-spin': busy }" aria-hidden="true" />
                 {{ busy ? 'Actualisation…' : 'Actualiser les congés' }}
             </button>
         </header>
         <p v-if="loading" role="status" class="text-sm text-slate-500">Chargement…</p>
-        <div v-else-if="loadError" role="alert" class="rounded-xl bg-red-50 p-4 text-sm text-red-700">
-            {{ loadError }} <button type="button" class="ml-2 font-semibold underline" @click="load">Réessayer</button>
-        </div>
-        <template v-else>
-            <p v-if="message" role="status" class="rounded-lg bg-green-50 p-3 text-sm text-green-700">{{ message }}</p>
-            <p v-if="error" role="alert" class="rounded-lg bg-red-50 p-3 text-sm text-red-700">{{ error }}</p>
+        <template v-else-if="!loadFailed">
             <AbsenceMonthGrid :requests="requests" :drivers="drivers" @select="showRequest" />
             <section class="space-y-4 border-t border-slate-200 pt-6" aria-labelledby="requests-title">
                 <div>
@@ -156,7 +145,6 @@ onMounted(load)
                         </select>
                     </label>
                 </div>
-                <p v-if="needsRefresh" role="status" class="text-sm text-amber-700">Actualisez les demandes avant une nouvelle décision.</p>
                 <div class="overflow-x-auto rounded-xl border border-slate-200 bg-white">
                     <table class="w-full text-left text-sm">
                         <thead class="bg-slate-50 text-slate-600"><tr><th>Conducteur</th><th>Type</th><th>Dates incluses</th><th>Statut</th><th>Demandée le</th><th>Motif du refus</th><th><span class="sr-only">Actions</span></th></tr></thead>
@@ -189,7 +177,6 @@ onMounted(load)
                 <label v-if="decisionChoice === 'REJECTED'" class="label">Motif du refus (facultatif, visible par le conducteur)
                     <textarea v-model="decisionReason" class="field resize-y" rows="3" maxlength="500" :disabled="busy || needsRefresh" />
                 </label>
-                <p v-if="decisionError" role="alert" class="rounded-lg bg-red-50 p-3 text-sm text-red-700">{{ decisionError }}</p>
                 <div class="flex flex-wrap justify-end gap-2">
                     <button class="secondary" type="button" :disabled="busy" @click="selected = null">Fermer</button>
                     <button v-if="needsRefresh" class="primary inline-flex items-center gap-2" type="button" :disabled="busy" @click="refreshRequests">

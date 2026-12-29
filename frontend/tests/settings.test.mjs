@@ -5,6 +5,7 @@ import { runInNewContext } from 'node:vm'
 import { compileScript, parse } from '@vue/compiler-sfc'
 import ts from 'typescript'
 import * as vue from 'vue'
+import { isAxiosError } from 'axios'
 
 function settingsPage(overrides = {}, fileName = 'SettingsView.vue') {
     const source = readFileSync(new URL(`../src/views/${fileName}`, import.meta.url), 'utf8')
@@ -26,9 +27,17 @@ function settingsPage(overrides = {}, fileName = 'SettingsView.vue') {
         require(id) {
             if (id === 'vue') return { ...vue, onMounted: callback => mounted.push(callback) }
             if (id === '@/api/utils') return { getApiErrorMessage: error => error.message }
+            if (id === '@/composables/useNotification') return {
+                useNotification: () => ({
+                    success: overrides.notifySuccess ?? (() => {}),
+                    error: overrides.notifyError ?? (() => {}),
+                    warning: overrides.notifyWarning ?? (() => {}),
+                }),
+            }
+            if (id === 'axios') return { isAxiosError }
             if (id.startsWith('@/api/')) return api
             if ([
-                'axios', 'vue-router', 'lucide-vue-next', '@/utils/formatters',
+                'vue-router', 'lucide-vue-next', '@/utils/formatters',
                 '@/components/absence/AbsenceMonthGrid.vue',
                 '@/components/ui/AppModal.vue',
             ].includes(id)) return { default: {} }
@@ -151,4 +160,97 @@ test('leave loading failures do not block planning and can be retried', async ()
     await state.loadTypes()
     assert.equal(state.typesLoaded.value, true)
     assert.equal(state.typesError.value, '')
+})
+
+test('refreshing leave requests uses site notifications instead of an inline success message', async () => {
+    const notifications = []
+    const { state } = settingsPage({
+        getAbsenceRequests: async () => [{ id: 1, status: 'PENDING' }],
+        notifySuccess: (...args) => notifications.push(args),
+    }, 'AbsenceManagementView.vue')
+    await state.refreshRequests()
+    assert.equal(state.requests.value[0].id, 1)
+    assert.deepEqual(notifications, [
+        ['Congés actualisés', 'Les demandes et le calendrier ont été actualisés.'],
+    ])
+    assert.equal(state.busy.value, false)
+})
+
+test('failed leave refresh displays the error without a success notification', async () => {
+    const notifications = []
+    const errors = []
+    const { state } = settingsPage({
+        getAbsenceRequests: async () => { throw new Error('Actualisation impossible') },
+        notifySuccess: (...args) => notifications.push(args),
+        notifyError: (...args) => errors.push(args),
+    }, 'AbsenceManagementView.vue')
+    await state.refreshRequests()
+    assert.deepEqual(errors, [['Actualisation impossible', 'Actualisation impossible']])
+    assert.equal(notifications.length, 0)
+    assert.equal(state.busy.value, false)
+})
+
+test('failed initial leave loading notifies and remains retryable', async () => {
+    let attempts = 0
+    const errors = []
+    const { state } = settingsPage({
+        getAbsenceRequests: async () => {
+            if (++attempts === 1) throw new Error('Chargement indisponible')
+            return [{ id: 1 }]
+        },
+        notifyError: (...args) => errors.push(args),
+    }, 'AbsenceManagementView.vue')
+    await state.load()
+    assert.equal(state.loadFailed.value, true)
+    assert.deepEqual(errors, [['Chargement impossible', 'Chargement indisponible']])
+    await state.load()
+    assert.equal(state.loadFailed.value, false)
+    assert.equal(state.requests.value[0].id, 1)
+})
+
+test('leave approval and rejection use success notifications and close the modal', async () => {
+    for (const status of ['APPROVED', 'REJECTED']) {
+        const notifications = []
+        const { state } = settingsPage({
+            decideAbsenceRequest: async () => ({ id: 1, status }),
+            notifySuccess: (...args) => notifications.push(args),
+        }, 'AbsenceManagementView.vue')
+        state.requests.value = [{ id: 1, status: 'PENDING' }]
+        state.openDecision(state.requests.value[0], status)
+        await state.submitDecision()
+        assert.equal(state.requests.value[0].status, status)
+        assert.equal(state.selected.value, null)
+        assert.deepEqual(notifications, [[status === 'APPROVED' ? 'Demande acceptée.' : 'Demande refusée.']])
+    }
+})
+
+test('leave decision failures notify and preserve decision retry safeguards', async () => {
+    for (const status of [400, 409, 500]) {
+        const errors = []
+        const warnings = []
+        let calls = 0
+        const { state } = settingsPage({
+            getAbsenceRequests: async () => [],
+            decideAbsenceRequest: async () => {
+                calls++
+                throw { isAxiosError: true, response: { status }, message: 'Décision indisponible' }
+            },
+            notifyError: (...args) => errors.push(args),
+            notifyWarning: (...args) => warnings.push(args),
+        }, 'AbsenceManagementView.vue')
+        state.openDecision({ id: 1, status: 'PENDING' }, 'APPROVED')
+        await state.submitDecision()
+        assert.equal(state.selected.value.id, 1)
+        assert.equal(state.busy.value, false)
+        assert.equal(state.needsRefresh.value, status !== 400)
+        assert.equal(errors.length, status === 400 ? 1 : 0)
+        assert.equal(warnings.length, status === 400 ? 0 : 1)
+        if (status !== 400) {
+            await state.submitDecision()
+            assert.equal(calls, 1)
+            await state.refreshRequests()
+            assert.equal(state.needsRefresh.value, false)
+            assert.equal(state.selected.value, null)
+        }
+    }
 })
