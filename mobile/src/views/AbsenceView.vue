@@ -7,12 +7,11 @@ import { useDriverAccessStore } from '@/stores/driverAccess'
 type DayPart = 'MORNING' | 'AFTERNOON'
 type Status = 'PENDING' | 'APPROVED' | 'REJECTED' | 'CANCELLED'
 interface AbsenceType { id: string; name: string }
-interface Account { id: string; kind: 'CP' | 'RC'; periodStart: string | null; periodEnd: string | null; balance: number }
 interface AbsenceRequest {
   id: string; typeName: string; startDate: string; startPart: DayPart; endDate: string
   endPart: DayPart; status: Status; createdAt: string; decisionReason: string | null
 }
-interface Overview { today: string; types: AbsenceType[]; accounts: Account[]; requests: AbsenceRequest[] }
+interface Overview { today: string; types: AbsenceType[]; requests: AbsenceRequest[] }
 
 const access = useDriverAccessStore()
 const data = ref<Overview | null>(null)
@@ -113,7 +112,6 @@ function formatDate(value: string) {
     .format(new Date(`${value}T12:00:00`))
 }
 function part(value: DayPart) { return value === 'MORNING' ? 'matin' : 'après-midi' }
-function balance(value: number) { return new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 2 }).format(value) }
 
 onMounted(load)
 </script>
@@ -129,7 +127,7 @@ onMounted(load)
       <header class="heading">
         <p>VOTRE ESPACE</p>
         <h1>Mes absences</h1>
-        <span>Vos soldes et vos demandes, en un coup d’œil.</span>
+        <span>Vos demandes et leur statut, en un coup d’œil.</span>
       </header>
 
       <p v-if="loading" class="state" role="status">Chargement de vos absences…</p>
@@ -137,22 +135,6 @@ onMounted(load)
         <p>{{ loadError }}</p><button class="retry" type="button" @click="load">Réessayer</button>
       </div>
       <template v-else-if="data">
-        <section class="section" aria-labelledby="balance-title">
-          <div class="section-heading"><h2 id="balance-title">Mes soldes</h2><span>En jours</span></div>
-          <p v-if="!data.accounts.length" class="state">Aucun solde renseigné pour le moment.</p>
-          <ul v-else class="balances">
-            <li v-for="account in data.accounts" :key="account.id" class="balance-card">
-              <span class="balance-name">{{ account.kind }}</span>
-              <strong>{{ balance(account.balance) }} <small>j</small></strong>
-              <span v-if="account.periodStart && account.periodEnd" class="balance-period">
-                Du {{ formatDate(account.periodStart) }} au {{ formatDate(account.periodEnd) }}
-              </span>
-              <span v-else class="balance-period">Sans période</span>
-            </li>
-          </ul>
-          <p class="hint">Les soldes sont débités lors de l’acceptation d’une demande.</p>
-        </section>
-
         <section class="section" aria-labelledby="form-title">
           <div class="section-heading"><h2 id="form-title">Faire une demande</h2></div>
           <form class="card form" @submit.prevent="submit">
@@ -228,14 +210,8 @@ onMounted(load)
 .count { color: #8290a4; font-size: 13px; font-weight: 500; }
 .refresh { min-height: 44px; padding: 8px; border: 0; background: transparent; color: #315a9c; font-size: 13px; font-weight: 700; cursor: pointer; }
 .refresh:disabled { opacity: .5; }
-.balances, .request-list { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
-.balances { grid-template-columns: repeat(auto-fit, minmax(min(100%, 155px), 1fr)); }
-.balance-card, .card, .state { border: 1px solid #e8edf5; border-radius: 17px; background: #fff; box-shadow: 0 4px 14px rgb(29 51 84 / 4%); }
-.balance-card { display: grid; gap: 7px; padding: 16px; }
-.balance-name { color: #61728b; font-size: 12px; font-weight: 700; }
-.balance-card strong { color: #2456a4; font-size: 24px; }
-.balance-card small { font-size: 13px; }
-.balance-period { color: #748197; font-size: 12px; line-height: 1.4; }
+.request-list { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.card, .state { border: 1px solid #e8edf5; border-radius: 17px; background: #fff; box-shadow: 0 4px 14px rgb(29 51 84 / 4%); }
 .hint { margin: 10px 0 0; }
 .form { display: grid; gap: 15px; padding: 18px; }
 .form .hint { margin: 0; }

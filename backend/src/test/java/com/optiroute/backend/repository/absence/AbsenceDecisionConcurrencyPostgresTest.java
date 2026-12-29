@@ -38,19 +38,10 @@ class AbsenceDecisionConcurrencyPostgresTest {
     @Autowired private AbsenceAdminService service;
 
     @Test
-    void simultaneousDecisionsForSameRequestDebitOnlyOnce() throws Exception {
-        runRace(true);
-    }
-
-    @Test
-    void simultaneousDecisionsForSameBalanceRequireFreshPreview() throws Exception {
-        runRace(false);
-    }
-
-    private void runRace(boolean sameRequest) throws Exception {
+    void simultaneousDecisionsForSameRequestAreAppliedOnlyOnce() throws Exception {
         String suffix = UUID.randomUUID().toString();
         String operator = "op-" + suffix;
-        Long operatorId = null, userId = null, driverId = null, typeId = null, accountId = null, firstId = null, secondId = null;
+        Long operatorId = null, userId = null, driverId = null, typeId = null, firstId = null;
         try {
             operatorId = id("insert into users (login, role, created_at) values (?, 'OPERATOR', now()) returning id", operator);
             userId = id("insert into users (login, role, created_at) values (?, 'DRIVER', now()) returning id", "driver-" + suffix);
@@ -59,36 +50,27 @@ class AbsenceDecisionConcurrencyPostgresTest {
                 values (?, 'A', 'B', true, 'HOURLY', 'REGIONAL', now(), now()) returning id
                 """, userId);
             typeId = id("""
-                insert into absence_type (name, active, balance_kind, created_at, updated_at)
-                values (?, true, 'CP', now(), now()) returning id
+                insert into absence_type (name, active, paid, created_at, updated_at)
+                values (?, true, true, now(), now()) returning id
                 """, "type-" + suffix);
-            accountId = id("""
-                insert into leave_account (driver_id, kind, period_start, period_end, balance, version, created_at, updated_at)
-                values (?, 'CP', '2027-01-01', '2027-12-31', 5.00, 0, now(), now()) returning id
-                """, driverId);
             firstId = request(driverId, typeId, "2027-01-04");
-            secondId = request(driverId, typeId, "2027-01-05");
-            long first = firstId, second = sameRequest ? firstId : secondId, account = accountId;
+            long first = firstId;
             var ready = new CountDownLatch(2);
             var start = new CountDownLatch(1);
             try (var pool = Executors.newFixedThreadPool(2)) {
-                var one = pool.submit(() -> decide(first, account, operator, ready, start));
-                var two = pool.submit(() -> decide(second, account, operator, ready, start));
+                var one = pool.submit(() -> decide(first, operator, ready, start));
+                var two = pool.submit(() -> decide(first, operator, ready, start));
                 assertTrue(ready.await(10, TimeUnit.SECONDS));
                 start.countDown();
                 boolean firstResult = one.get(20, TimeUnit.SECONDS);
                 boolean secondResult = two.get(20, TimeUnit.SECONDS);
                 assertNotEquals(firstResult, secondResult);
             }
-            assertEquals(0, new java.math.BigDecimal("4.00").compareTo(
-                jdbc.queryForObject("select balance from leave_account where id = ?", java.math.BigDecimal.class, accountId)));
             assertEquals(1, jdbc.queryForObject(
-                "select count(*) from absence_request where id in (?, ?) and status = 'APPROVED' and debited_days = 1",
-                Integer.class, firstId, secondId));
+                "select count(*) from absence_request where id = ? and status = 'APPROVED'",
+                Integer.class, firstId));
         } finally {
             if (firstId != null) jdbc.update("delete from absence_request where id = ?", firstId);
-            if (secondId != null) jdbc.update("delete from absence_request where id = ?", secondId);
-            if (accountId != null) jdbc.update("delete from leave_account where id = ?", accountId);
             if (typeId != null) jdbc.update("delete from absence_type where id = ?", typeId);
             if (driverId != null) jdbc.update("delete from driver where id = ?", driverId);
             if (userId != null) jdbc.update("delete from users where id = ?", userId);
@@ -96,11 +78,11 @@ class AbsenceDecisionConcurrencyPostgresTest {
         }
     }
 
-    private boolean decide(long id, long account, String operator, CountDownLatch ready, CountDownLatch start) throws InterruptedException {
+    private boolean decide(long id, String operator, CountDownLatch ready, CountDownLatch start) throws InterruptedException {
         ready.countDown();
         if (!start.await(10, TimeUnit.SECONDS)) throw new IllegalStateException("Start timed out");
         try {
-            service.decide(id, operator, new DecisionInput(AbsenceDecision.APPROVED, null, account, 0L));
+            service.decide(id, operator, new DecisionInput(AbsenceDecision.APPROVED, null));
             return true;
         } catch (ResponseStatusException exception) {
             assertEquals(409, exception.getStatusCode().value());

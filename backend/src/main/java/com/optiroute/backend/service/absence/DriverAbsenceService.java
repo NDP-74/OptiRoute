@@ -11,7 +11,6 @@ import com.optiroute.backend.entity.driver.Driver;
 import com.optiroute.backend.repository.UserRepository;
 import com.optiroute.backend.repository.absence.AbsenceRequestRepository;
 import com.optiroute.backend.repository.absence.AbsenceTypeRepository;
-import com.optiroute.backend.repository.absence.LeaveAccountRepository;
 import com.optiroute.backend.repository.driver.DriverRepository;
 import com.optiroute.backend.service.driver.DriverAccess;
 import com.optiroute.backend.type.absence.AbsenceStatus;
@@ -28,22 +27,20 @@ public class DriverAbsenceService {
     private final UserRepository users;
     private final DriverRepository drivers;
     private final AbsenceTypeRepository types;
-    private final LeaveAccountRepository accounts;
     private final AbsenceRequestRepository requests;
     private final Clock clock;
 
     @Autowired
     public DriverAbsenceService(UserRepository users, DriverRepository drivers, AbsenceTypeRepository types,
-            LeaveAccountRepository accounts, AbsenceRequestRepository requests) {
-        this(users, drivers, types, accounts, requests, Clock.system(ZONE));
+            AbsenceRequestRepository requests) {
+        this(users, drivers, types, requests, Clock.system(ZONE));
     }
 
     DriverAbsenceService(UserRepository users, DriverRepository drivers, AbsenceTypeRepository types,
-            LeaveAccountRepository accounts, AbsenceRequestRepository requests, Clock clock) {
+            AbsenceRequestRepository requests, Clock clock) {
         this.users = users;
         this.drivers = drivers;
         this.types = types;
-        this.accounts = accounts;
         this.requests = requests;
         this.clock = clock;
     }
@@ -54,9 +51,6 @@ public class DriverAbsenceService {
         return new Overview(today(),
             types.findByActiveTrueOrderByNameAsc().stream()
                 .map(type -> new Type(type.getId().toString(), type.getName())).toList(),
-            accounts.findByDriverIdOrderByPeriodStartDesc(driver.getId()).stream()
-                .map(account -> new Account(account.getId().toString(), account.getKind(),
-                    account.getPeriodStart(), account.getPeriodEnd(), account.getBalance())).toList(),
             requests.findByDriverIdOrderByCreatedAtDescIdDesc(driver.getId()).stream()
                 .map(DriverAbsenceService::toResponse).toList());
     }

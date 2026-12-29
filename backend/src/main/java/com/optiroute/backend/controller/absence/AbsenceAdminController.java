@@ -30,31 +30,12 @@ public class AbsenceAdminController {
         return service.setTypeActive(id, input.active());
     }
 
-    @PatchMapping("/types/{id}/balance-kind")
-    public TypeResponse associateTypeBalance(@PathVariable Long id, @Valid @RequestBody TypeBalanceInput input) {
-        return service.associateTypeBalance(id, input.balanceKind());
-    }
-
     @GetMapping("/requests")
     public List<RequestResponse> getRequests() { return service.getRequests(); }
-
-    @GetMapping("/requests/{id}/preview")
-    public DecisionPreview preview(@PathVariable Long id) { return service.preview(id); }
 
     @PostMapping("/requests/{id}/decision")
     public RequestResponse decide(@PathVariable Long id, Principal principal, @Valid @RequestBody DecisionInput input) {
         return service.decide(id, principal.getName(), input);
     }
 
-    @GetMapping("/accounts")
-    public List<AccountResponse> getAccounts() { return service.getAccounts(); }
-
-    @PostMapping("/accounts")
-    @ResponseStatus(HttpStatus.CREATED)
-    public AccountResponse createAccount(@Valid @RequestBody AccountInput input) { return service.createAccount(input); }
-
-    @PutMapping("/accounts/{id}/balance")
-    public AccountResponse updateBalance(@PathVariable Long id, @Valid @RequestBody BalanceInput input) {
-        return service.updateBalance(id, input);
-    }
 }

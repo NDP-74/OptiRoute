@@ -1,7 +1,6 @@
 package com.optiroute.backend.entity.absence;
 
 import com.optiroute.backend.entity.EntityUtils;
-import com.optiroute.backend.type.absence.BalanceKind;
 import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.Setter;
@@ -21,7 +20,6 @@ public class AbsenceType extends EntityUtils {
     @Column(nullable = false)
     private boolean active = true;
 
-    @Enumerated(EnumType.STRING)
-    @Column(name = "balance_kind", length = 10)
-    private BalanceKind balanceKind;
+    @Column(nullable = false)
+    private boolean paid;
 }

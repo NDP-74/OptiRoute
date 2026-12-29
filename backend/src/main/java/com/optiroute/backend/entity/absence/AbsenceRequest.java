@@ -2,7 +2,6 @@ package com.optiroute.backend.entity.absence;
 
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
-import java.math.BigDecimal;
 
 import com.optiroute.backend.entity.EntityUtils;
 import com.optiroute.backend.entity.User;
@@ -58,10 +57,4 @@ public class AbsenceRequest extends EntityUtils {
     @Column(name = "decision_reason", length = 500)
     private String decisionReason;
 
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "debited_account_id")
-    private LeaveAccount debitedAccount;
-
-    @Column(name = "debited_days", precision = 9, scale = 2)
-    private BigDecimal debitedDays;
 }

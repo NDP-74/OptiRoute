@@ -15,7 +15,7 @@ import java.util.List;
 import java.util.Optional;
 
 public interface AbsenceRequestRepository extends JpaRepository<AbsenceRequest, Long> {
-    @EntityGraph(attributePaths = {"driver", "absenceType", "decidedBy", "debitedAccount"})
+    @EntityGraph(attributePaths = {"driver", "absenceType", "decidedBy"})
     List<AbsenceRequest> findAllByOrderByCreatedAtDescIdDesc();
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)

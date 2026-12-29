@@ -3,19 +3,16 @@ package com.optiroute.backend.repository.absence;
 import static org.junit.jupiter.api.Assertions.*;
 
 import java.time.LocalDate;
-import java.math.BigDecimal;
 import java.util.List;
 import java.util.UUID;
 
 import com.optiroute.backend.entity.User;
 import com.optiroute.backend.entity.absence.AbsenceRequest;
 import com.optiroute.backend.entity.absence.AbsenceType;
-import com.optiroute.backend.entity.absence.LeaveAccount;
 import com.optiroute.backend.entity.driver.Driver;
 import com.optiroute.backend.type.UserRole;
 import com.optiroute.backend.type.absence.AbsenceStatus;
 import com.optiroute.backend.type.absence.DayPart;
-import com.optiroute.backend.type.absence.BalanceKind;
 import com.optiroute.backend.type.absence.AbsenceDecision;
 import com.optiroute.backend.dto.absence.AbsenceDtos.DecisionInput;
 import com.optiroute.backend.service.absence.AbsenceAdminService;
@@ -87,39 +84,29 @@ class AbsenceRequestRepositoryPostgresTest {
     }
 
     @Test
-    void decisionDebitsOnceAndRecordsAccountAndQuantity() {
+    void decisionIsRecordedOnlyOnce() {
         Driver driver = driver();
         AbsenceType type = new AbsenceType();
         type.setName("Test " + UUID.randomUUID());
-        type.setBalanceKind(BalanceKind.CP);
+        type.setPaid(true);
         entities.persist(type);
         User operator = new User();
         operator.setLogin("operator-" + UUID.randomUUID());
         operator.setRole(UserRole.OPERATOR);
         entities.persist(operator);
-        LeaveAccount account = new LeaveAccount();
-        account.setDriver(driver);
-        account.setKind(BalanceKind.CP);
-        account.setPeriodStart(day.minusMonths(1));
-        account.setPeriodEnd(day.plusMonths(11));
-        account.setBalance(new BigDecimal("5.00"));
-        entities.persistAndFlush(account);
         AbsenceRequest request = new AbsenceRequest();
         request.setDriver(driver);
         request.setAbsenceType(type);
         request.setStartDate(day);
         request.setEndDate(day);
         entities.persistAndFlush(request);
-        DecisionInput input = new DecisionInput(AbsenceDecision.APPROVED, null, account.getId(), account.getVersion());
+        DecisionInput input = new DecisionInput(AbsenceDecision.APPROVED, null);
         var decision = service.decide(request.getId(), operator.getLogin(), input);
-        assertEquals(0, BigDecimal.ONE.compareTo(decision.debitedDays()));
+        assertEquals(AbsenceStatus.APPROVED, decision.status());
         entities.clear();
         AbsenceRequest saved = requests.findById(request.getId()).orElseThrow();
         assertEquals(AbsenceStatus.APPROVED, saved.getStatus());
         assertEquals(operator.getId(), saved.getDecidedBy().getId());
-        assertEquals(account.getId(), saved.getDebitedAccount().getId());
-        assertEquals(0, BigDecimal.ONE.compareTo(saved.getDebitedDays()));
-        assertEquals(0, new BigDecimal("4.00").compareTo(saved.getDebitedAccount().getBalance()));
         assertThrows(ResponseStatusException.class, () -> service.decide(request.getId(), operator.getLogin(), input));
     }
 

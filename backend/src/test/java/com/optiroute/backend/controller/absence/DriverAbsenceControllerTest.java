@@ -40,11 +40,12 @@ class DriverAbsenceControllerTest {
         mvc.perform(post("/api/mobile/absences/requests").with(user("operator").roles("OPERATOR"))
             .contentType(MediaType.APPLICATION_JSON).content(payload)).andExpect(status().isForbidden());
         var date = LocalDate.of(2026, 12, 27);
-        when(service.overview("driver")).thenReturn(new Overview(date, List.of(), List.of(), List.of()));
+        when(service.overview("driver")).thenReturn(new Overview(date, List.of(), List.of()));
         when(service.create(eq("driver"), any())).thenReturn(
             new Request("9", "CP", date, DayPart.MORNING, date, DayPart.MORNING, AbsenceStatus.PENDING, null, null));
         mvc.perform(get("/api/mobile/absences?driverId=99").with(user("driver").roles("DRIVER")))
-            .andExpect(status().isOk()).andExpect(jsonPath("$.today").value("2026-12-27"));
+            .andExpect(status().isOk()).andExpect(jsonPath("$.today").value("2026-12-27"))
+            .andExpect(jsonPath("$.accounts").doesNotExist());
         mvc.perform(post("/api/mobile/absences/requests").with(user("driver").roles("DRIVER"))
             .contentType(MediaType.APPLICATION_JSON).content(payload)).andExpect(status().isCreated())
             .andExpect(jsonPath("$.status").value("PENDING"));
