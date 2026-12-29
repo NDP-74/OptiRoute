@@ -13,6 +13,7 @@ Les `CostParameter` sont les frais définis dans les `Données référentielles`
 | `active` | Un paramètre inactif n'est jamais compté |
 | `assignmentType` | Logique d'application : `ALWAYS` (défaut), `ALL_CONDITIONS`, `ANY_CONDITION` ou `MANUAL` |
 | `conditions` | Conditions d'applicabilité, directement rattachées au paramètre |
+| `requiresDriverConfirmation` | Rend le libellé déclarable et à confirmer par le conducteur ; voir [Déclaration des frais](./declaration-frais.md). |
 
 ## Unités
 

@@ -173,6 +173,8 @@ const formatCondition = (condition: CostCondition) => {
             <DetailSection title="Valeur" :icon="WalletCards">
                 <DetailRow label="Statut" :value="costParameter.active ? 'Actif' : 'Désactivé'" />
 
+                <DetailRow label="Confirmation conducteur" :value="costParameter.requiresDriverConfirmation ? 'Oui' : 'Non'" />
+
                 <DetailRow label="Logique d'application" :value="assignmentTypeLabels[costParameter.assignmentType]" />
             </DetailSection>
 

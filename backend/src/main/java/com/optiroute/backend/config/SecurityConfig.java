@@ -48,6 +48,7 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/api/mobile/routes", "/api/mobile/routes/*").hasRole("DRIVER")
                         .requestMatchers(HttpMethod.GET, "/api/mobile/absences").hasRole("DRIVER")
                         .requestMatchers(HttpMethod.POST, "/api/mobile/absences/requests").hasRole("DRIVER")
+                        .requestMatchers("/api/mobile/fees", "/api/mobile/fees/**").hasRole("DRIVER")
                         .requestMatchers("/api/**").hasRole("OPERATOR")
                         .anyRequest().authenticated())
                 .addFilterBefore(

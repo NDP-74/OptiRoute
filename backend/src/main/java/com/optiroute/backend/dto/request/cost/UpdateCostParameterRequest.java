@@ -17,7 +17,8 @@ import java.util.List;
  */
 public record UpdateCostParameterRequest(@NotNull CostParameterCategoryType category, @NotBlank String label,
     @NotNull @PositiveOrZero BigDecimal value, @NotNull CostParameterUnitType unit, Boolean active,
-    CostParameterAssignmentType assignmentType, List<@Valid @NotNull CostConditionRequest> conditions) {
+    CostParameterAssignmentType assignmentType, List<@Valid @NotNull CostConditionRequest> conditions,
+    Boolean requiresDriverConfirmation) {
 
     public boolean isActive() {
         return active == null || active;

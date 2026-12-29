@@ -118,6 +118,8 @@ watch(isVehiclesSection, (isActive) => {
                 <div aria-hidden="true" class="mx-4 my-1 h-0.5 bg-blue-100/10"></div>
                 <SidebarLink to="/rh/absences" label="Gestion des absences" :icon="CalendarDays" />
                 <div aria-hidden="true" class="mx-4 my-1 h-0.5 bg-blue-100/10"></div>
+                <SidebarLink to="/rh/fees" label="Frais conducteurs" :icon="Coins" />
+                <div aria-hidden="true" class="mx-4 my-1 h-0.5 bg-blue-100/10"></div>
             </template>
 
             <!-- TOOLS SECTION -->

@@ -8,5 +8,5 @@ import java.math.BigDecimal;
 import java.util.List;
 
 public record CostParameterResponse(Long id, CostParameterCategoryType category, String label, BigDecimal value, CostParameterUnitType unit, boolean active,
-    CostParameterAssignmentType assignmentType, List<CostConditionResponse> conditions) {
+    CostParameterAssignmentType assignmentType, List<CostConditionResponse> conditions, boolean requiresDriverConfirmation) {
 }

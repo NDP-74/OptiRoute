@@ -26,16 +26,16 @@ Réfléchier au nettoyage des tables sur le moyen / long terme
 npm ci / npm run build / npx cap sync android / npx cap open android
 galaxy A3 -> 2017
 
-Congés:
+Congés -> fais
     Créer le type de congés "Label" + Flag "payé"
     Gestion des demandes -> création par chauffeur / validation par exploitation
     Faire le lien avec le planning -> afficher une case (possibilité de cliquer pour voir détail) -> si flag "payé" alors maintenir a paye des forfaitaire sinon paye à 0
     Avoir une vue synthétique/calendrier mettre en avant les demandes en attente
 
 Déclaration de frais
-    Onglets vérification + Onglets Feuille de fin de mois (recois "confirmation de frais" du mois en cours consulte ou créer des nouveaux) peux parcourir les mois
+    Onglets vérification + Onglets Feuille de fin de mois (recois "confirmation de frais" du mois en cours consulte ou créer des nouveaux) peux parcourir les autres mois
     tables "confirmation de frais" -> état / date de création (avec échéance de 1 mois) / quels couts / quels conducteur
-    confirmation de frais créer manuelement par conducteur ou par estimation des couts référentiel
+    confirmation de frais créer manuelement par conducteur ou par estimation des couts référentiel (lendemain du trajet pas avant)
 
     Partie site:
     Consulter vue par mois par conducteur -> Afficher les couts sur planning

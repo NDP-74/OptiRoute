@@ -38,6 +38,7 @@ const syncForm = () => {
             unit: props.costParameter.unit,
             value: props.costParameter.value,
             active: props.costParameter.active,
+            requiresDriverConfirmation: props.costParameter.requiresDriverConfirmation,
             assignmentType: props.costParameter.assignmentType,
             conditions: props.costParameter.conditions.map(condition => ({ ...condition })),
         } satisfies CostParameterFormData)
@@ -63,6 +64,7 @@ const submitCostParameter = async () => {
             value: form.value,
             unit: form.unit,
             active: form.active,
+            requiresDriverConfirmation: form.requiresDriverConfirmation,
             assignmentType: form.assignmentType,
             conditions: form.conditions,
         }

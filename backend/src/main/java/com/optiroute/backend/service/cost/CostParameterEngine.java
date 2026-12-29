@@ -73,7 +73,7 @@ public class CostParameterEngine {
                     }
                 }
                 if (applicable) {
-                    costs.add(new AppliedCostResponse(parameter.getLabel(), amount));
+                    costs.add(new AppliedCostResponse(parameter.getLabel(), amount, parameter.getId()));
                 }
                 continue;
             }
@@ -83,7 +83,7 @@ public class CostParameterEngine {
             }
 
             BigDecimal amount = calculateAmount(parameter,context);
-            costs.add(new AppliedCostResponse(parameter.getLabel(), amount));
+            costs.add(new AppliedCostResponse(parameter.getLabel(), amount, parameter.getId()));
         }
 
         return costs;
@@ -95,7 +95,7 @@ public class CostParameterEngine {
         if (!parameter.isActive() || parameter.getAssignmentType() != CostParameterAssignmentType.MANUAL) {
             return null;
         }
-        return new AppliedCostResponse(parameter.getLabel(), calculateAmount(parameter,context));
+        return new AppliedCostResponse(parameter.getLabel(), calculateAmount(parameter,context), parameter.getId());
     }
 
     private boolean isApplicable(CostParameter parameter, CostCalculationContext context, Map<Long, List<CostCondition>> conditionsByParameterId) {

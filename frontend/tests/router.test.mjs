@@ -70,3 +70,12 @@ test('new sections require authentication', async () => {
         assert.equal(router.currentRoute.value.path, '/login', path)
     }
 })
+
+test('driver fees page requires authentication', async () => {
+    const authenticated = createTestRouter({ isAuthenticated: true })
+    await authenticated.push('/rh/fees')
+    assert.equal(authenticated.currentRoute.value.name, 'driverFees')
+    const anonymous = createTestRouter({ isAuthenticated: false })
+    await anonymous.push('/rh/fees')
+    assert.equal(anonymous.currentRoute.value.path, '/login')
+})

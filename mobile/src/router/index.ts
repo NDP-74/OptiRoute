@@ -6,6 +6,7 @@ import LoginView from '../views/LoginView.vue'
 import RoutesView from '../views/RoutesView.vue'
 import RouteDetailView from '../views/RouteDetailView.vue'
 import AbsenceView from '../views/AbsenceView.vue'
+import FeesView from '../views/FeesView.vue'
 
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
@@ -44,6 +45,12 @@ const router = createRouter({
       name: 'driver-maintenance',
       component: FeaturePlaceholderView,
       props: { title: 'Entretien du matériel' },
+      meta: { requiresDriver: true },
+    },
+    {
+      path: '/frais',
+      name: 'driver-fees',
+      component: FeesView,
       meta: { requiresDriver: true },
     },
     {

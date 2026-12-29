@@ -2,9 +2,12 @@ package com.optiroute.backend.service.cost;
 
 import com.optiroute.backend.exception.ResourceInUseException;
 import com.optiroute.backend.repository.EventRepository;
+import com.optiroute.backend.repository.fee.DriverFeeRepository;
 import jakarta.persistence.EntityNotFoundException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
 
 import com.optiroute.backend.entity.cost.CostParameter;
 import com.optiroute.backend.repository.cost.CostParameterRepository;
@@ -28,10 +31,12 @@ public class CostParameterService {
     private final CostParameterRepository costParameterRepository;
     private final CostConditionRepository costConditionRepository;
     private final EventRepository eventRepository;
+    private final DriverFeeRepository fees;
 
     public CostParameterService(CostParameterRepository costParameterRepository, CostConditionRepository costConditionRepository,
-        EventRepository eventRepository) {
+        EventRepository eventRepository, DriverFeeRepository fees) {
         this.eventRepository = eventRepository;
+        this.fees = fees;
         this.costParameterRepository = costParameterRepository;
         this.costConditionRepository = costConditionRepository;
     }
@@ -44,6 +49,7 @@ public class CostParameterService {
         parameter.setValue(request.value());
         parameter.setUnit(request.unit());
         parameter.setActive(request.isActive());
+        parameter.setRequiresDriverConfirmation(Boolean.TRUE.equals(request.requiresDriverConfirmation()));
         if (request.assignmentType() != null) {
             parameter.setAssignmentType(request.assignmentType());
         }
@@ -64,6 +70,9 @@ public class CostParameterService {
         parameter.setValue(request.value());
         parameter.setUnit(request.unit());
         parameter.setActive(request.isActive());
+        if (request.requiresDriverConfirmation() != null) {
+            parameter.setRequiresDriverConfirmation(request.requiresDriverConfirmation());
+        }
         if (request.assignmentType() != null) {
             parameter.setAssignmentType(request.assignmentType());
         }
@@ -95,6 +104,10 @@ public class CostParameterService {
         CostParameter parameter = costParameterRepository.findById(id).orElseThrow(() -> new EntityNotFoundException("Cost parameter not found"));
 
         ResourceInUseException.ensureUnused("ce paramètre de coût", eventRepository.countByCostParameterId(id));
+        if (fees.countByCostParameterId(id) > 0) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                "Ce coût est utilisé par des frais conducteurs. Désactivez-le pour conserver l'historique.");
+        }
 
         costConditionRepository.deleteByCostParameterId(parameter.getId());
 
@@ -143,6 +156,6 @@ public class CostParameterService {
             .map(condition -> new CostConditionResponse(condition.getId(), condition.getSource(), condition.getField(), condition.getOperator(), condition.getValue()))
             .toList();
         return new CostParameterResponse(parameter.getId(), parameter.getCategory(), parameter.getLabel(), parameter.getValue(), parameter.getUnit(), parameter.isActive(), parameter.getAssignmentType(),
-            conditions);
+            conditions, parameter.isRequiresDriverConfirmation());
     }
 }

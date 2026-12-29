@@ -201,6 +201,15 @@ const normalizeExistingConditions = () => {
                 </span>
             </button>
 
+            <label class="flex items-start gap-3 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-700">
+                <input v-model="form.requiresDriverConfirmation" type="checkbox" :disabled="disabled"
+                    class="mt-1 h-4 w-4 rounded border-slate-300 text-blue-600" />
+                <span>
+                    <span class="block font-medium">À confirmer par le conducteur</span>
+                    <span class="mt-1 block text-slate-500">Le conducteur verra uniquement le libellé de cette action.</span>
+                </span>
+            </label>
+
             <div>
                 <label class="mb-1.5 block text-sm font-medium text-slate-700">
                     Logique d'application

@@ -37,6 +37,9 @@ public class CostParameter {
     @Column(name = "active", nullable = false)
     private boolean active = true;
 
+    @Column(name = "requires_driver_confirmation", nullable = false)
+    private boolean requiresDriverConfirmation;
+
     @Enumerated(EnumType.STRING)
     @Column(name = "assignment_type", nullable = false, length = 20)
     private CostParameterAssignmentType assignmentType = CostParameterAssignmentType.ALWAYS;

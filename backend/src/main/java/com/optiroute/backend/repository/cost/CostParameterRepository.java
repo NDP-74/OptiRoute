@@ -14,4 +14,6 @@ public interface CostParameterRepository extends JpaRepository<CostParameter, Lo
     List<CostParameter> findByCategory(CostParameterCategoryType category);
 
     List<CostParameter> findByCategoryIn(List<CostParameterCategoryType> categories);
+
+    List<CostParameter> findByActiveTrueAndRequiresDriverConfirmationTrueOrderByLabelAscIdAsc();
 }

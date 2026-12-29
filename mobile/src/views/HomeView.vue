@@ -87,6 +87,24 @@ function logout() {
             </svg>
           </RouterLink>
 
+          <RouterLink :to="{ name: 'driver-fees' }" class="service-card">
+            <span class="service-icon icon-blue">
+              <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+                stroke-linecap="round" stroke-linejoin="round">
+                <rect x="4" y="3" width="16" height="18" rx="3" />
+                <path d="M8 8h8M8 12h8M8 16h4" />
+              </svg>
+            </span>
+            <span class="service-text">
+              <span class="service-title">Mes frais</span>
+              <span class="service-description">Confirmer ou déclarer mes frais</span>
+            </span>
+            <svg class="arrow" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+              stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M9 5l7 7-7 7" />
+            </svg>
+          </RouterLink>
+
           <RouterLink :to="{ name: 'driver-maintenance' }" class="service-card">
             <span class="service-icon icon-amber">
               <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"

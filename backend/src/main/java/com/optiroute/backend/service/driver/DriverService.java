@@ -5,6 +5,8 @@ import jakarta.persistence.EntityNotFoundException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
 
 import com.optiroute.backend.dto.request.driver.DriverRequest;
 import com.optiroute.backend.dto.response.driver.DriverResponse;
@@ -12,6 +14,7 @@ import com.optiroute.backend.dto.response.driver.DriverLightResponse;
 import com.optiroute.backend.entity.driver.Driver;
 import com.optiroute.backend.entity.User;
 import com.optiroute.backend.repository.driver.DriverRepository;
+import com.optiroute.backend.repository.fee.DriverFeeRepository;
 import com.optiroute.backend.repository.UserRepository;
 import com.optiroute.backend.service.vehicle.SemiTrailerService;
 import com.optiroute.backend.service.vehicle.TractorService;
@@ -29,14 +32,16 @@ public class DriverService {
     private final PasswordEncoder passwordEncoder;
     private final TractorService tractorService;
     private final SemiTrailerService semiTrailerService;
+    private final DriverFeeRepository fees;
 
     public DriverService(DriverRepository driverRepository, UserRepository userRepository, PasswordEncoder passwordEncoder,
-            TractorService tractorService, SemiTrailerService semiTrailerService) {
+            TractorService tractorService, SemiTrailerService semiTrailerService, DriverFeeRepository fees) {
         this.driverRepository = driverRepository;
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
         this.tractorService = tractorService;
         this.semiTrailerService = semiTrailerService;
+        this.fees = fees;
     }
 
     public List<DriverLightResponse> getAll() {
@@ -112,6 +117,10 @@ public class DriverService {
     public void deleteDriver(Long id) {
         Driver driver = driverRepository.findById(id)
                 .orElseThrow(() -> new EntityNotFoundException("Driver not found with id " + id));
+        if (fees.countByDriverId(id) > 0) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                "Ce conducteur possède des frais déclarés ou estimés. Son historique doit être conservé.");
+        }
         User user = driver.getUser();
         driverRepository.delete(driver);
         driverRepository.flush();

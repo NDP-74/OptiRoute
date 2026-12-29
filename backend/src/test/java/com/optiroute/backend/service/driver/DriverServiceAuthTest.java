@@ -5,6 +5,7 @@ import com.optiroute.backend.entity.User;
 import com.optiroute.backend.entity.driver.Driver;
 import com.optiroute.backend.repository.UserRepository;
 import com.optiroute.backend.repository.driver.DriverRepository;
+import com.optiroute.backend.repository.fee.DriverFeeRepository;
 import com.optiroute.backend.service.vehicle.SemiTrailerService;
 import com.optiroute.backend.service.vehicle.TractorService;
 import com.optiroute.backend.type.UserRole;
@@ -25,7 +26,8 @@ class DriverServiceAuthTest {
     private final UserRepository users = mock(UserRepository.class);
     private final PasswordEncoder passwordEncoder = mock(PasswordEncoder.class);
     private final DriverService service = new DriverService(
-            drivers, users, passwordEncoder, mock(TractorService.class), mock(SemiTrailerService.class));
+            drivers, users, passwordEncoder, mock(TractorService.class), mock(SemiTrailerService.class),
+            mock(DriverFeeRepository.class));
 
     @Test
     void createsDriverAccountWithEncodedGeneratedLoginAsPassword() {

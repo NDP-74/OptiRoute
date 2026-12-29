@@ -36,6 +36,7 @@ export interface CostParameter {
     value: number
     unit: CostParameterUnit
     active: boolean
+    requiresDriverConfirmation: boolean
     assignmentType: CostParameterAssignmentType
     conditions: CostCondition[]
 }
@@ -46,6 +47,7 @@ export interface CreateCostParameterRequest {
     value: number | null
     unit: CostParameterUnit
     active: boolean
+    requiresDriverConfirmation: boolean
     assignmentType: CostParameterAssignmentType
     conditions: CostConditionRequest[]
 }
@@ -56,6 +58,7 @@ export interface UpdateCostParameterRequest {
     value: number | null
     unit: CostParameterUnit
     active: boolean
+    requiresDriverConfirmation: boolean
     assignmentType: CostParameterAssignmentType
     conditions: CostConditionRequest[]
 }
@@ -66,6 +69,7 @@ export interface CostParameterFormData {
     value: number | null
     unit: CostParameterUnit
     active: boolean
+    requiresDriverConfirmation: boolean
     assignmentType: CostParameterAssignmentType
     conditions: CostConditionRequest[]
 }

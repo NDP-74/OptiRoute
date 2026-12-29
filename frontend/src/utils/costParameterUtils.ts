@@ -7,6 +7,7 @@ export const createEmptyCostParameterForm = (): CostParameterFormData => ({
     value: 0,
     unit: "EUR_PER_TRIP",
     active: true,
+    requiresDriverConfirmation: false,
     assignmentType: "ALWAYS",
     conditions: [],
 })

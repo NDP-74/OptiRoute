@@ -97,6 +97,13 @@ leur récupération et leur stockage nécessiteraient une évolution spécifique
   motif après actualisation. L'acceptation ne débite aucun compteur.
 - Si l'envoi n'est pas confirmé, actualiser la liste avant de réessayer.
 
+## Déclaration des frais
+
+Le conducteur confirme ou décline les actions estimées et peut déclarer une
+action pour une date non future, sans consulter de montant. L'historique est
+accessible par mois. Le fonctionnement et le déploiement sont décrits dans
+[Déclaration des frais](./declaration-frais.md).
+
 ## Ordre de réalisation suggéré
 
 1. Tester le lancement du projet mobile sur un téléphone Android.
