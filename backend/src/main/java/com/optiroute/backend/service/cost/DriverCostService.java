@@ -75,7 +75,7 @@ public class DriverCostService {
         LocalDate date = startDate;
 
         while (date.isBefore(endDateExclusive)) {
-            if (!excludedDates.contains(date) && date.getDayOfWeek().getValue() <= 5) {
+            if (!excludedDates.contains(date) && workingDaysService.isWorkingDay(date)) {
                 int workingDaysInYear = workingDaysService.getWorkingDaysInYear(date.getYear());
                 salary = salary.add(annualSalary.divide(BigDecimal.valueOf(workingDaysInYear),2,java.math.RoundingMode.HALF_UP));
             }

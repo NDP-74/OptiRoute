@@ -4,6 +4,13 @@ Trois axes : **driver**, **véhicule**, **structure**. Chacun combine des valeur
 (entités : conducteur, tracteur, semi-remorque) et des frais optionnels issus des
 `Données référentielles` (`CostParameterEngine`, catégories DRIVER / VEHICLE / STRUCTURE).
 
+Les jours ouvrés utilisés pour les coûts excluent les samedis, dimanches et les 11 jours
+fériés nationaux français, y compris les fêtes mobiles calculées à partir de Pâques.
+Les jours fériés locaux ne sont pas inclus. Le calendrier de chaque année est conservé
+en mémoire et utilisé pour les calculs annuels, mensuels et sur une période.
+Un trajet effectué un jour non ouvré reçoit néanmoins ses coûts habituels ; sans trajet,
+aucun salaire journalier ni amortissement de véhicule non affecté n'est ajouté ce jour-là.
+
 ## DriverCostService
 - Coût conducteur par trajet = coût conducteur journalier × (durée trajet / durée journée totale) + frais conducteur optionnels
 - Coût conducteur journalier = coût conducteur annuel / nb jours ouvrés annuels

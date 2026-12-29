@@ -43,7 +43,7 @@ congés validés qui recouvrent la période affichée, pour les conducteurs de l
 Un congé non rémunéré annule le salaire d'une journée complète et le réduit
 de moitié pour une demi-journée. Deux demi-journées non rémunérées sur la même
 date annulent le salaire de la journée. Un congé rémunéré ne réduit pas le salaire.
-Les règles existantes de salaire sans trajet (dont les week-ends) restent inchangées.
+Sans trajet, aucun salaire journalier n'est compté les week-ends et jours fériés nationaux.
 
 Le backend applique ces réductions au salaire journalier sans trajet et à la
 ligne salaire des trajets, selon leur date de départ en heure de Paris.
