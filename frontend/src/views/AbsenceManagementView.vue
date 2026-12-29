@@ -1,30 +1,29 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { isAxiosError } from 'axios'
+import { RouterLink } from 'vue-router'
 import FullCalendar from '@fullcalendar/vue3'
 import dayGridPlugin from '@fullcalendar/daygrid'
 import frLocale from '@fullcalendar/core/locales/fr'
 import type { CalendarOptions, EventClickArg } from '@fullcalendar/core'
 import { getApiErrorMessage } from '@/api/utils'
 import {
-    createAbsenceType, decideAbsenceRequest, getAbsenceRequests, getAbsenceTypes, setAbsenceTypeActive,
-    type AbsenceRequest, type AbsenceStatus, type AbsenceType,
+    decideAbsenceRequest, getAbsenceRequests,
+    type AbsenceRequest, type AbsenceStatus,
 } from '@/api/absenceApi'
 import { formatDate, formatDateTime } from '@/utils/formatters'
 import { absenceCalendarEvents } from '@/utils/absenceCalendar'
 import AppModal from '@/components/ui/AppModal.vue'
 
-type Tab = 'requests' | 'calendar' | 'types'
+type Tab = 'requests' | 'calendar'
 const tab = ref<Tab>('requests')
 const tabs: { id: Tab, label: string }[] = [
     { id: 'requests', label: 'Demandes' },
     { id: 'calendar', label: 'Calendrier' },
-    { id: 'types', label: 'Types de congés' },
 ]
 const statusLabels: Record<AbsenceStatus, string> = {
     PENDING: 'En attente', APPROVED: 'Validée', REJECTED: 'Refusée', CANCELLED: 'Annulée',
 }
-const types = ref<AbsenceType[]>([])
 const requests = ref<AbsenceRequest[]>([])
 const loading = ref(true)
 const loadError = ref('')
@@ -39,8 +38,6 @@ const requestDrivers = computed(() => [...new Map(requests.value.map(item => [
 const visibleRequests = computed(() => requests.value.filter(item =>
     (statusFilter.value === 'ALL' || item.status === statusFilter.value)
     && (driverFilter.value === 'ALL' || item.driverId === driverFilter.value)))
-const typeName = ref('')
-const typePaid = ref(false)
 const selected = ref<AbsenceRequest | null>(null)
 const decisionChoice = ref<'APPROVED' | 'REJECTED' | null>(null)
 const decisionReason = ref('')
@@ -67,9 +64,7 @@ async function load() {
     loading.value = true
     loadError.value = ''
     try {
-        const [typeData, requestData] = await Promise.all([getAbsenceTypes(), getAbsenceRequests()])
-        types.value = typeData
-        requests.value = requestData
+        requests.value = await getAbsenceRequests()
         needsRefresh.value = false
     } catch (e) {
         loadError.value = getApiErrorMessage(e, 'Impossible de charger les congés.')
@@ -128,40 +123,6 @@ async function submitDecision() {
     }
 }
 
-async function addType() {
-    if (busy.value || !typeName.value.trim()) return
-    busy.value = true
-    error.value = ''
-    message.value = ''
-    try {
-        const created = await createAbsenceType(typeName.value.trim(), typePaid.value)
-        types.value = [...types.value, created].sort((a, b) => a.name.localeCompare(b.name, 'fr'))
-        typeName.value = ''
-        typePaid.value = false
-        message.value = 'Type de congés créé.'
-    } catch (e) {
-        error.value = getApiErrorMessage(e, 'Impossible de créer ce type.')
-    } finally {
-        busy.value = false
-    }
-}
-
-async function toggleType(type: AbsenceType) {
-    if (busy.value) return
-    busy.value = true
-    error.value = ''
-    message.value = ''
-    try {
-        const updated = await setAbsenceTypeActive(type.id, !type.active)
-        types.value = types.value.map(item => item.id === updated.id ? updated : item)
-        message.value = updated.active ? 'Type réactivé.' : 'Type désactivé.'
-    } catch (e) {
-        error.value = getApiErrorMessage(e, 'Impossible de modifier ce type.')
-    } finally {
-        busy.value = false
-    }
-}
-
 onMounted(load)
 </script>
 
@@ -169,7 +130,9 @@ onMounted(load)
     <div class="w-full max-w-6xl space-y-6">
         <header>
             <h1 class="text-2xl font-semibold tracking-tight text-slate-900">Gestion des congés</h1>
-            <p class="mt-1 text-sm text-slate-500">Gérez les types et les demandes des conducteurs.</p>
+            <p class="mt-1 text-sm text-slate-500">Gérez les demandes des conducteurs. Les types de congés sont configurés dans
+                <RouterLink to="/tools/settings" class="text-blue-700 underline">les paramètres</RouterLink>.
+            </p>
         </header>
         <p v-if="loading" role="status" class="text-sm text-slate-500">Chargement…</p>
         <div v-else-if="loadError" role="alert" class="rounded-xl bg-red-50 p-4 text-sm text-red-700">
@@ -225,31 +188,11 @@ onMounted(load)
                     <p v-if="!visibleRequests.length" class="p-5 text-sm text-slate-500">Aucune demande à afficher.</p>
                 </div>
             </section>
-            <section v-else-if="tab === 'calendar'" class="space-y-4">
+            <section v-else class="space-y-4">
                 <p class="text-sm text-slate-600">En attente : orange · Validée : vert. Cliquez sur un congé pour voir son détail.</p>
                 <button class="secondary" type="button" :disabled="busy" @click="refreshRequests">Actualiser les demandes</button>
                 <div class="overflow-x-auto rounded-xl border border-slate-200 bg-white p-4">
                     <FullCalendar :options="calendarOptions" />
-                </div>
-            </section>
-            <section v-else class="space-y-4">
-                <div class="rounded-xl border border-slate-200 bg-white p-5">
-                    <h2 class="font-semibold text-slate-900">Créer un type de congés</h2>
-                    <form class="mt-4 flex flex-wrap items-end gap-3" @submit.prevent="addType">
-                        <label class="label">Libellé<input v-model="typeName" class="field" type="text" maxlength="100" required /></label>
-                        <label class="flex items-center gap-2 text-sm text-slate-700"><input v-model="typePaid" type="checkbox" /> Congés rémunéré</label>
-                        <button class="primary" type="submit" :disabled="busy || !typeName.trim()">Créer</button>
-                    </form>
-                </div>
-                <div class="overflow-x-auto rounded-xl border border-slate-200 bg-white">
-                    <table class="w-full text-left text-sm">
-                        <thead class="bg-slate-50 text-slate-600"><tr><th>Libellé</th><th>Congés rémunéré</th><th>Statut</th><th><span class="sr-only">Action</span></th></tr></thead>
-                        <tbody><tr v-for="type in types" :key="type.id" class="border-t border-slate-100">
-                            <td>{{ type.name }}</td><td>{{ type.paid ? 'Oui' : 'Non' }}</td><td>{{ type.active ? 'Actif' : 'Inactif' }}</td>
-                            <td><button class="secondary" type="button" :disabled="busy" @click="toggleType(type)">{{ type.active ? 'Désactiver' : 'Réactiver' }}</button></td>
-                        </tr></tbody>
-                    </table>
-                    <p v-if="!types.length" class="p-5 text-sm text-slate-500">Aucun type de congés créé.</p>
                 </div>
             </section>
         </template>

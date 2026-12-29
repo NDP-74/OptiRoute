@@ -1,6 +1,8 @@
 # Gestion des congés
 
-L'administration crée les types avec un libellé et l'indicateur « Congés rémunéré ».
+Dans Outils > Paramètres, section Congés, l'administration crée les types avec un
+libellé et l'indicateur « Congés rémunéré ». La page Paramètres regroupe les sections
+Planning et Congés et prévoit un emplacement pour de futures sections.
 Un type peut être désactivé pour ne plus être proposé aux chauffeurs, sans modifier
 les demandes existantes. Il n'y a plus de soldes ni de compteurs.
 

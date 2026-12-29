@@ -124,7 +124,7 @@ watch(isVehiclesSection, (isActive) => {
             <template v-else-if="isToolsSection">
                 <SidebarLink to="/tools/operationCosts" label="Coûts référentiels" :icon="Coins" />
                 <div aria-hidden="true" class="mx-4 my-1 h-0.5 bg-blue-100/10"></div>
-                <SidebarLink to="/tools/settings" label="Paramètre" :icon="Settings" />
+                <SidebarLink to="/tools/settings" label="Paramètres" :icon="Settings" />
                 <div aria-hidden="true" class="mx-4 my-1 h-0.5 bg-blue-100/10"></div>
             </template>
 

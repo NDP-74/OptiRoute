@@ -4,6 +4,7 @@ import { computed, onMounted, reactive, ref } from 'vue'
 import { requestEmptyTripReconciliation } from '@/api/dashdocWebhookEventApi'
 import { getPlanningSettings, updatePlanningSettings } from '@/api/planningSettingsApi'
 import { getApiErrorMessage } from '@/api/utils'
+import { createAbsenceType, getAbsenceTypes, setAbsenceTypeActive, type AbsenceType } from '@/api/absenceApi'
 
 const settings = reactive({
     dayStartTime: '05:00',
@@ -21,6 +22,62 @@ const saving = ref(false)
 const reconciling = ref(false)
 const error = ref('')
 const success = ref('')
+const types = ref<AbsenceType[]>([])
+const typesLoading = ref(true)
+const typesLoaded = ref(false)
+const typesBusy = ref(false)
+const typesError = ref('')
+const typesSuccess = ref('')
+const typeName = ref('')
+const typePaid = ref(false)
+
+async function loadTypes() {
+    typesLoading.value = true
+    typesError.value = ''
+    try {
+        types.value = await getAbsenceTypes()
+        typesLoaded.value = true
+    } catch (reason) {
+        typesLoaded.value = false
+        typesError.value = getApiErrorMessage(reason, 'Impossible de charger les types de congés.')
+    } finally {
+        typesLoading.value = false
+    }
+}
+
+async function addType() {
+    if (typesBusy.value || !typesLoaded.value || !typeName.value.trim()) return
+    typesBusy.value = true
+    typesError.value = ''
+    typesSuccess.value = ''
+    try {
+        const created = await createAbsenceType(typeName.value.trim(), typePaid.value)
+        types.value = [...types.value, created].sort((a, b) => a.name.localeCompare(b.name, 'fr'))
+        typeName.value = ''
+        typePaid.value = false
+        typesSuccess.value = 'Type de congés créé.'
+    } catch (reason) {
+        typesError.value = getApiErrorMessage(reason, 'Impossible de créer ce type.')
+    } finally {
+        typesBusy.value = false
+    }
+}
+
+async function toggleType(type: AbsenceType) {
+    if (typesBusy.value) return
+    typesBusy.value = true
+    typesError.value = ''
+    typesSuccess.value = ''
+    try {
+        const updated = await setAbsenceTypeActive(type.id, !type.active)
+        types.value = types.value.map(item => item.id === updated.id ? updated : item)
+        typesSuccess.value = updated.active ? 'Type réactivé.' : 'Type désactivé.'
+    } catch (reason) {
+        typesError.value = getApiErrorMessage(reason, 'Impossible de modifier ce type.')
+    } finally {
+        typesBusy.value = false
+    }
+}
 
 async function loadSettings() {
     loading.value = true
@@ -65,18 +122,21 @@ async function reconcileEmptyTrips() {
 }
 
 onMounted(loadSettings)
+onMounted(loadTypes)
 </script>
 
 <template>
     <div class="h-full overflow-y-auto p-6">
         <section class="w-full max-w-3xl space-y-6">
             <header>
-                <h1 class="text-2xl font-semibold tracking-tight text-slate-900">Paramètres de planification</h1>
+                <h1 class="text-2xl font-semibold tracking-tight text-slate-900">Paramètres</h1>
                 <p class="mt-2 text-sm text-slate-600">
                     Ces paramètres s’appliquent à l’ensemble de l’application.
                 </p>
             </header>
 
+            <section aria-labelledby="planning-title" class="space-y-4">
+                <h2 id="planning-title" class="text-xl font-semibold text-slate-900">Planning</h2>
             <form class="space-y-6 rounded-xl border border-slate-200 bg-white p-6 shadow-sm" @submit.prevent="saveSettings">
                 <p v-if="error" role="alert" class="rounded-md bg-red-50 p-3 text-sm text-red-700">{{ error }}</p>
                 <p v-if="success" role="status" class="rounded-md bg-green-50 p-3 text-sm text-green-700">{{ success }}</p>
@@ -147,6 +207,52 @@ onMounted(loadSettings)
                     </button>
                 </div>
             </form>
+            </section>
+
+            <section id="conges" aria-labelledby="conges-title" class="space-y-4">
+                <h2 id="conges-title" class="text-xl font-semibold text-slate-900">Congés</h2>
+                <p v-if="typesLoading" role="status" class="text-sm text-slate-500">Chargement des types de congés…</p>
+                <p v-if="typesError" role="alert" class="rounded-md bg-red-50 p-3 text-sm text-red-700">
+                    {{ typesError }}
+                    <button v-if="!typesLoaded && !typesLoading" type="button" class="ml-2 font-semibold underline" @click="loadTypes">Réessayer</button>
+                </p>
+                <p v-if="typesSuccess" role="status" class="rounded-md bg-green-50 p-3 text-sm text-green-700">{{ typesSuccess }}</p>
+                <template v-if="typesLoaded">
+                    <div class="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
+                        <h3 class="text-lg font-medium text-slate-900">Types de congés</h3>
+                        <form class="mt-4 flex flex-wrap items-end gap-3" @submit.prevent="addType">
+                            <label class="label">Libellé<input v-model="typeName" class="field" type="text" maxlength="100" required :disabled="typesBusy" /></label>
+                            <label class="flex items-center gap-2 text-sm text-slate-700"><input v-model="typePaid" type="checkbox" :disabled="typesBusy" /> Congés rémunéré</label>
+                            <button class="primary" type="submit" :disabled="typesBusy || !typeName.trim()">Créer</button>
+                        </form>
+                    </div>
+                    <div class="overflow-x-auto rounded-xl border border-slate-200 bg-white">
+                        <table class="w-full text-left text-sm">
+                            <thead class="bg-slate-50 text-slate-600"><tr><th>Libellé</th><th>Congés rémunéré</th><th>Statut</th><th><span class="sr-only">Action</span></th></tr></thead>
+                            <tbody><tr v-for="type in types" :key="type.id" class="border-t border-slate-100">
+                                <td>{{ type.name }}</td><td>{{ type.paid ? 'Oui' : 'Non' }}</td><td>{{ type.active ? 'Actif' : 'Inactif' }}</td>
+                                <td><button class="secondary" type="button" :disabled="typesBusy" @click="toggleType(type)">{{ type.active ? 'Désactiver' : 'Réactiver' }}</button></td>
+                            </tr></tbody>
+                        </table>
+                        <p v-if="!types.length" class="p-5 text-sm text-slate-500">Aucun type de congés créé.</p>
+                    </div>
+                </template>
+            </section>
+
+            <section aria-labelledby="future-title" class="rounded-xl border border-dashed border-slate-300 p-6">
+                <h2 id="future-title" class="text-xl font-semibold text-slate-900">À venir</h2>
+                <p class="mt-2 text-sm text-slate-500">Les futures sections de paramètres seront ajoutées ici.</p>
+            </section>
         </section>
     </div>
 </template>
+
+<style scoped>
+.label { display: flex; flex-direction: column; gap: .25rem; font-size: .875rem; font-weight: 500; color: #334155; }
+.field { border: 1px solid #cbd5e1; border-radius: .5rem; background: white; padding: .5rem .75rem; font-size: .875rem; color: #0f172a; }
+.primary { border-radius: .5rem; background: #2563eb; padding: .5rem .75rem; font-size: .875rem; font-weight: 600; color: white; }
+.primary:hover { background: #1d4ed8; }
+.secondary { border: 1px solid #cbd5e1; border-radius: .5rem; padding: .4rem .65rem; font-size: .875rem; color: #334155; }
+button:disabled { cursor: not-allowed; opacity: .5; }
+th, td { padding: .75rem 1rem; vertical-align: middle; }
+</style>
