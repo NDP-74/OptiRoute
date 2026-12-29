@@ -99,7 +99,7 @@ class TransportPlanningServiceTest {
         assertEquals(0, depreciation.get(start.plusDays(3)).compareTo(BigDecimal.ZERO));
         assertEquals(0, depreciation.values().stream().reduce(BigDecimal.ZERO, BigDecimal::add)
             .compareTo(response.unassignedVehicles().depreciationCost()));
-        assertEquals(new BigDecimal("1.15"), response.unassignedVehicles().depreciationCost());
+        assertEquals(new BigDecimal("1.19"), response.unassignedVehicles().depreciationCost());
 
         var filtered = subject.getPlanning(start, end, List.of(9L), false, true);
         assertEquals(salaries, filtered.drivers().getFirst().salaryByDay());

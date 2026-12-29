@@ -50,7 +50,39 @@ class VehicleCostServiceTest {
 
         double result = ((BigDecimal) method.invoke(service,tractor,semiTrailer,100.0,200.0,LocalDate.of(2024,1,5))).doubleValue();
 
-        assertEquals(150.0,result,0.0001);
+        assertEquals(187.5,result,0.0001);
+    }
+
+    @Test
+    void shouldExcludeHolidaysFromUnusedVehicleDepreciation() {
+        VehicleCostService service = new VehicleCostService(null, new WorkingDaysService());
+        BigDecimal cost = service.calculateDepreciationForPeriod(new BigDecimal("25200"),
+            LocalDate.parse("2026-01-01"), LocalDate.parse("2026-12-31"),
+            LocalDate.parse("2026-04-03"), LocalDate.parse("2026-04-08"));
+
+        assertEquals(new BigDecimal("200.00"), cost);
+        assertEquals(new BigDecimal("0.00"), service.calculateDepreciationForPeriod(new BigDecimal("25200"),
+            LocalDate.parse("2026-01-01"), LocalDate.parse("2026-12-31"),
+            LocalDate.parse("2026-04-06"), LocalDate.parse("2026-04-07")));
+    }
+
+    @Test
+    void shouldUseHolidayAdjustedMonthlyAndYearlyCostDivisors() {
+        CostParameterEngine engine = new CostParameterEngine(null, null, new WorkingDaysService());
+        CostParameter parameter = new CostParameter();
+        parameter.setLabel("Frais");
+        parameter.setActive(true);
+        parameter.setAssignmentType(CostParameterAssignmentType.MANUAL);
+        CostCalculationContext context = new CostCalculationContext(LocalDate.parse("2026-05-04"),
+            100, 100, 8, 1, false, null, null, null, null, null, 8);
+
+        parameter.setUnit(CostParameterUnitType.EUR_PER_MONTH);
+        parameter.setValue(new BigDecimal("1700"));
+        assertEquals(new BigDecimal("100.00"), engine.calculateManualCost(parameter, context).amount());
+
+        parameter.setUnit(CostParameterUnitType.EUR_PER_YEAR);
+        parameter.setValue(new BigDecimal("25200"));
+        assertEquals(new BigDecimal("100.00"), engine.calculateManualCost(parameter, context).amount());
     }
 
     @Test
