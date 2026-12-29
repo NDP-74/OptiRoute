@@ -18,6 +18,7 @@ function settingsPage(overrides = {}, fileName = 'SettingsView.vue') {
     const api = {
         getPlanningSettings: async () => ({ dayStartTime: '06:00', dayEndTime: '19:00' }),
         getAbsenceTypes: async () => [],
+        getDrivers: async () => [],
         ...overrides,
     }
     runInNewContext(compiled, {
@@ -27,8 +28,8 @@ function settingsPage(overrides = {}, fileName = 'SettingsView.vue') {
             if (id === '@/api/utils') return { getApiErrorMessage: error => error.message }
             if (id.startsWith('@/api/')) return api
             if ([
-                'axios', 'vue-router', '@fullcalendar/vue3', '@fullcalendar/daygrid',
-                '@fullcalendar/core/locales/fr', '@/utils/formatters', '@/utils/absenceCalendar',
+                'axios', 'vue-router', 'lucide-vue-next', '@/utils/formatters',
+                '@/components/absence/AbsenceMonthGrid.vue',
                 '@/components/ui/AppModal.vue',
             ].includes(id)) return { default: {} }
             throw new Error(`Unexpected import: ${id}`)

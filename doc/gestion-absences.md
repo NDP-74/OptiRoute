@@ -18,8 +18,15 @@ facultatif d'un refus est visible après actualisation.
 
 Un opérateur accepte ou refuse les demandes en attente, sans décompte ni sélection
 de compteur. Une décision déjà enregistrée ne peut pas être modifiée. Le calendrier
-mensuel affiche les demandes en attente et les congés validés, avec accès au détail
-et à la décision. La liste affiche par défaut les demandes en attente ; les autres
+mensuel affiche les demandes en attente et les congés validés : une ligne par
+conducteur et une colonne fine par jour, avec une carte continue par demande.
+Les week-ends sont masqués pour laisser plus de largeur aux jours ouvrés.
+Les cartes restent continues lorsqu'une demande traverse un week-end, sont
+limitées au mois affiché et respectent les demi-journées. Une demande portant
+uniquement sur un week-end reste consultable dans la liste, mais pas dans la grille.
+Un clic ouvre le détail et permet de traiter une demande en attente.
+Le planning et la liste sont réunis sur la même page ; le bouton Actualiser les
+congés recharge les deux. La liste affiche par défaut les demandes en attente ; les autres
 statuts, y compris les demandes refusées, sont accessibles avec le filtre.
 L'indicateur de rémunération est enregistré sur le type ; aucun calcul de paie ni
 contrôle des trajets affectés n'est réalisé par cette fonctionnalité.

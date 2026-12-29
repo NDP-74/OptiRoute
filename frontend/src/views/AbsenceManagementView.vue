@@ -2,29 +2,23 @@
 import { computed, onMounted, ref } from 'vue'
 import { isAxiosError } from 'axios'
 import { RouterLink } from 'vue-router'
-import FullCalendar from '@fullcalendar/vue3'
-import dayGridPlugin from '@fullcalendar/daygrid'
-import frLocale from '@fullcalendar/core/locales/fr'
-import type { CalendarOptions, EventClickArg } from '@fullcalendar/core'
+import { RefreshCw } from 'lucide-vue-next'
 import { getApiErrorMessage } from '@/api/utils'
 import {
     decideAbsenceRequest, getAbsenceRequests,
     type AbsenceRequest, type AbsenceStatus,
 } from '@/api/absenceApi'
 import { formatDate, formatDateTime } from '@/utils/formatters'
-import { absenceCalendarEvents } from '@/utils/absenceCalendar'
+import { getDrivers } from '@/api/driver/driverApi'
+import type { DriverSummary } from '@/models/driver/Driver'
+import AbsenceMonthGrid from '@/components/absence/AbsenceMonthGrid.vue'
 import AppModal from '@/components/ui/AppModal.vue'
 
-type Tab = 'requests' | 'calendar'
-const tab = ref<Tab>('requests')
-const tabs: { id: Tab, label: string }[] = [
-    { id: 'requests', label: 'Demandes' },
-    { id: 'calendar', label: 'Calendrier' },
-]
 const statusLabels: Record<AbsenceStatus, string> = {
     PENDING: 'En attente', APPROVED: 'Validée', REJECTED: 'Refusée', CANCELLED: 'Annulée',
 }
 const requests = ref<AbsenceRequest[]>([])
+const drivers = ref<DriverSummary[]>([])
 const loading = ref(true)
 const loadError = ref('')
 const message = ref('')
@@ -44,27 +38,20 @@ const decisionReason = ref('')
 const decisionError = ref('')
 const needsRefresh = ref(false)
 
-const calendarOptions = computed<CalendarOptions>(() => ({
-    plugins: [dayGridPlugin],
-    initialView: 'dayGridMonth',
-    locale: frLocale,
-    firstDay: 1,
-    height: 'auto',
-    eventInteractive: true,
-    headerToolbar: { left: 'prev,next today', center: 'title', right: '' },
-    events: absenceCalendarEvents(requests.value),
-    eventClick: (event: EventClickArg) => {
-        selected.value = requests.value.find(item => String(item.id) === event.event.id) ?? null
-        decisionChoice.value = null
-        decisionError.value = ''
-    },
-}))
+function showRequest(request: AbsenceRequest) {
+    if (busy.value) return
+    selected.value = request
+    decisionChoice.value = null
+    decisionError.value = ''
+}
 
 async function load() {
     loading.value = true
     loadError.value = ''
     try {
-        requests.value = await getAbsenceRequests()
+        const [requestData, driverData] = await Promise.all([getAbsenceRequests(), getDrivers()])
+        requests.value = requestData
+        drivers.value = driverData
         needsRefresh.value = false
     } catch (e) {
         loadError.value = getApiErrorMessage(e, 'Impossible de charger les congés.')
@@ -79,7 +66,9 @@ async function refreshRequests() {
     error.value = ''
     decisionError.value = ''
     try {
-        requests.value = await getAbsenceRequests()
+        const [requestData, driverData] = await Promise.all([getAbsenceRequests(), getDrivers()])
+        requests.value = requestData
+        drivers.value = driverData
         selected.value = null
         needsRefresh.value = false
         message.value = 'Demandes actualisées.'
@@ -127,28 +116,32 @@ onMounted(load)
 </script>
 
 <template>
-    <div class="w-full max-w-6xl space-y-6">
-        <header>
+    <div class="w-full max-w-7xl space-y-6">
+        <header class="flex flex-wrap items-start justify-between gap-4">
+            <div>
             <h1 class="text-2xl font-semibold tracking-tight text-slate-900">Gestion des congés</h1>
             <p class="mt-1 text-sm text-slate-500">Gérez les demandes des conducteurs. Les types de congés sont configurés dans
                 <RouterLink to="/tools/settings" class="text-blue-700 underline">les paramètres</RouterLink>.
             </p>
+            </div>
+            <button class="primary inline-flex items-center gap-2" type="button" :disabled="loading || busy" @click="loadError ? load() : refreshRequests()">
+                <RefreshCw :size="16" :class="{ 'animate-spin': busy }" aria-hidden="true" />
+                {{ busy ? 'Actualisation…' : 'Actualiser les congés' }}
+            </button>
         </header>
         <p v-if="loading" role="status" class="text-sm text-slate-500">Chargement…</p>
         <div v-else-if="loadError" role="alert" class="rounded-xl bg-red-50 p-4 text-sm text-red-700">
             {{ loadError }} <button type="button" class="ml-2 font-semibold underline" @click="load">Réessayer</button>
         </div>
         <template v-else>
-            <nav aria-label="Gestion des congés" class="flex flex-wrap gap-2 border-b border-slate-200">
-                <button v-for="item in tabs" :key="item.id" type="button"
-                    class="border-b-2 px-4 py-3 text-sm font-medium"
-                    :class="tab === item.id ? 'border-blue-600 text-blue-700' : 'border-transparent text-slate-500 hover:text-slate-800'"
-                    :aria-current="tab === item.id ? 'page' : undefined"
-                    @click="tab = item.id; message = ''; error = ''">{{ item.label }}</button>
-            </nav>
             <p v-if="message" role="status" class="rounded-lg bg-green-50 p-3 text-sm text-green-700">{{ message }}</p>
             <p v-if="error" role="alert" class="rounded-lg bg-red-50 p-3 text-sm text-red-700">{{ error }}</p>
-            <section v-if="tab === 'requests'" class="space-y-4">
+            <AbsenceMonthGrid :requests="requests" :drivers="drivers" @select="showRequest" />
+            <section class="space-y-4 border-t border-slate-200 pt-6" aria-labelledby="requests-title">
+                <div>
+                    <h2 id="requests-title" class="text-lg font-semibold text-slate-900">Demandes de congés</h2>
+                    <p class="mt-1 text-sm text-slate-500">Traitez les demandes en attente ou consultez les autres statuts avec les filtres. La liste couvre toutes les périodes.</p>
+                </div>
                 <div class="flex flex-wrap items-end gap-3">
                     <label class="label">Conducteur
                         <select v-model="driverFilter" class="field">
@@ -162,7 +155,6 @@ onMounted(load)
                             <option v-for="(label, status) in statusLabels" :key="status" :value="status">{{ label }}</option>
                         </select>
                     </label>
-                    <button class="secondary" type="button" :disabled="busy" @click="refreshRequests">Actualiser les demandes</button>
                 </div>
                 <p v-if="needsRefresh" role="status" class="text-sm text-amber-700">Actualisez les demandes avant une nouvelle décision.</p>
                 <div class="overflow-x-auto rounded-xl border border-slate-200 bg-white">
@@ -179,20 +171,13 @@ onMounted(load)
                                     <p v-if="item.decisionReason" class="mt-1 text-slate-500">{{ item.decisionReason }}</p>
                                 </td>
                                 <td><div v-if="item.status === 'PENDING'" class="flex gap-2">
-                                    <button type="button" class="primary" :disabled="needsRefresh" @click="openDecision(item, 'APPROVED')">Accepter</button>
-                                    <button type="button" class="secondary" :disabled="needsRefresh" @click="openDecision(item, 'REJECTED')">Refuser</button>
+                                    <button type="button" class="primary" :disabled="busy || needsRefresh" @click="openDecision(item, 'APPROVED')">Accepter</button>
+                                    <button type="button" class="secondary" :disabled="busy || needsRefresh" @click="openDecision(item, 'REJECTED')">Refuser</button>
                                 </div></td>
                             </tr>
                         </tbody>
                     </table>
                     <p v-if="!visibleRequests.length" class="p-5 text-sm text-slate-500">Aucune demande à afficher.</p>
-                </div>
-            </section>
-            <section v-else class="space-y-4">
-                <p class="text-sm text-slate-600">En attente : orange · Validée : vert. Cliquez sur un congé pour voir son détail.</p>
-                <button class="secondary" type="button" :disabled="busy" @click="refreshRequests">Actualiser les demandes</button>
-                <div class="overflow-x-auto rounded-xl border border-slate-200 bg-white p-4">
-                    <FullCalendar :options="calendarOptions" />
                 </div>
             </section>
         </template>
@@ -210,7 +195,9 @@ onMounted(load)
                 <p v-if="decisionError" role="alert" class="rounded-lg bg-red-50 p-3 text-sm text-red-700">{{ decisionError }}</p>
                 <div class="flex flex-wrap justify-end gap-2">
                     <button class="secondary" type="button" :disabled="busy" @click="selected = null">Fermer</button>
-                    <button v-if="needsRefresh" class="primary" type="button" :disabled="busy" @click="refreshRequests">Actualiser les demandes</button>
+                    <button v-if="needsRefresh" class="primary inline-flex items-center gap-2" type="button" :disabled="busy" @click="refreshRequests">
+                        <RefreshCw :size="16" aria-hidden="true" /> {{ busy ? 'Actualisation…' : 'Actualiser les congés' }}
+                    </button>
                     <template v-else-if="selected.status === 'PENDING' && !decisionChoice">
                         <button class="primary" type="button" :disabled="busy" @click="openDecision(selected, 'APPROVED')">Accepter</button>
                         <button class="secondary" type="button" :disabled="busy" @click="openDecision(selected, 'REJECTED')">Refuser</button>
