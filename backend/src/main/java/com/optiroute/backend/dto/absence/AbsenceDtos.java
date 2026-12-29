@@ -14,8 +14,7 @@ public final class AbsenceDtos {
     private AbsenceDtos() {}
 
     public record TypeInput(@NotBlank @Size(max = 100) String name, @NotNull Boolean paid) {}
-    public record TypeActiveInput(@NotNull Boolean active) {}
-    public record TypeResponse(Long id, String name, boolean active, boolean paid) {}
+    public record TypeResponse(Long id, String name, boolean paid) {}
 
     public record RequestResponse(Long id, Long driverId, String driverFirstName, String driverLastName,
         Long absenceTypeId, String absenceTypeName, LocalDate startDate, DayPart startPart, LocalDate endDate, DayPart endPart,

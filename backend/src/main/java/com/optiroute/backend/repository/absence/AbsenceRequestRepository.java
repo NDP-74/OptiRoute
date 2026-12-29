@@ -15,6 +15,8 @@ import java.util.List;
 import java.util.Optional;
 
 public interface AbsenceRequestRepository extends JpaRepository<AbsenceRequest, Long> {
+    boolean existsByAbsenceTypeId(Long absenceTypeId);
+
     @EntityGraph(attributePaths = {"driver", "absenceType", "decidedBy"})
     List<AbsenceRequest> findAllByOrderByCreatedAtDescIdDesc();
 

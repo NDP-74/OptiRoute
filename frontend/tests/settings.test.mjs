@@ -6,8 +6,8 @@ import { compileScript, parse } from '@vue/compiler-sfc'
 import ts from 'typescript'
 import * as vue from 'vue'
 
-function settingsPage(overrides = {}) {
-    const source = readFileSync(new URL('../src/views/SettingsView.vue', import.meta.url), 'utf8')
+function settingsPage(overrides = {}, fileName = 'SettingsView.vue') {
+    const source = readFileSync(new URL(`../src/views/${fileName}`, import.meta.url), 'utf8')
     const { descriptor } = parse(source)
     const script = compileScript(descriptor, { id: 'settings-test' })
     const compiled = ts.transpileModule(script.content, {
@@ -26,6 +26,11 @@ function settingsPage(overrides = {}) {
             if (id === 'vue') return { ...vue, onMounted: callback => mounted.push(callback) }
             if (id === '@/api/utils') return { getApiErrorMessage: error => error.message }
             if (id.startsWith('@/api/')) return api
+            if ([
+                'axios', 'vue-router', '@fullcalendar/vue3', '@fullcalendar/daygrid',
+                '@fullcalendar/core/locales/fr', '@/utils/formatters', '@/utils/absenceCalendar',
+                '@/components/ui/AppModal.vue',
+            ].includes(id)) return { default: {} }
             throw new Error(`Unexpected import: ${id}`)
         },
     })
@@ -35,7 +40,7 @@ function settingsPage(overrides = {}) {
 test('leave settings remain available when planning settings fail to load', async () => {
     const { state, mounted } = settingsPage({
         getPlanningSettings: async () => { throw new Error('Planning indisponible') },
-        getAbsenceTypes: async () => [{ id: 1, name: 'Congés', paid: true, active: true }],
+        getAbsenceTypes: async () => [{ id: 1, name: 'Congés', paid: true }],
     })
     await Promise.all(mounted.map(callback => callback()))
     assert.equal(state.settingsLoaded.value, false)
@@ -44,14 +49,15 @@ test('leave settings remain available when planning settings fail to load', asyn
     assert.equal(state.types.value[0].name, 'Congés')
 })
 
-test('creates a paid leave type and deactivates it from settings', async () => {
+test('creates a paid leave type and deletes it from settings', async () => {
+    let deletedId
     const { state, mounted } = settingsPage({
         createAbsenceType: async (name, paid) => {
             assert.equal(name, 'Congés')
             assert.equal(paid, true)
-            return { id: 1, name, paid, active: true }
+            return { id: 1, name, paid }
         },
-        setAbsenceTypeActive: async (id, active) => ({ id, name: 'Congés', paid: true, active }),
+        deleteAbsenceType: async id => { deletedId = id },
     })
     await Promise.all(mounted.map(callback => callback()))
     state.typeName.value = ' Congés '
@@ -60,8 +66,73 @@ test('creates a paid leave type and deactivates it from settings', async () => {
     assert.equal(state.types.value.length, 1)
     assert.equal(state.typeName.value, '')
     assert.equal(state.typePaid.value, false)
-    await state.toggleType(state.types.value[0])
-    assert.equal(state.types.value[0].active, false)
+    await state.removeType(state.types.value[0])
+    assert.equal(deletedId, 1)
+    assert.equal(state.types.value.length, 0)
+})
+
+test('failed deletion keeps the type visible and displays the error', async () => {
+    const { state, mounted } = settingsPage({
+        getAbsenceTypes: async () => [{ id: 1, name: 'Congés', paid: true }],
+        deleteAbsenceType: async () => { throw new Error('Type utilisé par des demandes') },
+    })
+    await Promise.all(mounted.map(callback => callback()))
+    await state.removeType(state.types.value[0])
+    assert.equal(state.types.value.length, 1)
+    assert.equal(state.typesError.value, 'Type utilisé par des demandes')
+    assert.equal(state.typesSuccess.value, '')
+})
+
+test('edits label and paid flag using a draft and updates the list after saving', async () => {
+    const { state, mounted } = settingsPage({
+        getAbsenceTypes: async () => [{ id: 1, name: 'Congés', paid: true }],
+        updateAbsenceType: async (id, name, paid) => {
+            assert.equal(id, 1)
+            assert.equal(name, 'Repos')
+            assert.equal(paid, false)
+            return { id, name, paid }
+        },
+    })
+    await Promise.all(mounted.map(callback => callback()))
+    state.editType(state.types.value[0])
+    state.editingType.value.name = ' Repos '
+    state.editingType.value.paid = false
+    assert.equal(state.types.value[0].name, 'Congés')
+    assert.equal(state.types.value[0].paid, true)
+    await state.saveType()
+    assert.equal(state.types.value[0].name, 'Repos')
+    assert.equal(state.types.value[0].paid, false)
+    assert.equal(state.editingType.value, null)
+})
+
+test('failed edit preserves the original type and the draft for correction', async () => {
+    const { state, mounted } = settingsPage({
+        getAbsenceTypes: async () => [{ id: 1, name: 'Congés', paid: true }],
+        updateAbsenceType: async () => { throw new Error('Libellé déjà utilisé') },
+    })
+    await Promise.all(mounted.map(callback => callback()))
+    state.editType(state.types.value[0])
+    state.editingType.value.name = 'Repos'
+    await state.saveType()
+    assert.equal(state.types.value[0].name, 'Congés')
+    assert.equal(state.editingType.value.name, 'Repos')
+    assert.equal(state.typesError.value, 'Libellé déjà utilisé')
+    assert.equal(state.typesBusy.value, false)
+})
+
+test('requests default to pending and other statuses remain selectable', async () => {
+    const { state, mounted } = settingsPage({
+        getAbsenceRequests: async () => [
+            { id: 1, status: 'PENDING' }, { id: 2, status: 'APPROVED' }, { id: 3, status: 'REJECTED' },
+        ],
+    }, 'AbsenceManagementView.vue')
+    await Promise.all(mounted.map(callback => callback()))
+    assert.equal(state.visibleRequests.value.length, 1)
+    assert.equal(state.visibleRequests.value[0].id, 1)
+    state.statusFilter.value = 'ALL'
+    assert.equal(state.visibleRequests.value.length, 3)
+    state.statusFilter.value = 'APPROVED'
+    assert.equal(state.visibleRequests.value[0].id, 2)
 })
 
 test('leave loading failures do not block planning and can be retried', async () => {

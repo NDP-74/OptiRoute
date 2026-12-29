@@ -49,7 +49,7 @@ public class DriverAbsenceService {
     public Overview overview(String login) {
         Driver driver = DriverAccess.requireActive(login, users, drivers);
         return new Overview(today(),
-            types.findByActiveTrueOrderByNameAsc().stream()
+            types.findAllByOrderByNameAsc().stream()
                 .map(type -> new Type(type.getId().toString(), type.getName())).toList(),
             requests.findByDriverIdOrderByCreatedAtDescIdDesc(driver.getId()).stream()
                 .map(DriverAbsenceService::toResponse).toList());
@@ -71,7 +71,6 @@ public class DriverAbsenceService {
             .filter(value -> Boolean.TRUE.equals(value.getIsActive()))
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.FORBIDDEN, "Compte chauffeur inactif."));
         var type = types.findByIdForUpdate(input.typeId())
-            .filter(value -> value.isActive())
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.CONFLICT, "Ce type d'absence n'est plus disponible."));
         if (requests.overlaps(driver.getId(), List.of(AbsenceStatus.PENDING, AbsenceStatus.APPROVED),
                 input.startDate(), input.startPart(), input.endDate(), input.endPart(),

@@ -12,8 +12,8 @@ import java.util.Optional;
 
 public interface AbsenceTypeRepository extends JpaRepository<AbsenceType, Long> {
     List<AbsenceType> findAllByOrderByNameAsc();
-    List<AbsenceType> findByActiveTrueOrderByNameAsc();
     boolean existsByNameIgnoreCase(String name);
+    boolean existsByNameIgnoreCaseAndIdNot(String name, Long id);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select t from AbsenceType t where t.id = :id")

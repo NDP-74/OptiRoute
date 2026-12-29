@@ -7,6 +7,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.optiroute.backend.config.SecurityConfig;
 import com.optiroute.backend.dto.absence.AbsenceDtos.TypeResponse;
+import com.optiroute.backend.dto.absence.AbsenceDtos.TypeInput;
 import com.optiroute.backend.dto.absence.AbsenceDtos.DecisionInput;
 import com.optiroute.backend.security.JwtAuthenticationFilter;
 import com.optiroute.backend.security.JwtService;
@@ -42,11 +43,44 @@ class AbsenceAdminControllerTest {
     void typeRequiresPaidFlagAndReturnsIt() throws Exception {
         mvc.perform(post("/api/absences/types").with(user("operator").roles("OPERATOR"))
             .contentType(MediaType.APPLICATION_JSON).content("{\"name\":\"Congés\"}")).andExpect(status().isBadRequest());
-        when(service.createType(any())).thenReturn(new TypeResponse(3L, "Congés", true, true));
+        when(service.createType(any())).thenReturn(new TypeResponse(3L, "Congés", true));
         mvc.perform(post("/api/absences/types").with(user("operator").roles("OPERATOR"))
             .contentType(MediaType.APPLICATION_JSON).content("{\"name\":\"Congés\",\"paid\":true}"))
             .andExpect(status().isCreated()).andExpect(jsonPath("$.paid").value(true))
-            .andExpect(jsonPath("$.balanceKind").doesNotExist());
+            .andExpect(jsonPath("$.balanceKind").doesNotExist())
+            .andExpect(jsonPath("$.active").doesNotExist());
+    }
+
+    @Test
+    void updateRequiresOperatorAndValidLabelAndFlag() throws Exception {
+        String payload = "{\"name\":\"Congés modifiés\",\"paid\":false}";
+        mvc.perform(put("/api/absences/types/3").with(user("driver").roles("DRIVER"))
+            .contentType(MediaType.APPLICATION_JSON).content(payload)).andExpect(status().isForbidden());
+        for (String invalid : new String[] {
+            "{\"name\":\"\",\"paid\":false}", "{\"name\":\"Congés\"}",
+            "{\"name\":\"" + "x".repeat(101) + "\",\"paid\":true}"
+        }) {
+            mvc.perform(put("/api/absences/types/3").with(user("operator").roles("OPERATOR"))
+                .contentType(MediaType.APPLICATION_JSON).content(invalid)).andExpect(status().isBadRequest());
+        }
+        when(service.updateType(eq(3L), any())).thenReturn(new TypeResponse(3L, "Congés modifiés", false));
+        mvc.perform(put("/api/absences/types/3").with(user("operator").roles("OPERATOR"))
+            .contentType(MediaType.APPLICATION_JSON).content(payload)).andExpect(status().isOk())
+            .andExpect(jsonPath("$.name").value("Congés modifiés")).andExpect(jsonPath("$.paid").value(false));
+        verify(service).updateType(3L, new TypeInput("Congés modifiés", false));
+    }
+
+    @Test
+    void deletionRequiresOperatorAndReturnsConflictForUsedType() throws Exception {
+        mvc.perform(delete("/api/absences/types/3").with(user("driver").roles("DRIVER")))
+            .andExpect(status().isForbidden());
+        mvc.perform(delete("/api/absences/types/3").with(user("operator").roles("OPERATOR")))
+            .andExpect(status().isNoContent());
+        verify(service).deleteType(3L);
+        doThrow(new org.springframework.web.server.ResponseStatusException(
+            org.springframework.http.HttpStatus.CONFLICT, "Type utilisé")).when(service).deleteType(4L);
+        mvc.perform(delete("/api/absences/types/4").with(user("operator").roles("OPERATOR")))
+            .andExpect(status().isConflict());
     }
 
     @Test

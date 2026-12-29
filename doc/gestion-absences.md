@@ -3,10 +3,14 @@
 Dans Outils > Paramètres, section Congés, l'administration crée les types avec un
 libellé et l'indicateur « Congés rémunéré ». La page Paramètres regroupe les sections
 Planning et Congés et prévoit un emplacement pour de futures sections.
-Un type peut être désactivé pour ne plus être proposé aux chauffeurs, sans modifier
-les demandes existantes. Il n'y a plus de soldes ni de compteurs.
+Le bouton Modifier permet de changer le libellé et l'indicateur de rémunération,
+y compris pour un type utilisé. Ces modifications s'appliquent également au type
+affiché dans les demandes existantes. Les libellés doivent rester uniques.
+Un type peut être supprimé uniquement s'il n'est utilisé par aucune demande,
+quel que soit son statut. La suppression retire le type des choix du mobile.
+Il n'y a plus de notion d'activation des types, de soldes ni de compteurs.
 
-Sur mobile, un chauffeur choisit un type actif et une période aux bornes incluses,
+Sur mobile, un chauffeur choisit un type existant et une période aux bornes incluses,
 matin ou après-midi. La date de début ne peut pas être passée (heure de Paris).
 Les demandes en attente ou validées d'un même chauffeur ne peuvent pas se
 chevaucher. Le chauffeur consulte ses demandes et leurs statuts ; le motif
@@ -15,7 +19,8 @@ facultatif d'un refus est visible après actualisation.
 Un opérateur accepte ou refuse les demandes en attente, sans décompte ni sélection
 de compteur. Une décision déjà enregistrée ne peut pas être modifiée. Le calendrier
 mensuel affiche les demandes en attente et les congés validés, avec accès au détail
-et à la décision. Les demandes refusées restent visibles dans la liste.
+et à la décision. La liste affiche par défaut les demandes en attente ; les autres
+statuts, y compris les demandes refusées, sont accessibles avec le filtre.
 L'indicateur de rémunération est enregistré sur le type ; aucun calcul de paie ni
 contrôle des trajets affectés n'est réalisé par cette fonctionnalité.
 
@@ -32,3 +37,10 @@ demandes, tous les types et tous les compteurs existants**. Il suppose que les
 tables de l'ancien module existent et que les colonnes de demi-journée sont déjà
 présentes. Recréer ensuite les types manuellement. Aucun script n'est exécuté
 automatiquement.
+
+Pour une base déjà équipée du module sans compteurs, appliquer
+`backend/src/main/resources/db/manual/2026-12-29-absence-type-deletion.sql` avant
+le démarrage du nouveau backend. Pour une migration depuis l'ancien module,
+l'appliquer après le script de réinitialisation. Ce script retire uniquement
+la colonne d'activation : les types auparavant désactivés deviennent disponibles.
+Les demandes et les types ne sont pas supprimés par ce script.

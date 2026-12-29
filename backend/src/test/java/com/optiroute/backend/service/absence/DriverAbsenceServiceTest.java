@@ -56,7 +56,7 @@ class DriverAbsenceServiceTest {
 
     @Test
     void overviewUsesOnlyAuthenticatedDriverAndParisDate() {
-        when(types.findByActiveTrueOrderByNameAsc()).thenReturn(List.of(type));
+        when(types.findAllByOrderByNameAsc()).thenReturn(List.of(type));
         when(requests.findByDriverIdOrderByCreatedAtDescIdDesc(3L)).thenReturn(List.of());
 
         var result = service.overview("chauffeur");
@@ -81,12 +81,12 @@ class DriverAbsenceServiceTest {
     }
 
     @Test
-    void rejectsPastOrInvertedDatesAndInactiveType() {
+    void rejectsPastOrInvertedDatesAndDeletedType() {
         assertEquals(HttpStatus.BAD_REQUEST, assertThrows(ResponseStatusException.class, () -> service.create("chauffeur",
             new Input(4L, today.minusDays(1), DayPart.MORNING, today, DayPart.AFTERNOON))).getStatusCode());
         assertEquals(HttpStatus.BAD_REQUEST, assertThrows(ResponseStatusException.class, () -> service.create("chauffeur",
             new Input(4L, today, DayPart.AFTERNOON, today, DayPart.MORNING))).getStatusCode());
-        type.setActive(false);
+        when(types.findByIdForUpdate(4L)).thenReturn(Optional.empty());
         assertEquals(HttpStatus.CONFLICT, assertThrows(ResponseStatusException.class, () -> service.create("chauffeur",
             new Input(4L, today, DayPart.MORNING, today, DayPart.AFTERNOON))).getStatusCode());
         verify(requests, never()).saveAndFlush(any());

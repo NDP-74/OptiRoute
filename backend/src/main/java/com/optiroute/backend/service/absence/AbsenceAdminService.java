@@ -48,10 +48,24 @@ public class AbsenceAdminService {
     }
 
     @Transactional
-    public TypeResponse setTypeActive(Long id, boolean active) {
+    public TypeResponse updateType(Long id, TypeInput input) {
         AbsenceType type = types.findByIdForUpdate(id).orElseThrow(EntityNotFoundException::new);
-        type.setActive(active);
-        return typeResponse(type);
+        String name = input.name().strip();
+        if (name.isBlank()) throw new IllegalArgumentException("Le nom est obligatoire.");
+        if (types.existsByNameIgnoreCaseAndIdNot(name, id)) throw conflict("Ce type d'absence existe déjà.");
+        type.setName(name);
+        type.setPaid(input.paid());
+        return typeResponse(types.saveAndFlush(type));
+    }
+
+    @Transactional
+    public void deleteType(Long id) {
+        AbsenceType type = types.findByIdForUpdate(id).orElseThrow(EntityNotFoundException::new);
+        if (requests.existsByAbsenceTypeId(id)) {
+            throw conflict("Ce type de congés est utilisé par des demandes et ne peut pas être supprimé.");
+        }
+        types.delete(type);
+        types.flush();
     }
 
     @Transactional(readOnly = true)
@@ -81,7 +95,7 @@ public class AbsenceAdminService {
     }
 
     private static TypeResponse typeResponse(AbsenceType type) {
-        return new TypeResponse(type.getId(), type.getName(), type.isActive(), type.isPaid());
+        return new TypeResponse(type.getId(), type.getName(), type.isPaid());
     }
 
     private static RequestResponse requestResponse(AbsenceRequest request) {

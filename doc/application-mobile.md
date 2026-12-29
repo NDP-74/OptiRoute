@@ -90,7 +90,7 @@ leur récupération et leur stockage nécessiteraient une évolution spécifique
 ## Demandes d'absence
 
 - La page affiche les demandes du chauffeur et leur statut, sans soldes ni compteurs.
-- Une demande est envoyée en ligne pour un type actif, avec des bornes incluses
+- Une demande est envoyée en ligne pour un type existant, avec des bornes incluses
   choisies en matin ou après-midi. La date de début ne peut pas être passée.
 - Les demandes en attente ou validées ne peuvent pas se chevaucher. Un opérateur
   peut les accepter ou les refuser ; le chauffeur voit la décision et l'éventuel

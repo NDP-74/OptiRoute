@@ -1,0 +1,5 @@
+BEGIN;
+
+ALTER TABLE absence_type DROP COLUMN IF EXISTS active;
+
+COMMIT;

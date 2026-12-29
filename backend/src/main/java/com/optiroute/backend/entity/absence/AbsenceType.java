@@ -18,8 +18,5 @@ public class AbsenceType extends EntityUtils {
     private String name;
 
     @Column(nullable = false)
-    private boolean active = true;
-
-    @Column(nullable = false)
     private boolean paid;
 }

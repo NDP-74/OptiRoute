@@ -30,7 +30,7 @@ const loadError = ref('')
 const message = ref('')
 const error = ref('')
 const busy = ref(false)
-const statusFilter = ref<AbsenceStatus | 'ALL'>('ALL')
+const statusFilter = ref<AbsenceStatus | 'ALL'>('PENDING')
 const driverFilter = ref<number | 'ALL'>('ALL')
 const requestDrivers = computed(() => [...new Map(requests.value.map(item => [
     item.driverId, { id: item.driverId, name: `${item.driverLastName} ${item.driverFirstName}` },

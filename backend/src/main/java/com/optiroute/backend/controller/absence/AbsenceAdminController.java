@@ -25,9 +25,15 @@ public class AbsenceAdminController {
     @ResponseStatus(HttpStatus.CREATED)
     public TypeResponse createType(@Valid @RequestBody TypeInput input) { return service.createType(input); }
 
-    @PatchMapping("/types/{id}/active")
-    public TypeResponse setTypeActive(@PathVariable Long id, @Valid @RequestBody TypeActiveInput input) {
-        return service.setTypeActive(id, input.active());
+    @PutMapping("/types/{id}")
+    public TypeResponse updateType(@PathVariable Long id, @Valid @RequestBody TypeInput input) {
+        return service.updateType(id, input);
+    }
+
+    @DeleteMapping("/types/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void deleteType(@PathVariable Long id) {
+        service.deleteType(id);
     }
 
     @GetMapping("/requests")
