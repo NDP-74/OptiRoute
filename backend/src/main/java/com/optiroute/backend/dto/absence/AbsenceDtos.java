@@ -18,6 +18,6 @@ public final class AbsenceDtos {
 
     public record RequestResponse(Long id, Long driverId, String driverFirstName, String driverLastName,
         Long absenceTypeId, String absenceTypeName, LocalDate startDate, DayPart startPart, LocalDate endDate, DayPart endPart,
-        AbsenceStatus status, OffsetDateTime createdAt, OffsetDateTime decidedAt, String decidedByLogin, String decisionReason) {}
+        AbsenceStatus status, OffsetDateTime createdAt, String decisionReason) {}
     public record DecisionInput(@NotNull AbsenceDecision decision, @Size(max = 500) String reason) {}
 }

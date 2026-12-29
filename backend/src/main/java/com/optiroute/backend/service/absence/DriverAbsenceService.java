@@ -51,7 +51,7 @@ public class DriverAbsenceService {
         return new Overview(today(),
             types.findAllByOrderByNameAsc().stream()
                 .map(type -> new Type(type.getId().toString(), type.getName())).toList(),
-            requests.findByDriverIdOrderByCreatedAtDescIdDesc(driver.getId()).stream()
+            requests.findByDriverIdOrderByIdDesc(driver.getId()).stream()
                 .map(DriverAbsenceService::toResponse).toList());
     }
 

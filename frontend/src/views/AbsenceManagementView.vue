@@ -159,17 +159,14 @@ onMounted(load)
                 <p v-if="needsRefresh" role="status" class="text-sm text-amber-700">Actualisez les demandes avant une nouvelle décision.</p>
                 <div class="overflow-x-auto rounded-xl border border-slate-200 bg-white">
                     <table class="w-full text-left text-sm">
-                        <thead class="bg-slate-50 text-slate-600"><tr><th>Conducteur</th><th>Type</th><th>Dates incluses</th><th>Statut</th><th>Demandée le</th><th>Décision</th><th><span class="sr-only">Actions</span></th></tr></thead>
+                        <thead class="bg-slate-50 text-slate-600"><tr><th>Conducteur</th><th>Type</th><th>Dates incluses</th><th>Statut</th><th>Demandée le</th><th>Motif du refus</th><th><span class="sr-only">Actions</span></th></tr></thead>
                         <tbody>
                             <tr v-for="item in visibleRequests" :key="item.id" class="border-t border-slate-100">
                                 <td>{{ item.driverLastName }} {{ item.driverFirstName }}</td><td>{{ item.absenceTypeName }}</td>
                                 <td>{{ formatDate(item.startDate) }} {{ item.startPart === 'MORNING' ? 'matin' : 'après-midi' }} – {{ formatDate(item.endDate) }} {{ item.endPart === 'MORNING' ? 'matin' : 'après-midi' }}</td>
-                                <td>{{ statusLabels[item.status] }}</td><td>{{ formatDateTime(item.createdAt) }}</td>
-                                <td>
-                                    <span v-if="item.decidedAt">{{ formatDateTime(item.decidedAt) }}</span><span v-else>—</span>
-                                    <p v-if="item.decidedByLogin" class="mt-1 text-slate-500">Par {{ item.decidedByLogin }}</p>
-                                    <p v-if="item.decisionReason" class="mt-1 text-slate-500">{{ item.decisionReason }}</p>
-                                </td>
+                                <td>{{ statusLabels[item.status] }}</td>
+                                <td>{{ formatDateTime(item.createdAt) }}</td>
+                                <td>{{ item.decisionReason || '—' }}</td>
                                 <td><div v-if="item.status === 'PENDING'" class="flex gap-2">
                                     <button type="button" class="primary" :disabled="busy || needsRefresh" @click="openDecision(item, 'APPROVED')">Accepter</button>
                                     <button type="button" class="secondary" :disabled="busy || needsRefresh" @click="openDecision(item, 'REJECTED')">Refuser</button>

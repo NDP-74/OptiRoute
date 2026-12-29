@@ -50,8 +50,8 @@ class AbsenceDecisionConcurrencyPostgresTest {
                 values (?, 'A', 'B', true, 'HOURLY', 'REGIONAL', now(), now()) returning id
                 """, userId);
             typeId = id("""
-                insert into absence_type (name, paid, created_at, updated_at)
-                values (?, true, now(), now()) returning id
+                insert into absence_type (name, paid)
+                values (?, true) returning id
                 """, "type-" + suffix);
             firstId = request(driverId, typeId, "2027-01-04");
             long first = firstId;
@@ -92,8 +92,8 @@ class AbsenceDecisionConcurrencyPostgresTest {
 
     private Long request(Long driver, Long type, String date) {
         return id("""
-            insert into absence_request (driver_id, absence_type_id, start_date, end_date, start_part, end_part, status, created_at, updated_at)
-            values (?, ?, cast(? as date), cast(? as date), 'MORNING', 'AFTERNOON', 'PENDING', now(), now()) returning id
+            insert into absence_request (driver_id, absence_type_id, start_date, end_date, start_part, end_part, status, created_at)
+            values (?, ?, cast(? as date), cast(? as date), 'MORNING', 'AFTERNOON', 'PENDING', now()) returning id
             """, driver, type, date, date);
     }
 

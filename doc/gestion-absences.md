@@ -33,21 +33,22 @@ contrôle des trajets affectés n'est réalisé par cette fonctionnalité.
 
 ## Base PostgreSQL
 
+Le module utilise uniquement les tables `absence_type` et `absence_request`.
+Seule `absence_request` conserve `created_at`, affiché dans la colonne « Demandée le ».
+Il n'y a plus de `updated_at`, `decided_at` ni `decided_by_user_id`.
+Les demandes sont listées par identifiant décroissant. Le statut et le motif du
+refus sont conservés ; seuls les opérateurs restent autorisés à traiter les demandes.
+
 Sauvegarder la base avant toute intervention, et arrêter les anciennes versions
 du backend. Pour une installation sans tables de congés, exécuter
 `backend/src/main/resources/db/manual/2026-12-26-absence-management.sql`.
 
-Pour une base existante avec l'ancien module, exécuter à la place
+Pour une base existante, exécuter uniquement
 `backend/src/main/resources/db/manual/2026-12-29-absence-reset.sql` avant de
 démarrer le nouveau backend. **Ce script supprime définitivement toutes les
 demandes, tous les types et tous les compteurs existants**. Il suppose que les
 tables de l'ancien module existent et que les colonnes de demi-journée sont déjà
 présentes. Recréer ensuite les types manuellement. Aucun script n'est exécuté
-automatiquement.
-
-Pour une base déjà équipée du module sans compteurs, appliquer
-`backend/src/main/resources/db/manual/2026-12-29-absence-type-deletion.sql` avant
-le démarrage du nouveau backend. Pour une migration depuis l'ancien module,
-l'appliquer après le script de réinitialisation. Ce script retire uniquement
-la colonne d'activation : les types auparavant désactivés deviennent disponibles.
-Les demandes et les types ne sont pas supprimés par ce script.
+automatiquement. Ce fichier regroupe les anciennes migrations de réinitialisation,
+de suppression de l'activation et des horodatages ; les anciens fichiers séparés
+ont été retirés. Il conserve uniquement `created_at` sur les nouvelles demandes.

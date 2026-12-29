@@ -1,6 +1,5 @@
 package com.optiroute.backend.entity.absence;
 
-import com.optiroute.backend.entity.EntityUtils;
 import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.Setter;
@@ -9,7 +8,7 @@ import lombok.Setter;
 @Table(name = "absence_type")
 @Getter
 @Setter
-public class AbsenceType extends EntityUtils {
+public class AbsenceType {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;

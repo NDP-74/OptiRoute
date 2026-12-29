@@ -106,7 +106,7 @@ class AbsenceRequestRepositoryPostgresTest {
         entities.clear();
         AbsenceRequest saved = requests.findById(request.getId()).orElseThrow();
         assertEquals(AbsenceStatus.APPROVED, saved.getStatus());
-        assertEquals(operator.getId(), saved.getDecidedBy().getId());
+        assertNotNull(saved.getCreatedAt());
         assertThrows(ResponseStatusException.class, () -> service.decide(request.getId(), operator.getLogin(), input));
     }
 

@@ -57,12 +57,12 @@ class DriverAbsenceServiceTest {
     @Test
     void overviewUsesOnlyAuthenticatedDriverAndParisDate() {
         when(types.findAllByOrderByNameAsc()).thenReturn(List.of(type));
-        when(requests.findByDriverIdOrderByCreatedAtDescIdDesc(3L)).thenReturn(List.of());
+        when(requests.findByDriverIdOrderByIdDesc(3L)).thenReturn(List.of());
 
         var result = service.overview("chauffeur");
         assertEquals(today, result.today());
         assertEquals("4", result.types().getFirst().id());
-        verify(requests).findByDriverIdOrderByCreatedAtDescIdDesc(3L);
+        verify(requests).findByDriverIdOrderByIdDesc(3L);
     }
 
     @Test

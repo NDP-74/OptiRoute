@@ -99,13 +99,14 @@ class AbsenceAdminServiceTest {
         request.setAbsenceType(type);
         request.setStartDate(LocalDate.of(2027, 1, 9));
         request.setEndDate(LocalDate.of(2027, 1, 10));
+        var createdAt = java.time.OffsetDateTime.parse("2026-12-29T10:00:00Z");
+        request.setCreatedAt(createdAt);
         when(users.findByLogin("operateur")).thenReturn(Optional.of(operator));
         when(requests.findByIdForUpdate(3L)).thenReturn(Optional.of(request));
 
         var approved = service.decide(3L, "operateur", new DecisionInput(AbsenceDecision.APPROVED, null));
         assertEquals(AbsenceStatus.APPROVED, approved.status());
-        assertEquals("operateur", approved.decidedByLogin());
-        assertNotNull(approved.decidedAt());
+        assertEquals(createdAt, approved.createdAt());
         verify(requests).saveAndFlush(request);
         assertEquals(HttpStatus.CONFLICT, assertThrows(ResponseStatusException.class, () ->
             service.decide(3L, "operateur", new DecisionInput(AbsenceDecision.REJECTED, null))).getStatusCode());

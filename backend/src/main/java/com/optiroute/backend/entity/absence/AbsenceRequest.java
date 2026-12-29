@@ -3,8 +3,6 @@ package com.optiroute.backend.entity.absence;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 
-import com.optiroute.backend.entity.EntityUtils;
-import com.optiroute.backend.entity.User;
 import com.optiroute.backend.entity.driver.Driver;
 import com.optiroute.backend.type.absence.AbsenceStatus;
 import com.optiroute.backend.type.absence.DayPart;
@@ -16,7 +14,7 @@ import lombok.Setter;
 @Table(name = "absence_request")
 @Getter
 @Setter
-public class AbsenceRequest extends EntityUtils {
+public class AbsenceRequest {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
@@ -47,14 +45,14 @@ public class AbsenceRequest extends EntityUtils {
     @Column(nullable = false, length = 20)
     private AbsenceStatus status = AbsenceStatus.PENDING;
 
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "decided_by_user_id")
-    private User decidedBy;
-
-    @Column(name = "decided_at")
-    private OffsetDateTime decidedAt;
+    @Column(name = "created_at", nullable = false, updatable = false)
+    private OffsetDateTime createdAt;
 
     @Column(name = "decision_reason", length = 500)
     private String decisionReason;
 
+    @PrePersist
+    protected void onCreate() {
+        createdAt = OffsetDateTime.now();
+    }
 }

@@ -21,8 +21,6 @@ export interface AbsenceRequest {
     endPart: 'MORNING' | 'AFTERNOON'
     status: AbsenceStatus
     createdAt: string
-    decidedAt: string | null
-    decidedByLogin: string | null
     decisionReason: string | null
 }
 

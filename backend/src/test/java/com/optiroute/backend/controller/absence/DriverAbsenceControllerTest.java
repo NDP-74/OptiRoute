@@ -42,13 +42,17 @@ class DriverAbsenceControllerTest {
         var date = LocalDate.of(2026, 12, 27);
         when(service.overview("driver")).thenReturn(new Overview(date, List.of(), List.of()));
         when(service.create(eq("driver"), any())).thenReturn(
-            new Request("9", "CP", date, DayPart.MORNING, date, DayPart.MORNING, AbsenceStatus.PENDING, null, null));
+            new Request("9", "CP", date, DayPart.MORNING, date, DayPart.MORNING, AbsenceStatus.PENDING,
+                java.time.OffsetDateTime.parse("2026-12-27T10:00:00Z"), null));
         mvc.perform(get("/api/mobile/absences?driverId=99").with(user("driver").roles("DRIVER")))
             .andExpect(status().isOk()).andExpect(jsonPath("$.today").value("2026-12-27"))
             .andExpect(jsonPath("$.accounts").doesNotExist());
         mvc.perform(post("/api/mobile/absences/requests").with(user("driver").roles("DRIVER"))
             .contentType(MediaType.APPLICATION_JSON).content(payload)).andExpect(status().isCreated())
-            .andExpect(jsonPath("$.status").value("PENDING"));
+            .andExpect(jsonPath("$.status").value("PENDING"))
+            .andExpect(jsonPath("$.createdAt").value("2026-12-27T10:00:00Z"))
+            .andExpect(jsonPath("$.updatedAt").doesNotExist())
+            .andExpect(jsonPath("$.decidedAt").doesNotExist());
         verify(service).overview("driver");
         verify(service).create(eq("driver"), any());
     }

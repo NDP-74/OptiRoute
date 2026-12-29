@@ -17,15 +17,15 @@ import java.util.Optional;
 public interface AbsenceRequestRepository extends JpaRepository<AbsenceRequest, Long> {
     boolean existsByAbsenceTypeId(Long absenceTypeId);
 
-    @EntityGraph(attributePaths = {"driver", "absenceType", "decidedBy"})
-    List<AbsenceRequest> findAllByOrderByCreatedAtDescIdDesc();
+    @EntityGraph(attributePaths = {"driver", "absenceType"})
+    List<AbsenceRequest> findAllByOrderByIdDesc();
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select r from AbsenceRequest r where r.id = :id")
     Optional<AbsenceRequest> findByIdForUpdate(@Param("id") Long id);
 
     @EntityGraph(attributePaths = "absenceType")
-    List<AbsenceRequest> findByDriverIdOrderByCreatedAtDescIdDesc(Long driverId);
+    List<AbsenceRequest> findByDriverIdOrderByIdDesc(Long driverId);
 
     @Query("""
         select count(r) > 0 from AbsenceRequest r

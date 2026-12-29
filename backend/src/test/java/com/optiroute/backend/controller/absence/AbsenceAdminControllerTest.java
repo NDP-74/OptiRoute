@@ -9,6 +9,7 @@ import com.optiroute.backend.config.SecurityConfig;
 import com.optiroute.backend.dto.absence.AbsenceDtos.TypeResponse;
 import com.optiroute.backend.dto.absence.AbsenceDtos.TypeInput;
 import com.optiroute.backend.dto.absence.AbsenceDtos.DecisionInput;
+import com.optiroute.backend.dto.absence.AbsenceDtos.RequestResponse;
 import com.optiroute.backend.security.JwtAuthenticationFilter;
 import com.optiroute.backend.security.JwtService;
 import com.optiroute.backend.service.absence.AbsenceAdminService;
@@ -37,6 +38,20 @@ class AbsenceAdminControllerTest {
             mvc.perform(get(endpoint).with(user("driver").roles("DRIVER"))).andExpect(status().isForbidden());
             mvc.perform(get(endpoint).with(user("operator").roles("OPERATOR"))).andExpect(status().isOk());
         }
+    }
+
+    @Test
+    void requestsKeepCreationDateButDoNotExposeDecisionMetadataOrUpdateDate() throws Exception {
+        var createdAt = java.time.OffsetDateTime.parse("2026-12-29T10:00:00Z");
+        when(service.getRequests()).thenReturn(java.util.List.of(
+            new RequestResponse(7L, 3L, "Ada", "Martin", 4L, "Congés", null, null, null, null,
+                com.optiroute.backend.type.absence.AbsenceStatus.APPROVED, createdAt, null)));
+        mvc.perform(get("/api/absences/requests").with(user("operator").roles("OPERATOR")))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$[0].createdAt").value("2026-12-29T10:00:00Z"))
+            .andExpect(jsonPath("$[0].updatedAt").doesNotExist())
+            .andExpect(jsonPath("$[0].decidedAt").doesNotExist())
+            .andExpect(jsonPath("$[0].decidedByLogin").doesNotExist());
     }
 
     @Test
