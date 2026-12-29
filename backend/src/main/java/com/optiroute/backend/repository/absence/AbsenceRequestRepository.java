@@ -20,6 +20,17 @@ public interface AbsenceRequestRepository extends JpaRepository<AbsenceRequest, 
     @EntityGraph(attributePaths = {"driver", "absenceType"})
     List<AbsenceRequest> findAllByOrderByIdDesc();
 
+    @EntityGraph(attributePaths = {"driver", "absenceType"})
+    @Query("""
+        select r from AbsenceRequest r
+        where r.driver.id in :driverIds and r.status = :status
+          and r.startDate < :endDate and r.endDate >= :startDate
+        order by r.startDate, r.id
+        """)
+    List<AbsenceRequest> findForPlanning(@Param("driverIds") List<Long> driverIds,
+        @Param("status") AbsenceStatus status, @Param("startDate") LocalDate startDate,
+        @Param("endDate") LocalDate endDate);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select r from AbsenceRequest r where r.id = :id")
     Optional<AbsenceRequest> findByIdForUpdate(@Param("id") Long id);

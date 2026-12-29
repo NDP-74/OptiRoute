@@ -36,6 +36,28 @@ statuts, y compris les demandes refusées, sont accessibles avec le filtre.
 L'indicateur de rémunération est enregistré sur le type ; aucun calcul de paie ni
 contrôle des trajets affectés n'est réalisé par cette fonctionnalité.
 
+## Planning et synthèse financière
+
+Le planning des transports et sa synthèse prennent en compte uniquement les
+congés validés qui recouvrent la période affichée, pour les conducteurs de la vue.
+Un congé non rémunéré annule le salaire d'une journée complète et le réduit
+de moitié pour une demi-journée. Deux demi-journées non rémunérées sur la même
+date annulent le salaire de la journée. Un congé rémunéré ne réduit pas le salaire.
+Les règles existantes de salaire sans trajet (dont les week-ends) restent inchangées.
+
+Le backend applique ces réductions au salaire journalier sans trajet et à la
+ligne salaire des trajets, selon leur date de départ en heure de Paris.
+Les autres coûts chauffeur, les coûts véhicule et structure, ainsi que le chiffre
+d'affaires sont conservés. Les totaux journaliers, de période et leurs détails
+utilisent les mêmes montants ajustés dans les deux vues.
+
+Le planning affiche une carte par jour de congé, avec le libellé, la demi-journée
+éventuelle et l'indication de rémunération. Les cartes de congé sont séparées des
+trajets pour rester lisibles même si un trajet est encore affecté au conducteur.
+Un clic ouvre un panneau latéral avec le conducteur, le type, la période complète,
+la date de demande et la règle de rémunération. Aucune migration supplémentaire
+n'est nécessaire.
+
 ## Base PostgreSQL
 
 Le module utilise uniquement les tables `absence_type` et `absence_request`.

@@ -1,5 +1,18 @@
 import type { DriverType } from "@/models/driver/Driver";
 
+export interface PlanningAbsence {
+    id: number;
+    driverId: number;
+    driverName: string;
+    typeName: string;
+    paid: boolean;
+    startDate: string;
+    startPart: "MORNING" | "AFTERNOON";
+    endDate: string;
+    endPart: "MORNING" | "AFTERNOON";
+    createdAt: string;
+}
+
 export interface PlanningTransport {
     id: number;
     routeId: number;
@@ -64,6 +77,7 @@ export interface PlanningResponse {
     transports: PlanningTransport[];
     drivers: PlanningDriverSummary[];
     unassignedVehicles: PlanningUnassignedVehicles;
+    absences: PlanningAbsence[];
 }
 
 export interface PlanningDriver {
@@ -77,6 +91,7 @@ export interface PlanningDriver {
     vehicleCost: number;
     vehicleDepreciationCosts?: PlanningUnassignedVehicle[];
     days: Record<string, PlanningTransport[]>;
+    absences?: PlanningAbsence[];
 }
 
 export interface PlanningDay {

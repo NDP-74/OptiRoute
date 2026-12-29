@@ -11,7 +11,10 @@
             @retry="loadCurrentPeriod" />
         <PlanningGrid v-else :drivers="planningDrivers" :days="days" :driver-summaries="drivers"
             :unassigned-vehicles="unassignedVehicles" :loading="loading || loadingViews" :error="error"
-            @retry="loadCurrentPeriod" @transport-select="openTransport" @cost-detail-select="openCostDetail" />
+            @retry="loadCurrentPeriod" @transport-select="openTransport" @cost-detail-select="openCostDetail"
+            @absence-select="openAbsence" />
+
+        <AbsenceDetailDrawer :absence="selectedAbsence" @close="selectedAbsence = null" />
 
         <CostDetailDrawer :open="selectedCostDetailDriverId !== null" :driver="selectedCostDetailDriver"
             @close="selectedCostDetailDriverId = null" />
@@ -37,6 +40,7 @@ import PlanningViewModal from "@/components/planning/PlanningViewModal.vue";
 import PlanningRouteModal from "@/components/planning/PlanningRouteModal.vue";
 import CostDetailDrawer from "@/components/planning/CostDetailDrawer.vue";
 import TransportDetailDrawer from "@/components/transports/TransportDetailDrawer.vue";
+import AbsenceDetailDrawer from "@/components/planning/AbsenceDetailDrawer.vue";
 
 import { usePlanning } from "@/utils/planningUtils";
 import { getPlanningViews } from "@/api/planningApi";
@@ -44,13 +48,14 @@ import { getCurrentUser } from "@/api/userApi";
 import { getApiErrorMessage } from "@/api/utils";
 import { useNotification } from "@/composables/useNotification";
 
-import type { PlanningDay, PlanningDriver, PlanningTransport, } from "@/models/planning/planning";
+import type { PlanningAbsence, PlanningDay, PlanningDriver, PlanningTransport, } from "@/models/planning/planning";
 import type { SavedPlanningView } from "@/models/planning/PlanningView";
 import { formatParisDateKey } from "@/utils/formatters";
 
 defineProps<{ summary?: boolean }>();
 
 const selectedTransport = ref<{ serviceId: number; routeId: number } | null>(null);
+const selectedAbsence = ref<PlanningAbsence | null>(null);
 const selectedCostDetailDriverId = ref<number | null>(null);
 const showRouteModal = ref(false);
 const notification = useNotification();
@@ -58,6 +63,7 @@ const notification = useNotification();
 function closePlanningDrawers(): void {
     selectedTransport.value = null;
     selectedCostDetailDriverId.value = null;
+    selectedAbsence.value = null;
 }
 
 function openTransport(selection: { serviceId: number; routeId: number }): void {
@@ -69,13 +75,17 @@ function openCostDetail(driverId: number): void {
     closePlanningDrawers();
     selectedCostDetailDriverId.value = driverId;
 }
+function openAbsence(absence: PlanningAbsence): void {
+    closePlanningDrawers();
+    selectedAbsence.value = absence;
+}
 function openRouteModal(): void { showRouteModal.value = true; }
 function closeRouteModal(): void {
     showRouteModal.value = false;
 }
 
 
-const { transports, drivers, unassignedVehicles, loading, error, loadPlanning } = usePlanning();
+const { transports, drivers, absences, unassignedVehicles, loading, error, loadPlanning } = usePlanning();
 
 const handleTransportDeleted = async (): Promise<void> => {
     closeTransport();
@@ -287,6 +297,7 @@ const planningDrivers = computed<PlanningDriver[]>(() => {
             structureCost: 0,
             vehicleCost: 0,
             days: {},
+            absences: absences.value.filter(absence => absence.driverId === driverSummary.id),
         });
     });
 
@@ -375,6 +386,7 @@ const selectedCostDetailDriver = computed<PlanningDriver | null>(() => {
 });
 
 async function loadCurrentPeriod(): Promise<void> {
+    selectedAbsence.value = null;
     const endDateExclusive = addDays(selectedEndDate.value, 1);
 
     await loadPlanning({

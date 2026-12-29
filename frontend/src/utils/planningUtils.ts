@@ -4,13 +4,14 @@ import { getPlanning } from "@/api/planningApi";
 
 import { formatParisDateKey } from "@/utils/formatters";
 
-import type { PlanningRequest, PlanningResponse, PlanningTransport } from "@/models/planning/planning";
+import type { PlanningAbsence, PlanningRequest, PlanningResponse, PlanningTransport } from "@/models/planning/planning";
 
 export function usePlanning() {
 
     const loading = ref(false);
     const transports = ref<PlanningResponse["transports"]>([]);
     const drivers = ref<PlanningResponse["drivers"]>([]);
+    const absences = ref<PlanningAbsence[]>([]);
     const unassignedVehicles = ref<PlanningResponse["unassignedVehicles"]>({ registrations: [], depreciationCost: 0, vehicles: [], depreciationByDay: {} });
     const error = ref<string | null>(null);
     let latestRequest = 0;
@@ -24,6 +25,7 @@ export function usePlanning() {
             if (requestId !== latestRequest) return;
             transports.value = planning.transports;
             drivers.value = planning.drivers;
+            absences.value = planning.absences;
             unassignedVehicles.value = planning.unassignedVehicles;
         } catch {
             if (requestId === latestRequest) error.value = "Impossible de charger le planning.";
@@ -32,7 +34,20 @@ export function usePlanning() {
         }
     }
 
-    return { loading, transports, drivers, unassignedVehicles, error, loadPlanning };
+    return { loading, transports, drivers, absences, unassignedVehicles, error, loadPlanning };
+}
+
+export function buildAbsenceDayLayout(absences: PlanningAbsence[], dayKeys: string[]) {
+    const sorted = [...absences].sort((a, b) =>
+        a.startDate.localeCompare(b.startDate)
+        || Number(a.startPart === "AFTERNOON") - Number(b.startPart === "AFTERNOON") || a.id - b.id);
+    return dayKeys.flatMap((dayKey, column) => sorted
+        .filter(absence => absence.startDate <= dayKey && absence.endDate >= dayKey)
+        .map((absence, lane) => ({
+            absence, dayKey, column, lane,
+            part: absence.startDate === dayKey && absence.startPart === "AFTERNOON" ? "Après-midi"
+                : absence.endDate === dayKey && absence.endPart === "MORNING" ? "Matin" : "Journée",
+        })));
 }
 
 export interface PlanningCardPlacement {

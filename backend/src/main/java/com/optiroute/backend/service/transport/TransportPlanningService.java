@@ -15,22 +15,28 @@ import java.util.Set;
 import java.util.stream.Collectors;
 
 import com.optiroute.backend.dto.response.cost.TransportCostDetailsResponse;
+import com.optiroute.backend.dto.response.cost.AppliedCostResponse;
+import com.optiroute.backend.dto.response.transport.PlanningAbsenceResponse;
 import com.optiroute.backend.dto.response.transport.PlanningDriverResponse;
 import com.optiroute.backend.dto.response.transport.PlanningResponse;
 import com.optiroute.backend.dto.response.transport.PlanningUnassignedVehicleResponse;
 import com.optiroute.backend.dto.response.transport.PlanningUnassignedVehiclesResponse;
 import com.optiroute.backend.dto.response.transport.TransportPlanningResponse;
 import com.optiroute.backend.entity.driver.Driver;
+import com.optiroute.backend.entity.absence.AbsenceRequest;
 import com.optiroute.backend.entity.transport.Route;
 import com.optiroute.backend.entity.vehicle.SemiTrailer;
 import com.optiroute.backend.entity.vehicle.Tractor;
 import com.optiroute.backend.repository.driver.DriverRepository;
+import com.optiroute.backend.repository.absence.AbsenceRequestRepository;
 import com.optiroute.backend.repository.transport.RouteRepository;
 import com.optiroute.backend.repository.vehicle.SemiTrailerRepository;
 import com.optiroute.backend.repository.vehicle.TractorRepository;
 import com.optiroute.backend.service.cost.DriverCostService;
 import com.optiroute.backend.service.cost.VehicleCostService;
 import com.optiroute.backend.service.dashdoc.DashdocSnapshotService;
+import com.optiroute.backend.type.absence.AbsenceStatus;
+import com.optiroute.backend.type.absence.DayPart;
 
 import lombok.RequiredArgsConstructor;
 
@@ -49,6 +55,7 @@ public class TransportPlanningService {
     private final VehicleCostService vehicleCostService;
     private final DashdocSnapshotService dashdocSnapshots;
     private final EmptyTripService emptyTrips;
+    private final AbsenceRequestRepository absenceRequestRepository;
 
     // Récupére le planning des transports pour une plage de date
     private static final ZoneId PLANNING_ZONE = ZoneId.of("Europe/Paris");
@@ -91,6 +98,10 @@ public class TransportPlanningService {
         List<Driver> availableDrivers = driverIds == null || includeUnusedVehicles ? driverRepository.findAll()
             : driverIds.isEmpty() ? List.of() : driverRepository.findAllById(driverIds);
         Map<Long, Driver> driversById = availableDrivers.stream().collect(Collectors.toMap(Driver::getId, driver -> driver));
+        List<Long> visibleDriverIds = driverIds == null ? new ArrayList<>(driversById.keySet()) : driverIds;
+        List<AbsenceRequest> absences = visibleDriverIds.isEmpty() ? List.of()
+            : absenceRequestRepository.findForPlanning(visibleDriverIds, AbsenceStatus.APPROVED, startDate, endDate);
+        Map<Long, Map<LocalDate, Integer>> unpaidDaysByDriver = unpaidDays(absences, startDate, endDate);
         List<Tractor> allTractors = includeUnusedVehicles ? tractorRepository.findAll()
             : routes.isEmpty() ? List.of() : tractorRepository.findAllById(routes.stream().map(Route::getTractorId).filter(java.util.Objects::nonNull).distinct().toList());
         Map<Long, Tractor> tractorsById = allTractors.stream().collect(Collectors.toMap(Tractor::getId, tractor -> tractor));
@@ -122,11 +133,19 @@ public class TransportPlanningService {
             String semiTrailerRegistration = semiTrailer == null ? null : semiTrailer.getRegistration();
 
             List<String> warnings = emptyTripWarnings.getOrDefault(route.getId(), List.of());
+            LocalDate salaryDate = route.getDepartureStart().atZoneSameInstant(PLANNING_ZONE).toLocalDate();
+            double salaryFactor = salaryFactor(unpaidDaysByDriver.getOrDefault(route.getDriverId(), Map.of()), salaryDate);
+            BigDecimal salary = costs.driver().costs().stream()
+                .filter(cost -> DriverCostService.SALARY_LABEL.equals(cost.label()))
+                .findFirst().map(AppliedCostResponse::amount).orElse(MoneyUtils.ZERO);
+            BigDecimal salaryReduction = salaryFactor == 1 ? BigDecimal.ZERO
+                : salary.subtract(MoneyUtils.round(MoneyUtils.multiply(salary, salaryFactor)));
             return new TransportPlanningResponse(service.getId(), route.getId(), routeNumber, serviceRoutes.size(),
                 service.getName(), driver != null ? driver.getId() : null,
                 driver != null ? driver.getFirstName() + " " + driver.getLastName() : null, tractorRegistration, semiTrailerRegistration,
                 route.getDepartureStart(), route.getArrivalStart(),
-                route.getOriginName(), route.getDestinationName(), route.isEmptyTrip(), costs.totalCost(), costs.driver().totalCost(), costs.structure().totalCost(),
+                route.getOriginName(), route.getDestinationName(), route.isEmptyTrip(), costs.totalCost().subtract(salaryReduction),
+                costs.driver().totalCost().subtract(salaryReduction), costs.structure().totalCost(),
                 costs.vehicle().totalCost(), revenue, warnings, shiftedRouteIds.contains(route.getId()));
         }).toList();
 
@@ -135,24 +154,63 @@ public class TransportPlanningService {
 
         var visibleDrivers = driverIds == null ? availableDrivers.stream() : driverIds.stream().map(driversById::get).filter(java.util.Objects::nonNull);
         List<PlanningDriverResponse> drivers = visibleDrivers
-            .map(driver -> new PlanningDriverResponse(driver.getId(), driver.getFirstName() + " " + driver.getLastName(),
+            .map(driver -> {
+                Map<LocalDate, Integer> unpaidDays = unpaidDaysByDriver.getOrDefault(driver.getId(), Map.of());
+                Set<LocalDate> transportDates = transportDatesByDriver.getOrDefault(driver.getId(), Set.of());
+                Map<LocalDate, BigDecimal> dailySalary = includeDailyCosts || !unpaidDays.isEmpty()
+                    ? salaryByDay(driver, startDate, endDate, transportDates, unpaidDays) : Map.of();
+                BigDecimal salary = unpaidDays.isEmpty()
+                    ? driverCostService.calculateSalaryForPeriodExcludingDates(driver, startDate, endDate, transportDates)
+                    : MoneyUtils.sum(dailySalary.values(), amount -> amount);
+                return new PlanningDriverResponse(driver.getId(), driver.getFirstName() + " " + driver.getLastName(),
                 driver.getTractor() != null ? driver.getTractor().getRegistration() : null, driver.getSemiTrailer() != null ? driver.getSemiTrailer().getRegistration() : null,
-                driverCostService.calculateSalaryForPeriodExcludingDates(driver,startDate,endDate,transportDatesByDriver.getOrDefault(driver.getId(),Set.of())),
+                salary,
                 driver.getCostType(), driver.getDriverType(),
-                includeDailyCosts ? salaryByDay(driver, startDate, endDate, transportDatesByDriver.getOrDefault(driver.getId(), Set.of())) : Map.of()))
+                includeDailyCosts ? dailySalary : Map.of());
+            })
             .toList();
 
         PlanningUnassignedVehiclesResponse unassignedVehicles = includeUnusedVehicles
             ? buildUnassignedVehicles(availableDrivers, allTractors, allSemiTrailers, startDate, endDate, includeDailyCosts)
             : new PlanningUnassignedVehiclesResponse(List.of(), MoneyUtils.ZERO, List.of(), Map.of());
 
-        return new PlanningResponse(transports, drivers, unassignedVehicles);
+        List<PlanningAbsenceResponse> planningAbsences = absences.stream().map(absence -> new PlanningAbsenceResponse(
+            absence.getId(), absence.getDriver().getId(),
+            absence.getDriver().getFirstName() + " " + absence.getDriver().getLastName(),
+            absence.getAbsenceType().getName(), absence.getAbsenceType().isPaid(),
+            absence.getStartDate(), absence.getStartPart(), absence.getEndDate(), absence.getEndPart(),
+            absence.getCreatedAt())).toList();
+        return new PlanningResponse(transports, drivers, unassignedVehicles, planningAbsences);
     }
 
-    private Map<LocalDate, BigDecimal> salaryByDay(Driver driver, LocalDate start, LocalDate end, Set<LocalDate> excludedDates) {
+    private Map<Long, Map<LocalDate, Integer>> unpaidDays(List<AbsenceRequest> absences, LocalDate start, LocalDate end) {
+        Map<Long, Map<LocalDate, Integer>> result = new HashMap<>();
+        for (AbsenceRequest absence : absences) {
+            if (absence.getAbsenceType().isPaid()) continue;
+            Map<LocalDate, Integer> days = result.computeIfAbsent(absence.getDriver().getId(), ignored -> new HashMap<>());
+            LocalDate first = absence.getStartDate().isBefore(start) ? start : absence.getStartDate();
+            for (LocalDate day = first; day.isBefore(end) && !day.isAfter(absence.getEndDate()); day = day.plusDays(1)) {
+                // Un bit par demi-journée permet de cumuler les congés sans compter deux fois la même moitié.
+                int parts = 3;
+                if (day.equals(absence.getStartDate()) && absence.getStartPart() == DayPart.AFTERNOON) parts &= 2;
+                if (day.equals(absence.getEndDate()) && absence.getEndPart() == DayPart.MORNING) parts &= 1;
+                days.merge(day, parts, (firstParts, secondParts) -> firstParts | secondParts);
+            }
+        }
+        return result;
+    }
+
+    private double salaryFactor(Map<LocalDate, Integer> unpaidDays, LocalDate day) {
+        return 1 - Integer.bitCount(unpaidDays.getOrDefault(day, 0)) / 2.0;
+    }
+
+    private Map<LocalDate, BigDecimal> salaryByDay(Driver driver, LocalDate start, LocalDate end,
+        Set<LocalDate> excludedDates, Map<LocalDate, Integer> unpaidDays) {
         Map<LocalDate, BigDecimal> result = new LinkedHashMap<>();
         for (LocalDate day = start; day.isBefore(end); day = day.plusDays(1)) {
-            result.put(day, driverCostService.calculateSalaryForPeriodExcludingDates(driver, day, day.plusDays(1), excludedDates));
+            BigDecimal salary = driverCostService.calculateSalaryForPeriodExcludingDates(driver, day, day.plusDays(1), excludedDates);
+            double factor = salaryFactor(unpaidDays, day);
+            result.put(day, factor == 1 ? salary : MoneyUtils.round(MoneyUtils.multiply(salary, factor)));
         }
         return result;
     }

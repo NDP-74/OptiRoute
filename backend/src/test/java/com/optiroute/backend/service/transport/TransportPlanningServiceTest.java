@@ -7,6 +7,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.verify;
 
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
@@ -16,12 +17,16 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 
 import com.optiroute.backend.dto.response.cost.CostCategoryResponse;
+import com.optiroute.backend.dto.response.cost.AppliedCostResponse;
 import com.optiroute.backend.dto.response.cost.TransportCostDetailsResponse;
 import com.optiroute.backend.entity.transport.Route;
 import com.optiroute.backend.entity.transport.Service;
 import com.optiroute.backend.entity.driver.Driver;
+import com.optiroute.backend.entity.absence.AbsenceRequest;
+import com.optiroute.backend.entity.absence.AbsenceType;
 import com.optiroute.backend.entity.vehicle.Tractor;
 import com.optiroute.backend.repository.driver.DriverRepository;
+import com.optiroute.backend.repository.absence.AbsenceRequestRepository;
 import com.optiroute.backend.repository.transport.RouteRepository;
 import com.optiroute.backend.repository.vehicle.SemiTrailerRepository;
 import com.optiroute.backend.repository.vehicle.TractorRepository;
@@ -33,6 +38,9 @@ import com.optiroute.backend.service.dashdoc.DashdocSnapshotService;
 import com.optiroute.backend.service.dashdoc.DashdocTransportMapper.SegmentTiming;
 import com.optiroute.backend.type.RouteTimeMode;
 import com.optiroute.backend.type.driver.DriverCostType;
+import com.optiroute.backend.type.absence.AbsenceStatus;
+import com.optiroute.backend.type.absence.DayPart;
+import com.optiroute.backend.utils.MoneyUtils;
 
 class TransportPlanningServiceTest {
 
@@ -70,7 +78,8 @@ class TransportPlanningServiceTest {
         var costParameters = mock(CostParameterEngine.class);
         var subject = new TransportPlanningService(routes, drivers, transportCosts,
             new DriverCostService(workingDays, costParameters), tractors, mock(SemiTrailerRepository.class),
-            new VehicleCostService(costParameters, workingDays), mock(DashdocSnapshotService.class), mock(EmptyTripService.class));
+            new VehicleCostService(costParameters, workingDays), mock(DashdocSnapshotService.class), mock(EmptyTripService.class),
+            mock(AbsenceRequestRepository.class));
 
         var start = LocalDate.parse("2026-10-29");
         var end = LocalDate.parse("2026-11-03");
@@ -149,7 +158,7 @@ class TransportPlanningServiceTest {
         when(emptyTrips.shiftedRouteIds(any())).thenReturn(java.util.Set.of(11L));
         TransportPlanningService subject = new TransportPlanningService(routes, drivers, transportCosts,
             mock(DriverCostService.class), tractors, semiTrailers, mock(VehicleCostService.class), snapshots,
-            emptyTrips);
+            emptyTrips, mock(AbsenceRequestRepository.class));
 
         var response = subject.getPlanning(LocalDate.parse("2026-10-29"), LocalDate.parse("2026-10-31"));
 
@@ -204,7 +213,7 @@ class TransportPlanningServiceTest {
         when(tractors.findAll()).thenReturn(List.of(assigned, unused));
         var subject = new TransportPlanningService(routes, drivers, costs, mock(DriverCostService.class),
             tractors, mock(SemiTrailerRepository.class), mock(VehicleCostService.class), null,
-            mock(EmptyTripService.class));
+            mock(EmptyTripService.class), mock(AbsenceRequestRepository.class));
 
         var filtered = subject.getPlanning(LocalDate.parse("2026-10-29"), LocalDate.parse("2026-10-31"), List.of(), true);
 
@@ -212,6 +221,113 @@ class TransportPlanningServiceTest {
         assertEquals(List.of(), filtered.drivers());
         assertEquals(List.of(), filtered.transports());
         verifyNoInteractions(routes, costs);
+    }
+
+    @Test
+    void unpaidLeaveReducesDailyAndPeriodSalaryWithClippedDatesAndCombinedHalfDays() {
+        var routes = mock(RouteRepository.class);
+        var drivers = mock(DriverRepository.class);
+        var leave = mock(AbsenceRequestRepository.class);
+        var salaryCosts = mock(DriverCostService.class);
+        Driver driver = new Driver();
+        driver.setId(9L);
+        driver.setFirstName("Alice");
+        driver.setLastName("Martin");
+        when(drivers.findAll()).thenReturn(List.of(driver));
+        when(salaryCosts.calculateSalaryForPeriodExcludingDates(eq(driver), any(), any(), any()))
+            .thenReturn(new BigDecimal("100.01"));
+        LocalDate start = LocalDate.parse("2026-10-26");
+        LocalDate end = start.plusDays(5);
+        List<AbsenceRequest> absences = List.of(
+            absence(driver, 1L, false, start.minusDays(1), DayPart.AFTERNOON, start.plusDays(1), DayPart.MORNING),
+            absence(driver, 2L, true, start.plusDays(2), DayPart.MORNING, start.plusDays(2), DayPart.AFTERNOON),
+            absence(driver, 3L, false, start.plusDays(3), DayPart.MORNING, start.plusDays(3), DayPart.MORNING),
+            absence(driver, 4L, false, start.plusDays(3), DayPart.AFTERNOON, start.plusDays(3), DayPart.AFTERNOON));
+        when(leave.findForPlanning(List.of(9L), AbsenceStatus.APPROVED, start, end)).thenReturn(absences);
+        var subject = new TransportPlanningService(routes, drivers, mock(TransportCostService.class), salaryCosts,
+            mock(TractorRepository.class), mock(SemiTrailerRepository.class), mock(VehicleCostService.class),
+            mock(DashdocSnapshotService.class), mock(EmptyTripService.class), leave);
+
+        var response = subject.getPlanning(start, end, null, false, true);
+        var salaries = response.drivers().getFirst().salaryByDay();
+        assertEquals(MoneyUtils.ZERO, salaries.get(start));
+        assertEquals(new BigDecimal("50.01"), salaries.get(start.plusDays(1)));
+        assertEquals(new BigDecimal("100.01"), salaries.get(start.plusDays(2)));
+        assertEquals(MoneyUtils.ZERO, salaries.get(start.plusDays(3)));
+        assertEquals(new BigDecimal("100.01"), salaries.get(start.plusDays(4)));
+        assertEquals(new BigDecimal("250.03"), response.drivers().getFirst().salaryForNonTransportDays());
+        assertEquals(4, response.absences().size());
+        assertTrue(response.absences().get(1).paid());
+        assertEquals(start.minusDays(1), response.absences().getFirst().startDate());
+        assertEquals("Alice Martin", response.absences().getFirst().driverName());
+        verify(leave).findForPlanning(List.of(9L), AbsenceStatus.APPROVED, start, end);
+
+        var withoutDailyCosts = subject.getPlanning(start, end, null, false, false);
+        assertEquals(new BigDecimal("250.03"), withoutDailyCosts.drivers().getFirst().salaryForNonTransportDays());
+        assertTrue(withoutDailyCosts.drivers().getFirst().salaryByDay().isEmpty());
+        assertTrue(subject.getPlanning(start, end, List.of(), false, true).absences().isEmpty());
+    }
+
+    @Test
+    void leaveOnTransportDaysReducesOnlySalaryAndPreservesOtherCostsAndRevenue() {
+        for (int mode = 0; mode < 3; mode++) {
+            var routes = mock(RouteRepository.class);
+            var drivers = mock(DriverRepository.class);
+            var costs = mock(TransportCostService.class);
+            var leave = mock(AbsenceRequestRepository.class);
+            Route route = route(11L, 100_000L);
+            route.setDriverId(9L);
+            route.setDepartureStart(OffsetDateTime.parse("2026-10-28T23:30:00Z"));
+            Driver driver = new Driver();
+            driver.setId(9L);
+            when(drivers.findAll()).thenReturn(List.of(driver));
+            when(routes.findByDepartureStartGreaterThanEqualAndDepartureStartLessThan(any(), any())).thenReturn(List.of(route));
+            when(routes.findByServiceIdIn(List.of(1L))).thenReturn(List.of(route));
+            var driverCosts = CostCategoryResponse.of(List.of(
+                new AppliedCostResponse(DriverCostService.SALARY_LABEL, new BigDecimal("100.01")),
+                new AppliedCostResponse(DriverCostService.SALARY_LABEL, new BigDecimal("20.00"))));
+            var vehicleCosts = new CostCategoryResponse(List.of(), new BigDecimal("30.00"));
+            var structureCosts = new CostCategoryResponse(List.of(), new BigDecimal("40.00"));
+            when(costs.calculateAll(List.of(route))).thenReturn(List.of(
+                TransportCostDetailsResponse.of(vehicleCosts, driverCosts, structureCosts)));
+            LocalDate start = LocalDate.parse("2026-10-29");
+            LocalDate end = start.plusDays(1);
+            when(leave.findForPlanning(List.of(9L), AbsenceStatus.APPROVED, start, end)).thenReturn(List.of(
+                absence(driver, 1L, mode == 2, start, DayPart.MORNING, start,
+                    mode == 1 ? DayPart.MORNING : DayPart.AFTERNOON)));
+            var salaryCosts = mock(DriverCostService.class);
+            when(salaryCosts.calculateSalaryForPeriodExcludingDates(eq(driver), any(), any(), any())).thenReturn(MoneyUtils.ZERO);
+            var subject = new TransportPlanningService(routes, drivers, costs, salaryCosts,
+                mock(TractorRepository.class), mock(SemiTrailerRepository.class), mock(VehicleCostService.class),
+                mock(DashdocSnapshotService.class), mock(EmptyTripService.class), leave);
+
+            var transport = subject.getPlanning(start, end, null, false, true).transports().getFirst();
+            BigDecimal expectedDriverCost = new BigDecimal(mode == 0 ? "20.00" : mode == 1 ? "70.01" : "120.01");
+            assertEquals(expectedDriverCost, transport.driverCost());
+            assertEquals(expectedDriverCost.add(new BigDecimal("70.00")), transport.totalCost());
+            assertEquals(new BigDecimal("30.00"), transport.vehicleCost());
+            assertEquals(new BigDecimal("40.00"), transport.structureCost());
+            assertEquals(new BigDecimal("1000.00"), transport.revenue());
+        }
+    }
+
+    private AbsenceRequest absence(Driver driver, Long id, boolean paid, LocalDate start, DayPart startPart,
+        LocalDate end, DayPart endPart) {
+        AbsenceType type = new AbsenceType();
+        type.setId(id);
+        type.setName(paid ? "Congé payé" : "Sans solde");
+        type.setPaid(paid);
+        AbsenceRequest absence = new AbsenceRequest();
+        absence.setId(id);
+        absence.setDriver(driver);
+        absence.setAbsenceType(type);
+        absence.setStartDate(start);
+        absence.setStartPart(startPart);
+        absence.setEndDate(end);
+        absence.setEndPart(endPart);
+        absence.setStatus(AbsenceStatus.APPROVED);
+        absence.setCreatedAt(OffsetDateTime.parse("2026-10-01T08:00:00Z"));
+        return absence;
     }
 
     private Route route(Long routeId, long distanceMeters) {

@@ -21,7 +21,7 @@ import lombok.RequiredArgsConstructor;
 @Service
 @RequiredArgsConstructor
 public class DriverCostService {
-    private static final String SALARY_LABEL = "Salaire";
+    public static final String SALARY_LABEL = "Salaire";
 
     private final WorkingDaysService workingDaysService;
     private final CostParameterEngine costParameterEngine;

@@ -14,6 +14,8 @@ after(() => server.close());
 const { default: SummaryGrid } = await server.ssrLoadModule("/src/components/planning/SummaryGrid.vue");
 const { default: PlanningGrid } = await server.ssrLoadModule("/src/components/planning/PlanningGrid.vue");
 const { default: SummaryDetailDrawer } = await server.ssrLoadModule("/src/components/planning/SummaryDetailDrawer.vue");
+const { default: AbsenceDetailDrawer } = await server.ssrLoadModule("/src/components/planning/AbsenceDetailDrawer.vue");
+const { buildAbsenceDayLayout } = await server.ssrLoadModule("/src/utils/planningUtils.ts");
 const { buildSummaryDetail } = await server.ssrLoadModule("/src/utils/planningSummary.ts");
 const { formatCurrency } = await server.ssrLoadModule("/src/utils/formatters.ts");
 
@@ -150,4 +152,85 @@ test("planning reports missing daily costs without hiding the planning", async (
     assert.ok(html.includes("Alice"));
     assert.ok(html.includes("Résultat indisponible"));
     assert.ok(html.includes("Réessayer"));
+});
+
+test("both planning views and financial details use the leave-adjusted daily and period salaries", async () => {
+    const adjusted = {
+        ...props,
+        drivers: props.drivers.map(row => row.id === 2 ? { ...row, totalCost: 10, driverCost: 10 } : row),
+        driverSummaries: props.driverSummaries.map(row => row.id === 2
+            ? { ...row, salaryByDay: { "2026-10-29": 0, "2026-10-30": 10 } } : row),
+    };
+    const html = await render(adjusted);
+    const rows = [...html.matchAll(/<tr[^>]*>([\s\S]*?)<\/tr>/g)].map(match => match[1]);
+    const bob = cells(rows[2]);
+    assertAmounts(bob[0], 0);
+    assertAmounts(bob[1], -10);
+    assertAmounts(bob[2], -10);
+    const totals = cells(rows[4]);
+    assertAmounts(totals[0], 199.33);
+    assertAmounts(totals[1], -91.08);
+    assertAmounts(totals[2], 108.25);
+    const planning = await renderToString(createSSRApp({ render: () => h(PlanningGrid, adjusted) }));
+    assertAmounts(planning.slice(planning.lastIndexOf("border-t-2 border-slate-300")), 108.25, 199.33, -91.08);
+    const selected = buildSummaryDetail({ driverId: 2, dayKey: null },
+        adjusted.drivers, adjusted.days, adjusted.driverSummaries, adjusted.unassignedVehicles);
+    assert.equal(selected.driverCost, 1000);
+    assert.equal(selected.amounts.cost, 1000);
+});
+
+const absence = {
+    id: 12, driverId: 1, driverName: "Alice", typeName: "Sans solde", paid: false,
+    startDate: "2026-10-28", startPart: "AFTERNOON", endDate: "2026-10-30", endPart: "MORNING",
+    createdAt: "2026-10-01T08:00:00Z",
+};
+
+test("leave cards cover displayed days and half-days without overlapping transport lanes", async () => {
+    const paid = {
+        ...absence, id: 13, typeName: "Congé payé", paid: true,
+        startDate: "2026-10-30", startPart: "AFTERNOON", endPart: "AFTERNOON",
+    };
+    const outside = { ...absence, id: 14, startDate: "2026-11-02", endDate: "2026-11-02" };
+    const absences = [paid, outside, absence];
+    const placements = buildAbsenceDayLayout(absences, days.map(day => day.key));
+    assert.deepEqual(placements.map(item => [item.absence.id, item.column, item.lane, item.part]), [
+        [12, 0, 0, "Journée"], [12, 1, 0, "Matin"], [13, 1, 1, "Après-midi"],
+    ]);
+    const html = await renderToString(createSSRApp({
+        render: () => h(PlanningGrid, {
+            ...props, drivers: [{ ...props.drivers[0], absences }],
+        }),
+    }));
+    assert.equal((html.match(/Détails du congé :/g) ?? []).length, 3);
+    assert.ok(html.includes("Sans solde, 2026-10-30, Matin"));
+    assert.ok(html.includes("Congé payé, 2026-10-30, Après-midi"));
+    assert.ok(html.includes("Non rémunéré"));
+    assert.match(html, /grid-column:3 \/ 5;grid-row:4/);
+    assert.equal(absences[0].id, 13);
+});
+
+test("leave drawer shows the original period, paid flag and salary rule", async () => {
+    const context = {};
+    await renderToString(createSSRApp({
+        render: () => h(AbsenceDetailDrawer, { absence }),
+    }), context);
+    const html = context.teleports.body;
+    assert.ok(html.includes("Détail du congé"));
+    assert.ok(html.includes("Congé validé"));
+    assert.ok(html.includes("Sans solde"));
+    assert.ok(html.includes("Alice"));
+    assert.ok(html.includes("28/10/2026 après-midi"));
+    assert.ok(html.includes("30/10/2026 matin"));
+    assert.ok(html.includes("réduit de moitié"));
+    const header = html.match(/<header\b[^>]*>([\s\S]*?)<\/header>/)?.[1];
+    assert.ok(header?.includes("Détails du congé"));
+    assert.match(header, /<h2[^>]*text-xl font-bold[^>]*>Sans solde<\/h2>/);
+    assert.ok(header.includes("Alice"));
+    assert.equal((html.match(/<section\b/g) ?? []).length, 3);
+    for (const title of ["Identification", "Période", "Rémunération"]) {
+        assert.ok(html.includes(title));
+    }
+    assert.ok(!html.includes("<footer"));
+    assert.ok(!html.includes("Modifier"));
+    assert.ok(!html.includes("Supprimer"));
 });

@@ -42,7 +42,8 @@
 
     <div v-else>
       <PlanningRow v-for="driver in drivers" :key="driver.id" :driver="driver" :days="days"
-        @transport-select="emit('transport-select', $event)" @cost-detail-select="emit('cost-detail-select', $event)" />
+        @transport-select="emit('transport-select', $event)" @cost-detail-select="emit('cost-detail-select', $event)"
+        @absence-select="emit('absence-select', $event)" />
 
       <PlanningTotalRow :total-result="totalResult" :days="days" :daily-results="dailyResults" @retry="emit('retry')" />
     </div>
@@ -59,6 +60,7 @@ import { buildPlanningSummary } from "@/utils/planningSummary";
 
 import type {
   PlanningDay,
+  PlanningAbsence,
   PlanningDriver,
   PlanningDriverSummary,
   PlanningUnassignedVehicles,
@@ -77,6 +79,7 @@ const emit = defineEmits<{
   retry: [];
   "transport-select": [selection: { serviceId: number; routeId: number }];
   "cost-detail-select": [driverId: number];
+  "absence-select": [absence: PlanningAbsence];
 }>();
 
 const totalResult = computed<number>(() => {
