@@ -15,6 +15,11 @@ matin ou après-midi. La date de début ne peut pas être passée (heure de Pari
 Les demandes en attente ou validées d'un même chauffeur ne peuvent pas se
 chevaucher. Le chauffeur consulte ses demandes et leurs statuts ; le motif
 facultatif d'un refus est visible après actualisation.
+La page affiche d'abord les demandes en attente ou validées dont la date de fin
+n'est pas passée, par date de début croissante. L'historique regroupe ensuite
+les demandes terminées, refusées ou annulées, par date de fin décroissante.
+Le bouton « Nouvelle demande de congé » ouvre le formulaire ; après un envoi
+réussi, le chauffeur revient à ses demandes. Un retour sans envoi conserve le brouillon.
 
 Un opérateur accepte ou refuse les demandes en attente, sans décompte ni sélection
 de compteur. Une décision déjà enregistrée ne peut pas être modifiée. Le calendrier
@@ -36,7 +41,7 @@ contrôle des trajets affectés n'est réalisé par cette fonctionnalité.
 Le module utilise uniquement les tables `absence_type` et `absence_request`.
 Seule `absence_request` conserve `created_at`, affiché dans la colonne « Demandée le ».
 Il n'y a plus de `updated_at`, `decided_at` ni `decided_by_user_id`.
-Les demandes sont listées par identifiant décroissant. Le statut et le motif du
+L'API liste les demandes par identifiant décroissant. Le statut et le motif du
 refus sont conservés ; seuls les opérateurs restent autorisés à traiter les demandes.
 
 Sauvegarder la base avant toute intervention, et arrêter les anciennes versions
