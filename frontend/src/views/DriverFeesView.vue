@@ -96,16 +96,19 @@ onMounted(initialize)
     <div class="w-full max-w-7xl space-y-6">
         <header class="flex flex-wrap items-start justify-between gap-4">
             <div>
-                <p class="text-sm font-semibold text-blue-600">Ressources humaines</p>
-                <h1 class="mt-1 text-2xl font-bold text-slate-900">Frais conducteurs</h1>
+                <h1 class="text-2xl font-semibold tracking-tight text-slate-900">Frais conducteurs</h1>
                 <p class="mt-1 text-sm text-slate-500">Comparez les actions estimées et les déclarations du conducteur.</p>
             </div>
-            <button type="button" class="inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50" @click="initialize">
-                <RefreshCw class="h-4 w-4" /> Actualiser
+            <button type="button" class="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-3 py-2 text-sm font-semibold text-white hover:bg-blue-700" @click="initialize">
+                <RefreshCw class="h-4 w-4" aria-hidden="true" /> Actualiser
             </button>
         </header>
 
-        <section class="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+        <section class="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" aria-labelledby="fees-calendar-title">
+            <div>
+                <h2 id="fees-calendar-title" class="text-lg font-semibold text-slate-900">Planning des frais</h2>
+                <p class="mt-1 text-sm text-slate-500">Cliquez sur une journée pour consulter le détail des frais.</p>
+            </div>
             <div class="flex flex-wrap items-end justify-between gap-4">
                 <label class="block text-sm font-medium text-slate-700">Conducteur
                     <select v-model="driverId" class="mt-1 block min-w-56 rounded-xl border border-slate-300 bg-white px-3 py-2">
@@ -125,7 +128,12 @@ onMounted(initialize)
             <div v-else class="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-7">
                 <DriverFeeDayCard v-for="day in days" :key="day.key" :day="day" @select="selectedDayKey = $event" />
             </div>
-            <p class="text-xs text-slate-500">Bleu : en attente · Vert : confirmé · Rouge : décliné · Violet : ajouté par le conducteur</p>
+            <div class="flex flex-wrap items-center gap-4 text-xs font-medium text-slate-700">
+                <span class="flex items-center gap-2"><span class="h-3.5 w-3.5 rounded-[3px] border border-blue-200 bg-blue-50" aria-hidden="true" />En attente</span>
+                <span class="flex items-center gap-2"><span class="h-3.5 w-3.5 rounded-[3px] border border-emerald-200 bg-emerald-50" aria-hidden="true" />Confirmé</span>
+                <span class="flex items-center gap-2"><span class="h-3.5 w-3.5 rounded-[3px] border border-red-200 bg-red-50" aria-hidden="true" />Décliné</span>
+                <span class="flex items-center gap-2"><span class="h-3.5 w-3.5 rounded-[3px] border border-violet-200 bg-violet-50" aria-hidden="true" />Ajouté par le conducteur</span>
+            </div>
         </section>
 
         <AppDetailDrawer :open="selectedDay !== null" title="Frais de la journée" @close="selectedDayKey = null">

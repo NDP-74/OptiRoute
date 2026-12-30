@@ -121,26 +121,26 @@ onMounted(loadDrivers)
 </script>
 
 <template>
-    <div class="w-full max-w-5xl">
-        <div class="mb-6 flex flex-col items-start gap-4 sm:flex-row sm:items-center sm:justify-between">
+    <div class="w-full max-w-7xl space-y-6">
+        <header class="flex flex-wrap items-start justify-between gap-4">
             <div>
-                <h1 class="text-2xl font-semibold leading-7 tracking-tight text-gray-900">
+                <h1 class="text-2xl font-semibold tracking-tight text-slate-900">
                     Conducteurs
                 </h1>
-                <p class="mt-1 text-sm leading-6 text-gray-500">
+                <p class="mt-1 text-sm text-slate-500">
                     Consultez et gérez les conducteurs de votre flotte.
                 </p>
             </div>
 
             <button type="button"
-                class="inline-flex shrink-0 items-center justify-center gap-2 rounded-md bg-indigo-600 px-3 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
+                class="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-3 py-2 text-sm font-semibold text-white hover:bg-blue-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"
                 @click="showCreateModal = true">
                 <Plus class="h-4 w-4" aria-hidden="true" />
                 Ajouter un conducteur
             </button>
-        </div>
+        </header>
 
-        <div class="mb-4 rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
+        <div class="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
             <div class="flex w-full flex-col gap-3 sm:flex-row sm:items-end sm:gap-4">
                 <div class="flex w-full flex-col gap-3 sm:flex-row sm:gap-4">
                     <div class="w-full sm:max-w-xs">
@@ -196,7 +196,7 @@ onMounted(loadDrivers)
             </div>
         </div>
 
-        <div class="max-h-[calc(100vh-20rem)] w-full max-w-5xl overflow-auto rounded-xl border border-gray-200 bg-white shadow-sm">
+        <div class="max-h-[calc(100vh-20rem)] w-full overflow-auto rounded-xl border border-gray-200 bg-white shadow-sm">
             <table class="min-w-full divide-y divide-gray-200">
                 <thead class="sticky top-0 z-10 bg-gray-50">
                     <tr>
