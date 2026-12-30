@@ -15,7 +15,7 @@ const { default: SummaryGrid } = await server.ssrLoadModule("/src/components/pla
 const { default: PlanningGrid } = await server.ssrLoadModule("/src/components/planning/PlanningGrid.vue");
 const { default: SummaryDetailDrawer } = await server.ssrLoadModule("/src/components/planning/SummaryDetailDrawer.vue");
 const { default: AbsenceDetailDrawer } = await server.ssrLoadModule("/src/components/planning/AbsenceDetailDrawer.vue");
-const { buildAbsenceDayLayout } = await server.ssrLoadModule("/src/utils/planningUtils.ts");
+const { buildAbsenceLayout } = await server.ssrLoadModule("/src/utils/planningUtils.ts");
 const { buildSummaryDetail } = await server.ssrLoadModule("/src/utils/planningSummary.ts");
 const { formatCurrency } = await server.ssrLoadModule("/src/utils/formatters.ts");
 
@@ -185,28 +185,41 @@ const absence = {
     createdAt: "2026-10-01T08:00:00Z",
 };
 
-test("leave cards cover displayed days and half-days without overlapping transport lanes", async () => {
+test("leave cards span consecutive displayed days and keep overlapping requests in separate lanes", async () => {
     const paid = {
         ...absence, id: 13, typeName: "Congé payé", paid: true,
         startDate: "2026-10-30", startPart: "AFTERNOON", endPart: "AFTERNOON",
     };
     const outside = { ...absence, id: 14, startDate: "2026-11-02", endDate: "2026-11-02" };
     const absences = [paid, outside, absence];
-    const placements = buildAbsenceDayLayout(absences, days.map(day => day.key));
-    assert.deepEqual(placements.map(item => [item.absence.id, item.column, item.lane, item.part]), [
-        [12, 0, 0, "Journée"], [12, 1, 0, "Matin"], [13, 1, 1, "Après-midi"],
+    const placements = buildAbsenceLayout(absences, days.map(day => day.key));
+    assert.deepEqual(placements.map(item => [item.absence.id, item.columnStart, item.columnEnd, item.lane]), [
+        [12, 0, 1, 0], [13, 1, 1, 1],
     ]);
     const html = await renderToString(createSSRApp({
         render: () => h(PlanningGrid, {
             ...props, drivers: [{ ...props.drivers[0], absences }],
         }),
     }));
-    assert.equal((html.match(/Détails du congé :/g) ?? []).length, 3);
-    assert.ok(html.includes("Sans solde, 2026-10-30, Matin"));
-    assert.ok(html.includes("Congé payé, 2026-10-30, Après-midi"));
+    assert.equal((html.match(/Détails du congé :/g) ?? []).length, 2);
+    assert.ok(html.includes("Sans solde, Du 28/10/2026 après-midi au 30/10/2026 matin"));
+    assert.ok(html.includes("Congé payé, 30/10/2026, après-midi"));
     assert.ok(html.includes("Non rémunéré"));
+    assert.match(html, /grid-column:3 \/ 5;grid-row:2/);
     assert.match(html, /grid-column:3 \/ 5;grid-row:4/);
     assert.equal(absences[0].id, 13);
+});
+
+test("leave placements clip both ends and reuse lanes only after the previous card ends", () => {
+    const first = { ...absence, id: 21, startDate: "2026-10-01", endDate: "2026-10-29" };
+    const second = { ...absence, id: 22, startDate: "2026-10-29", endDate: "2026-11-05" };
+    const third = { ...absence, id: 23, startDate: "2026-10-30", endDate: "2026-11-05" };
+    const keys = days.map(day => day.key);
+    assert.deepEqual(buildAbsenceLayout([third, second, first], keys)
+        .map(item => [item.absence.id, item.columnStart, item.columnEnd, item.lane]), [
+        [21, 0, 0, 0], [22, 0, 1, 1], [23, 1, 1, 0],
+    ]);
+    assert.deepEqual(buildAbsenceLayout([first], []), []);
 });
 
 test("leave drawer shows the original period, paid flag and salary rule", async () => {

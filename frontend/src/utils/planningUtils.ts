@@ -37,17 +37,21 @@ export function usePlanning() {
     return { loading, transports, drivers, absences, unassignedVehicles, error, loadPlanning };
 }
 
-export function buildAbsenceDayLayout(absences: PlanningAbsence[], dayKeys: string[]) {
+export function buildAbsenceLayout(absences: PlanningAbsence[], dayKeys: string[]) {
     const sorted = [...absences].sort((a, b) =>
         a.startDate.localeCompare(b.startDate)
         || Number(a.startPart === "AFTERNOON") - Number(b.startPart === "AFTERNOON") || a.id - b.id);
-    return dayKeys.flatMap((dayKey, column) => sorted
-        .filter(absence => absence.startDate <= dayKey && absence.endDate >= dayKey)
-        .map((absence, lane) => ({
-            absence, dayKey, column, lane,
-            part: absence.startDate === dayKey && absence.startPart === "AFTERNOON" ? "Après-midi"
-                : absence.endDate === dayKey && absence.endPart === "MORNING" ? "Matin" : "Journée",
-        })));
+    const laneEnds: number[] = [];
+    return sorted.flatMap(absence => {
+        const columnStart = dayKeys.findIndex(day => day >= absence.startDate && day <= absence.endDate);
+        if (columnStart === -1) return [];
+        let columnEnd = columnStart;
+        while (columnEnd + 1 < dayKeys.length && dayKeys[columnEnd + 1]! <= absence.endDate) columnEnd++;
+        let lane = laneEnds.findIndex(end => end < columnStart);
+        if (lane === -1) lane = laneEnds.length;
+        laneEnds[lane] = columnEnd;
+        return [{ absence, columnStart, columnEnd, lane }];
+    });
 }
 
 export interface PlanningCardPlacement {

@@ -51,8 +51,9 @@ Les autres coûts chauffeur, les coûts véhicule et structure, ainsi que le chi
 d'affaires sont conservés. Les totaux journaliers, de période et leurs détails
 utilisent les mêmes montants ajustés dans les deux vues.
 
-Le planning affiche une carte par jour de congé, avec le libellé, la demi-journée
-éventuelle et l'indication de rémunération. Les cartes de congé sont séparées des
+Le planning affiche une carte par demande de congé, couvrant les jours concernés
+de la période affichée, avec le libellé, les demi-journées de début et de fin
+et l'indication de rémunération. Les cartes de congé sont séparées des
 trajets pour rester lisibles même si un trajet est encore affecté au conducteur.
 Un clic ouvre un panneau latéral avec le conducteur, le type, la période complète,
 la date de demande et la règle de rémunération. Aucune migration supplémentaire
