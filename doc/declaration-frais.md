@@ -15,6 +15,8 @@ retard est indicatif et ne bloque pas la réponse.
 
 Le site affiche, par conducteur et par mois, un calendrier et un résumé des
 actions estimées, confirmées, déclinées, en attente et ajoutées manuellement.
+Chaque journée affiche au plus trois frais et le nombre d'autres frais éventuels ;
+un clic ouvre le détail de tous les frais de cette journée.
 Une déclaration manuelle n'est pas automatiquement fusionnée avec une estimation.
 
 ## Stockage et génération

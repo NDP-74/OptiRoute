@@ -2,8 +2,12 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { ChevronLeft, ChevronRight, RefreshCw } from 'lucide-vue-next'
 import { getDrivers } from '@/api/driver/driverApi'
-import { getDriverFees, type DriverFee, type FeeStatus } from '@/api/driverFeeApi'
+import { getDriverFees, type DriverFee } from '@/api/driverFeeApi'
 import type { DriverSummary } from '@/models/driver/Driver'
+import DriverFeeDayCard from '@/components/fee/DriverFeeDayCard.vue'
+import AppDetailDrawer from '@/components/ui/AppDetailDrawer.vue'
+import { feeCardClass, feeStatusLabel } from '@/utils/driverFeeDisplay'
+import { formatDate, formatDateTime } from '@/utils/formatters'
 
 const drivers = ref<DriverSummary[]>([])
 const driverId = ref<number | null>(null)
@@ -12,6 +16,7 @@ const month = ref(new Date(now.getFullYear(), now.getMonth(), 1))
 const fees = ref<DriverFee[]>([])
 const loading = ref(false)
 const error = ref('')
+const selectedDayKey = ref<string | null>(null)
 let requestId = 0
 
 const monthKey = computed(() => `${month.value.getFullYear()}-${String(month.value.getMonth() + 1).padStart(2, '0')}`)
@@ -39,7 +44,8 @@ const summary = computed(() => {
     }
     return [...groups.values()].sort((a, b) => a.label.localeCompare(b.label, 'fr'))
 })
-const labels: Record<FeeStatus, string> = { PENDING: 'En attente', CONFIRMED: 'Confirmé', DENIED: 'Décliné' }
+const selectedDay = computed(() => days.value.find(day => day.key === selectedDayKey.value) ?? null)
+const selectedDriver = computed(() => drivers.value.find(driver => driver.id === driverId.value))
 
 function moveMonth(offset: number) {
     month.value = new Date(month.value.getFullYear(), month.value.getMonth() + offset, 1)
@@ -47,6 +53,7 @@ function moveMonth(offset: number) {
 
 async function load() {
     const id = ++requestId
+    selectedDayKey.value = null
     if (driverId.value === null) {
         fees.value = []
         loading.value = false
@@ -116,17 +123,29 @@ onMounted(initialize)
             <p v-else-if="loading" class="py-8 text-center text-sm text-slate-500">Chargement des frais...</p>
             <p v-else-if="!drivers.length" class="py-8 text-center text-sm text-slate-500">Aucun conducteur disponible.</p>
             <div v-else class="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-7">
-                <article v-for="day in days" :key="day.key" class="min-h-28 rounded-xl border border-slate-200 bg-slate-50 p-2">
-                    <h2 class="mb-2 text-xs font-semibold capitalize text-slate-600">{{ day.weekday }} {{ day.number }}</h2>
-                    <div v-for="fee in day.fees" :key="fee.id" class="mb-1 rounded-lg border px-2 py-1.5 text-xs"
-                        :class="fee.status === 'DENIED' || fee.origin === 'DRIVER' ? 'border-amber-200 bg-amber-50 text-amber-900' : fee.status === 'PENDING' ? 'border-blue-200 bg-blue-50 text-blue-900' : 'border-emerald-200 bg-emerald-50 text-emerald-900'">
-                        <p class="break-words font-semibold">{{ fee.label }}</p>
-                        <p>{{ fee.origin === 'DRIVER' ? 'Ajout conducteur' : labels[fee.status] }}<span v-if="fee.overdue"> · En retard</span></p>
-                    </div>
+                <DriverFeeDayCard v-for="day in days" :key="day.key" :day="day" @select="selectedDayKey = $event" />
+            </div>
+            <p class="text-xs text-slate-500">Bleu : en attente · Vert : confirmé · Rouge : décliné · Violet : ajouté par le conducteur</p>
+        </section>
+
+        <AppDetailDrawer :open="selectedDay !== null" title="Frais de la journée" @close="selectedDayKey = null">
+            <template #header>
+                <div class="min-w-0">
+                    <p class="text-xs font-medium uppercase tracking-wide text-blue-600">Frais de la journée</p>
+                    <h2 class="mt-1 text-xl font-bold text-slate-900">{{ selectedDay ? formatDate(selectedDay.key) : '' }}</h2>
+                    <p v-if="selectedDriver" class="mt-1 text-sm text-slate-500">{{ selectedDriver.firstName }} {{ selectedDriver.lastName }}</p>
+                </div>
+            </template>
+            <div v-if="selectedDay" class="space-y-3 p-6">
+                <p class="text-sm text-slate-500">{{ selectedDay.fees.length }} frais</p>
+                <article v-for="fee in selectedDay.fees" :key="fee.id" class="rounded-xl border p-4 text-sm" :class="feeCardClass(fee)">
+                    <h3 class="break-words font-semibold">{{ fee.label }}</h3>
+                    <p class="mt-1">{{ feeStatusLabel(fee) }}<span v-if="fee.overdue"> · En retard</span></p>
+                    <p class="mt-2 text-xs">Créé le {{ formatDateTime(fee.createdAt) }}</p>
+                    <p v-if="fee.status === 'PENDING'" class="mt-1 text-xs">Échéance : {{ formatDateTime(fee.dueAt) }}</p>
                 </article>
             </div>
-            <p class="text-xs text-slate-500">Bleu : en attente · Vert : confirmé · Orange : décliné ou ajouté par le conducteur</p>
-        </section>
+        </AppDetailDrawer>
 
         <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
             <h2 class="text-lg font-semibold text-slate-900">Résumé du mois</h2>
